@@ -425,7 +425,8 @@
       doc,
       setDoc,
       getDoc,
-      deleteDoc
+      deleteDoc,
+      onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -612,16 +613,78 @@
       return Math.round(diffMs / (7 * 24 * 60 * 60 * 1000));
     }
 
+
+    // ------------- 全體同步：每年大假週數設定 (52 / 53 週) -------------
+    const YEAR_WEEKS_CACHE_KEY = "system_year_weeks_config_cache";
+    const DEFAULT_YEAR_WEEKS = {
+      "2026": 52,
+      "2027": 53,
+      "2028": 52,
+      "2029": 52,
+      "2030": 52
+    };
+    let yearWeeksConfig = { ...DEFAULT_YEAR_WEEKS };
+    try {
+      const cachedYWC = JSON.parse(localStorage.getItem(YEAR_WEEKS_CACHE_KEY) || "null");
+      if (cachedYWC && typeof cachedYWC === "object") {
+        yearWeeksConfig = { ...DEFAULT_YEAR_WEEKS, ...cachedYWC };
+      }
+    } catch (e) {}
+
+    function getWeeksInYear(y) {
+      const val = parseInt(yearWeeksConfig[String(y)], 10);
+      return (val === 53) ? 53 : 52;
+    }
+
+    function getManagedYearsList() {
+      const curY = new Date().getFullYear();
+      const setY = new Set([2026, 2027, 2028, 2029, 2030, curY, curY + 1, curY + 2]);
+      Object.keys(yearWeeksConfig).forEach(k => {
+        const n = parseInt(k, 10);
+        if (!isNaN(n) && n >= 2025 && n <= 2050) setY.add(n);
+      });
+      return Array.from(setY).sort((a, b) => a - b);
+    }
+
+    function getYearStartAbsIndex(targetYear) {
+      // 基準點：2026 W1 為 absIndex = -1 (2025-12-29 星期一)
+      let abs = -1;
+      if (targetYear > 2026) {
+        for (let y = 2026; y < targetYear; y++) {
+          abs += getWeeksInYear(y);
+        }
+      } else if (targetYear < 2026) {
+        for (let y = 2025; y >= targetYear; y--) {
+          abs -= getWeeksInYear(y);
+        }
+      }
+      return abs;
+    }
+
+    function getAbsIndexFromYearWeek(year, weekNum) {
+      return getYearStartAbsIndex(year) + (weekNum - 1);
+    }
+
     function getWeekInfoFromAbsIndex(absIndex) {
       const monday = new Date(ANCHOR_DATE);
       monday.setDate(ANCHOR_DATE.getDate() + absIndex * 7);
       const sunday = new Date(monday);
       sunday.setDate(monday.getDate() + 6);
 
-      // 52週為一個循環：2025-12-29 (absIndex = -1) 為 2026 W1；2026-12-28 (absIndex = 51) 為 2027 W1
-      const cycleOffset = absIndex + 1;
-      const year = 2026 + Math.floor(cycleOffset / 52);
-      const weekNum = (((cycleOffset % 52) + 52) % 52) + 1;
+      let year = 2026;
+      let startAbs = -1;
+      if (absIndex >= startAbs) {
+        while (absIndex >= startAbs + getWeeksInYear(year)) {
+          startAbs += getWeeksInYear(year);
+          year++;
+        }
+      } else {
+        while (absIndex < startAbs) {
+          year--;
+          startAbs -= getWeeksInYear(year);
+        }
+      }
+      const weekNum = (absIndex - startAbs) + 1;
 
       return {
         year,
@@ -634,10 +697,39 @@
       };
     }
 
-    function getAbsIndexFromYearWeek(year, weekNum) {
-      // 52週循環反推：2026 W1 -> -1；2027 W1 -> 51 (2026-12-28)；2027 W5 -> 55 (2027-01-25)
-      return (year - 2026) * 52 + (weekNum - 1) - 1;
+    function onYearWeeksConfigUpdated() {
+      if (!currentUser) return;
+      if (myStatus.leaveDate) {
+        const parts = myStatus.leaveDate.split('-');
+        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+        const info = getWeekInfoFromAbsIndex(getAbsoluteWeekIndex(d));
+        myStatus.leaveYear = info.year;
+        myStatus.leaveWeek = info.weekNum;
+      }
+      colleagues.forEach(c => {
+        if (c.leaveDate) {
+          const parts = c.leaveDate.split('-');
+          const d = new Date(parts[0], parts[1] - 1, parts[2]);
+          const info = getWeekInfoFromAbsIndex(getAbsoluteWeekIndex(d));
+          c.targetYear = info.year;
+          c.targetWeek = info.weekNum;
+        }
+      });
+      initMyStatusUI();
+      initColleaguesUI();
+      window.calculateAll();
     }
+
+    onSnapshot(doc(db, "system_meta", "year_weeks_config"), (snap) => {
+      if (snap.exists() && snap.data().years) {
+        yearWeeksConfig = { ...DEFAULT_YEAR_WEEKS, ...snap.data().years };
+        localStorage.setItem(YEAR_WEEKS_CACHE_KEY, JSON.stringify(yearWeeksConfig));
+        onYearWeeksConfigUpdated();
+      }
+    }, (err) => {
+      console.warn("監聽每年週數設定失敗:", err);
+    });
+
 
     const todayObj = new Date();
     const todayAbsWeek = getAbsoluteWeekIndex(todayObj);
@@ -671,6 +763,9 @@
         document.getElementById("userLabel").innerText = uname;
         document.getElementById("authPanel").style.display = "none";
         document.getElementById("appPanel").style.display = "block";
+        const isAdmin = (user.email || "").toLowerCase().includes(ADMIN_USERNAME.toLowerCase());
+        const adminWeekBtn = document.getElementById("adminWeekConfigBtn");
+        if (adminWeekBtn) adminWeekBtn.style.display = isAdmin ? "inline-block" : "none";
         await loadUserData();
         checkPublicAnnouncement(uname);
         initMyStatusUI();
@@ -895,13 +990,25 @@
     };
 
     // ----------------- 我目前的定位 UI -----------------
-    function initMyStatusUI() {
+    function rebuildMyLeaveYearAndWeekOptions() {
+      const yearSelect = document.getElementById("myLeaveYearSelect");
+      const years = getManagedYearsList();
+      if (!years.includes(myStatus.leaveYear)) years.push(myStatus.leaveYear);
+      years.sort((a, b) => a - b);
+      yearSelect.innerHTML = years.map(y => `<option value="${y}" ${y === myStatus.leaveYear ? 'selected' : ''}>${y}年</option>`).join("");
+
+      const maxW = getWeeksInYear(myStatus.leaveYear);
+      if (myStatus.leaveWeek > maxW) myStatus.leaveWeek = maxW;
       const weekSelect = document.getElementById("myLeaveWeekSelect");
-      weekSelect.innerHTML = "";
-      for (let w = 1; w <= 52; w++) {
-        weekSelect.innerHTML += `<option value="${w}" ${w === myStatus.leaveWeek ? 'selected' : ''}>Week ${w}</option>`;
+      let wHtml = "";
+      for (let w = 1; w <= maxW; w++) {
+        wHtml += `<option value="${w}" ${w === myStatus.leaveWeek ? 'selected' : ''}>Week ${w}</option>`;
       }
-      document.getElementById("myLeaveYearSelect").value = myStatus.leaveYear;
+      weekSelect.innerHTML = wHtml;
+    }
+
+    function initMyStatusUI() {
+      rebuildMyLeaveYearAndWeekOptions();
       document.getElementById("myLeaveDateInput").value = myStatus.leaveDate;
       syncMyLeaveWeekFromDate(myStatus.leaveDate);
     }
@@ -1067,14 +1174,20 @@
       const info = getWeekInfoFromAbsIndex(abs);
       myStatus.leaveYear = info.year;
       myStatus.leaveWeek = info.weekNum;
-      document.getElementById("myLeaveYearSelect").value = info.year;
-      document.getElementById("myLeaveWeekSelect").value = info.weekNum;
+      rebuildMyLeaveYearAndWeekOptions();
       updateMyWeekTipDisplay();
     }
 
     window.onMyLeaveWeekChange = () => {
-      myStatus.leaveYear = parseInt(document.getElementById("myLeaveYearSelect").value);
-      myStatus.leaveWeek = parseInt(document.getElementById("myLeaveWeekSelect").value);
+      const newYear = parseInt(document.getElementById("myLeaveYearSelect").value);
+      const newWeek = parseInt(document.getElementById("myLeaveWeekSelect").value);
+      const yearChanged = (newYear !== myStatus.leaveYear);
+      myStatus.leaveYear = newYear;
+      const maxW = getWeeksInYear(newYear);
+      myStatus.leaveWeek = Math.min(newWeek, maxW);
+      if (yearChanged) {
+        rebuildMyLeaveYearAndWeekOptions();
+      }
       const abs = getAbsIndexFromYearWeek(myStatus.leaveYear, myStatus.leaveWeek);
       const info = getWeekInfoFromAbsIndex(abs);
       myStatus.leaveDate = info.monStr;
@@ -1101,10 +1214,17 @@
           knownRowOptions += `<option value="${r}" ${r === c.knownRow ? 'selected' : ''}>第 ${r} 行</option>`;
         }
 
+        const maxTargetW = getWeeksInYear(c.targetYear);
+        if (c.targetWeek > maxTargetW) c.targetWeek = maxTargetW;
         let weekOptions = "";
-        for (let w = 1; w <= 52; w++) {
+        for (let w = 1; w <= maxTargetW; w++) {
           weekOptions += `<option value="${w}" ${w === c.targetWeek ? 'selected' : ''}>Week ${w}</option>`;
         }
+
+        const managedYears = getManagedYearsList();
+        if (!managedYears.includes(c.targetYear)) managedYears.push(c.targetYear);
+        managedYears.sort((a, b) => a - b);
+        let yearOptions = managedYears.map(y => `<option value="${y}" ${c.targetYear===y?'selected':''}>${y}年</option>`).join("");
 
         let knownDayName = "";
         if (c.knownDate) {
@@ -1203,10 +1323,7 @@
                 <span style="color:#d35400; font-weight:bold;">或邊個Week:</span>
                 <div style="display:flex; gap:3px;">
                   <select id="colleagueYear_${idx}" onchange="onColleagueWeekChange(${idx})">
-                    <option value="2026" ${c.targetYear===2026?'selected':''}>2026年</option>
-                    <option value="2027" ${c.targetYear===2027?'selected':''}>2027年</option>
-                    <option value="2028" ${c.targetYear===2028?'selected':''}>2028年</option>
-                    <option value="2029" ${c.targetYear===2029?'selected':''}>2029年</option>
+                    ${yearOptions}
                   </select>
                   <select id="colleagueWeek_${idx}" onchange="onColleagueWeekChange(${idx})">
                     ${weekOptions}
@@ -1254,6 +1371,19 @@
       window.calculateAll();
     };
 
+    function rebuildColleagueWeekSelect(idx, targetYear, targetWeek) {
+      const wSelect = document.getElementById(`colleagueWeek_${idx}`);
+      if (!wSelect) return;
+      const maxW = getWeeksInYear(targetYear);
+      const clampedW = Math.min(targetWeek, maxW);
+      let html = "";
+      for (let w = 1; w <= maxW; w++) {
+        html += `<option value="${w}" ${w === clampedW ? 'selected' : ''}>Week ${w}</option>`;
+      }
+      wSelect.innerHTML = html;
+      return clampedW;
+    }
+
     window.onColleagueDateChange = (idx, val) => {
       if (!val) return;
       colleagues[idx].leaveDate = val;
@@ -1267,17 +1397,29 @@
       colleagues[idx].simMonth = d.getMonth() + 1;
 
       const ySelect = document.getElementById(`colleagueYear_${idx}`);
-      const wSelect = document.getElementById(`colleagueWeek_${idx}`);
-      if (ySelect) ySelect.value = info.year;
-      if (wSelect) wSelect.value = info.weekNum;
+      if (ySelect) {
+        if (!Array.from(ySelect.options).some(o => parseInt(o.value, 10) === info.year)) {
+          ySelect.innerHTML += `<option value="${info.year}">${info.year}年</option>`;
+        }
+        ySelect.value = info.year;
+      }
+      rebuildColleagueWeekSelect(idx, info.year, info.weekNum);
       window.calculateAll();
     };
 
     window.onColleagueWeekChange = (idx) => {
       const y = parseInt(document.getElementById(`colleagueYear_${idx}`).value);
-      const w = parseInt(document.getElementById(`colleagueWeek_${idx}`).value);
+      const rawW = parseInt(document.getElementById(`colleagueWeek_${idx}`).value);
+      const yearChanged = (y !== colleagues[idx].targetYear);
+      const maxW = getWeeksInYear(y);
+      const w = Math.min(rawW, maxW);
+
       colleagues[idx].targetYear = y;
       colleagues[idx].targetWeek = w;
+      if (yearChanged) {
+        rebuildColleagueWeekSelect(idx, y, w);
+      }
+
       const abs = getAbsIndexFromYearWeek(y, w);
       const info = getWeekInfoFromAbsIndex(abs);
       colleagues[idx].leaveDate = info.monStr;
@@ -1671,6 +1813,97 @@
         console.error(e);
       }
     }
+
+    // ------------- 管理員：每年週數 (52 / 53 週) 設定視窗 -------------
+    let draftYearWeeks = {};
+
+    function computeDraftYearRange(targetYear, draftMap) {
+      const getW = (y) => (parseInt(draftMap[String(y)], 10) === 53 ? 53 : 52);
+      let startAbs = -1;
+      if (targetYear > 2026) {
+        for (let y = 2026; y < targetYear; y++) startAbs += getW(y);
+      } else if (targetYear < 2026) {
+        for (let y = 2025; y >= targetYear; y--) startAbs -= getW(y);
+      }
+      const weeks = getW(targetYear);
+      const startMon = new Date(ANCHOR_DATE);
+      startMon.setDate(ANCHOR_DATE.getDate() + startAbs * 7);
+      const endSun = new Date(ANCHOR_DATE);
+      endSun.setDate(ANCHOR_DATE.getDate() + (startAbs + weeks - 1) * 7 + 6);
+      const fmt = (d) => `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+      return `W1: ${fmt(startMon)} ～ W${weeks}: ${fmt(endSun)}`;
+    }
+
+    function renderAdminWeekConfigRows() {
+      const box = document.getElementById("adminWeekConfigRows");
+      if (!box) return;
+      const years = Object.keys(draftYearWeeks).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b);
+      let html = "";
+      years.forEach(y => {
+        const w = (parseInt(draftYearWeeks[String(y)], 10) === 53) ? 53 : 52;
+        const rangeTxt = computeDraftYearRange(y, draftYearWeeks);
+        html += `
+          <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:8px 10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <b style="font-size:0.9rem; color:#92400e;">${y} 年</b>
+              <select onchange="onDraftYearWeekChange(${y}, this.value)" style="padding:4px 8px; border-radius:6px; border:1.5px solid #d97706; font-weight:bold; font-size:0.84rem; background:white; color:#1e293b;">
+                <option value="52" ${w === 52 ? 'selected' : ''}>52 週</option>
+                <option value="53" ${w === 53 ? 'selected' : ''}>53 週</option>
+              </select>
+            </div>
+            <div style="font-size:0.72rem; color:#78350f; margin-top:4px;">📅 ${rangeTxt}</div>
+          </div>
+        `;
+      });
+      box.innerHTML = html;
+    }
+
+    window.openAdminWeekConfigModal = () => {
+      const years = getManagedYearsList();
+      draftYearWeeks = {};
+      years.forEach(y => {
+        draftYearWeeks[String(y)] = getWeeksInYear(y);
+      });
+      renderAdminWeekConfigRows();
+      document.getElementById("adminWeekConfigModal").style.display = "flex";
+    };
+
+    window.closeAdminWeekConfigModal = () => {
+      document.getElementById("adminWeekConfigModal").style.display = "none";
+    };
+
+    window.onDraftYearWeekChange = (y, val) => {
+      draftYearWeeks[String(y)] = (parseInt(val, 10) === 53) ? 53 : 52;
+      renderAdminWeekConfigRows();
+    };
+
+    window.addNextYearWeekRow = () => {
+      const years = Object.keys(draftYearWeeks).map(Number).filter(n => !isNaN(n));
+      const nextY = (years.length > 0 ? Math.max(...years) : new Date().getFullYear()) + 1;
+      draftYearWeeks[String(nextY)] = 52;
+      renderAdminWeekConfigRows();
+    };
+
+    window.saveAdminYearWeeksConfig = async () => {
+      if (!currentUser) return;
+      const summary = Object.keys(draftYearWeeks).sort().map(y => `${y}年：${draftYearWeeks[y]}週`).join("\n");
+      if (!confirm(`確定要儲存以下每年週數設定，並即時套用至全體同事嗎？\n\n${summary}`)) return;
+
+      try {
+        await setDoc(doc(db, "system_meta", "year_weeks_config"), {
+          years: draftYearWeeks,
+          updatedAt: new Date().toISOString()
+        });
+        yearWeeksConfig = { ...DEFAULT_YEAR_WEEKS, ...draftYearWeeks };
+        localStorage.setItem(YEAR_WEEKS_CACHE_KEY, JSON.stringify(yearWeeksConfig));
+        closeAdminWeekConfigModal();
+        if (typeof onYearWeeksConfigUpdated === "function") onYearWeeksConfigUpdated();
+        alert("🎉 已儲存！全體同事嘅每年週數設定已同步更新。");
+      } catch (e) {
+        alert("儲存失敗：" + e.message);
+      }
+    };
+
   </script>
 </head>
 <body>
@@ -1724,7 +1957,8 @@
       <div>
         👤 目前用戶：<b id="userLabel" style="color:var(--highlight);"></b>
       </div>
-      <div style="display:flex; gap:6px;">
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button id="adminWeekConfigBtn" class="btn-logout" style="display:none; background:#d97706; font-weight:bold;" onclick="openAdminWeekConfigModal()">⚙️ 設定每年週數</button>
         <button class="btn-logout" style="background:#3498db;" onclick="openChangeAccountModal()">🔑 修改帳號名／密碼</button>
         <button class="btn-logout" onclick="userLogout()">登出帳號</button>
       </div>
@@ -1820,5 +2054,28 @@
       </div>
     </div>
   </div>
+
+  <!-- ⚙️ 管理員專屬：全體每年大假週數設定 Modal -->
+  <div id="adminWeekConfigModal" class="modal-overlay" style="z-index: 10001;">
+    <div class="modal-card" style="border-top: 5px solid #d97706; max-width: 380px;">
+      <h3 class="modal-title" style="color: #b45309; font-size: 1rem; margin: 0 0 6px 0;">
+        ⚙️ 管理員：設定每年週數 (52 / 53 週)
+      </h3>
+      <div style="font-size: 0.76rem; color: #64748b; margin-bottom: 10px; line-height: 1.45;">
+        更改並儲存後會即時同步至雲端，<b>全體同事</b>嘅週數推算同大假下拉選單都會自動更新。
+      </div>
+      <div id="adminWeekConfigRows" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;"></div>
+      <div style="display: flex; justify-content: flex-start; margin-bottom: 10px;">
+        <button type="button" onclick="addNextYearWeekRow()" style="background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 4px 10px; border-radius: 6px; font-size: 0.76rem; font-weight: bold; cursor: pointer;">
+          ＋ 新增下一年
+        </button>
+      </div>
+      <div class="modal-btns" style="display: flex; gap: 8px; margin-top: 8px;">
+        <button type="button" class="btn-save-modal" style="background: #d97706; flex: 1.4;" onclick="saveAdminYearWeeksConfig()">💾 儲存並套用至全體</button>
+        <button type="button" class="btn-cancel-modal" style="flex: 0.8;" onclick="closeAdminWeekConfigModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
