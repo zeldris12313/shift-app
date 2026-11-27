@@ -199,7 +199,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, updateEmail, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBR6sSm99LLA7k7x6bzqMRsKHP7lBLNnnM",
@@ -383,15 +383,94 @@
       monday.setDate(d.getDate() + diffToMon);
       return Math.round((monday.getTime() - ANCHOR_DATE.getTime()) / (7 * 24 * 60 * 60 * 1000));
     }
+
+    // ------------- 全體同步：每年大假週數設定 (52 / 53 週) -------------
+    const YEAR_WEEKS_CACHE_KEY = "system_year_weeks_config_cache";
+    const DEFAULT_YEAR_WEEKS = {
+      "2026": 52,
+      "2027": 53,
+      "2028": 52,
+      "2029": 52,
+      "2030": 52
+    };
+    let yearWeeksConfig = { ...DEFAULT_YEAR_WEEKS };
+    try {
+      const cachedYWC = JSON.parse(localStorage.getItem(YEAR_WEEKS_CACHE_KEY) || "null");
+      if (cachedYWC && typeof cachedYWC === "object") {
+        yearWeeksConfig = { ...DEFAULT_YEAR_WEEKS, ...cachedYWC };
+      }
+    } catch (e) {}
+
+    function getWeeksInYear(y) {
+      const val = parseInt(yearWeeksConfig[String(y)], 10);
+      return (val === 53) ? 53 : 52;
+    }
+
+    function getManagedYearsList() {
+      const curY = new Date().getFullYear();
+      const setY = new Set([2026, 2027, 2028, 2029, 2030, curY, curY + 1, curY + 2]);
+      Object.keys(yearWeeksConfig).forEach(k => {
+        const n = parseInt(k, 10);
+        if (!isNaN(n) && n >= 2025 && n <= 2050) setY.add(n);
+      });
+      return Array.from(setY).sort((a, b) => a - b);
+    }
+
+    function getYearStartAbsIndex(targetYear) {
+      // 基準點：2026 W1 為 absIndex = -1 (2025-12-29 星期一)
+      let abs = -1;
+      if (targetYear > 2026) {
+        for (let y = 2026; y < targetYear; y++) {
+          abs += getWeeksInYear(y);
+        }
+      } else if (targetYear < 2026) {
+        for (let y = 2025; y >= targetYear; y--) {
+          abs -= getWeeksInYear(y);
+        }
+      }
+      return abs;
+    }
+
+    function getAbsIndexFromYearWeek(year, weekNum) {
+      return getYearStartAbsIndex(year) + (weekNum - 1);
+    }
+
     function getWeekInfoFromAbsIndex(absIndex) {
       const monday = new Date(ANCHOR_DATE);
       monday.setDate(ANCHOR_DATE.getDate() + absIndex * 7);
-      // 52週為一個循環：2025-12-29 (absIndex = -1) 為 2026 W1；2026-12-28 (absIndex = 51) 為 2027 W1
-      const cycleOffset = absIndex + 1;
-      const year = 2026 + Math.floor(cycleOffset / 52);
-      const weekNum = (((cycleOffset % 52) + 52) % 52) + 1;
+      let year = 2026;
+      let startAbs = -1;
+      if (absIndex >= startAbs) {
+        while (absIndex >= startAbs + getWeeksInYear(year)) {
+          startAbs += getWeeksInYear(year);
+          year++;
+        }
+      } else {
+        while (absIndex < startAbs) {
+          year--;
+          startAbs -= getWeeksInYear(year);
+        }
+      }
+      const weekNum = (absIndex - startAbs) + 1;
       return { year, weekNum, absIndex, monday };
     }
+
+    function onYearWeeksConfigUpdated() {
+      if (typeof renderUnifiedCalendar === "function" && currentUser) {
+        renderUnifiedCalendar();
+      }
+    }
+
+    onSnapshot(doc(db, "system_meta", "year_weeks_config"), (snap) => {
+      if (snap.exists() && snap.data().years) {
+        yearWeeksConfig = { ...DEFAULT_YEAR_WEEKS, ...snap.data().years };
+        localStorage.setItem(YEAR_WEEKS_CACHE_KEY, JSON.stringify(yearWeeksConfig));
+        onYearWeeksConfigUpdated();
+      }
+    }, (err) => {
+      console.warn("監聽每年週數設定失敗:", err);
+    });
+
 
     const todayObj = new Date();
     const todayAbsWeek = getAbsoluteWeekIndex(todayObj);
@@ -1686,6 +1765,97 @@
     // 帳戶修改
     window.openChangeAccountModal = () => { document.getElementById("accountModal").style.display="flex"; };
     window.closeAccountModal = () => document.getElementById("accountModal").style.display="none";
+
+    // ------------- 管理員：每年週數 (52 / 53 週) 設定視窗 -------------
+    let draftYearWeeks = {};
+
+    function computeDraftYearRange(targetYear, draftMap) {
+      const getW = (y) => (parseInt(draftMap[String(y)], 10) === 53 ? 53 : 52);
+      let startAbs = -1;
+      if (targetYear > 2026) {
+        for (let y = 2026; y < targetYear; y++) startAbs += getW(y);
+      } else if (targetYear < 2026) {
+        for (let y = 2025; y >= targetYear; y--) startAbs -= getW(y);
+      }
+      const weeks = getW(targetYear);
+      const startMon = new Date(ANCHOR_DATE);
+      startMon.setDate(ANCHOR_DATE.getDate() + startAbs * 7);
+      const endSun = new Date(ANCHOR_DATE);
+      endSun.setDate(ANCHOR_DATE.getDate() + (startAbs + weeks - 1) * 7 + 6);
+      const fmt = (d) => `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+      return `W1: ${fmt(startMon)} ～ W${weeks}: ${fmt(endSun)}`;
+    }
+
+    function renderAdminWeekConfigRows() {
+      const box = document.getElementById("adminWeekConfigRows");
+      if (!box) return;
+      const years = Object.keys(draftYearWeeks).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b);
+      let html = "";
+      years.forEach(y => {
+        const w = (parseInt(draftYearWeeks[String(y)], 10) === 53) ? 53 : 52;
+        const rangeTxt = computeDraftYearRange(y, draftYearWeeks);
+        html += `
+          <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:8px 10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <b style="font-size:0.9rem; color:#92400e;">${y} 年</b>
+              <select onchange="onDraftYearWeekChange(${y}, this.value)" style="padding:4px 8px; border-radius:6px; border:1.5px solid #d97706; font-weight:bold; font-size:0.84rem; background:white; color:#1e293b;">
+                <option value="52" ${w === 52 ? 'selected' : ''}>52 週</option>
+                <option value="53" ${w === 53 ? 'selected' : ''}>53 週</option>
+              </select>
+            </div>
+            <div style="font-size:0.72rem; color:#78350f; margin-top:4px;">📅 ${rangeTxt}</div>
+          </div>
+        `;
+      });
+      box.innerHTML = html;
+    }
+
+    window.openAdminWeekConfigModal = () => {
+      const years = getManagedYearsList();
+      draftYearWeeks = {};
+      years.forEach(y => {
+        draftYearWeeks[String(y)] = getWeeksInYear(y);
+      });
+      renderAdminWeekConfigRows();
+      document.getElementById("adminWeekConfigModal").style.display = "flex";
+    };
+
+    window.closeAdminWeekConfigModal = () => {
+      document.getElementById("adminWeekConfigModal").style.display = "none";
+    };
+
+    window.onDraftYearWeekChange = (y, val) => {
+      draftYearWeeks[String(y)] = (parseInt(val, 10) === 53) ? 53 : 52;
+      renderAdminWeekConfigRows();
+    };
+
+    window.addNextYearWeekRow = () => {
+      const years = Object.keys(draftYearWeeks).map(Number).filter(n => !isNaN(n));
+      const nextY = (years.length > 0 ? Math.max(...years) : new Date().getFullYear()) + 1;
+      draftYearWeeks[String(nextY)] = 52;
+      renderAdminWeekConfigRows();
+    };
+
+    window.saveAdminYearWeeksConfig = async () => {
+      if (!currentUser) return;
+      const summary = Object.keys(draftYearWeeks).sort().map(y => `${y}年：${draftYearWeeks[y]}週`).join("\n");
+      if (!confirm(`確定要儲存以下每年週數設定，並即時套用至全體同事嗎？\n\n${summary}`)) return;
+
+      try {
+        await setDoc(doc(db, "system_meta", "year_weeks_config"), {
+          years: draftYearWeeks,
+          updatedAt: new Date().toISOString()
+        });
+        yearWeeksConfig = { ...DEFAULT_YEAR_WEEKS, ...draftYearWeeks };
+        localStorage.setItem(YEAR_WEEKS_CACHE_KEY, JSON.stringify(yearWeeksConfig));
+        closeAdminWeekConfigModal();
+        if (typeof onYearWeeksConfigUpdated === "function") onYearWeeksConfigUpdated();
+        alert("🎉 已儲存！全體同事嘅每年週數設定已同步更新。");
+      } catch (e) {
+        alert("儲存失敗：" + e.message);
+      }
+    };
+
   </script>
 </head>
 <body>
@@ -1872,6 +2042,14 @@
     </div>
       <!-- 🛠️ 管理員專屬：發布系統公告 (預設隱藏，管理員登入才顯示) -->
       <div id="adminAnnouncementBox" style="display: none; background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 12px; padding: 14px; margin-top: 16px; margin-bottom: 80px; box-shadow: 0 2px 6px rgba(217,119,6,0.1);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px dashed #fcd34d;">
+          <div style="font-weight: bold; color: #92400e; font-size: 0.9rem;">
+            ⚙️ 全體每年週數設定 (52 / 53 週)
+          </div>
+          <button type="button" onclick="openAdminWeekConfigModal()" style="background: #b45309; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 0.8rem; cursor: pointer;">
+            ⚙️ 設定每年週數
+          </button>
+        </div>
         <div style="font-weight: bold; color: #b45309; font-size: 0.95rem; margin-bottom: 6px;">
           🛠️ 管理員控制台：發布全體更新公告
         </div>
@@ -2107,5 +2285,28 @@
       </div>
     </div>
   </div>
+
+  <!-- ⚙️ 管理員專屬：全體每年大假週數設定 Modal -->
+  <div id="adminWeekConfigModal" class="modal-overlay" style="z-index: 10001;">
+    <div class="modal-card" style="border-top: 5px solid #d97706; max-width: 380px;">
+      <h3 class="modal-title" style="color: #b45309; font-size: 1rem; margin: 0 0 6px 0;">
+        ⚙️ 管理員：設定每年週數 (52 / 53 週)
+      </h3>
+      <div style="font-size: 0.76rem; color: #64748b; margin-bottom: 10px; line-height: 1.45;">
+        更改並儲存後會即時同步至雲端，<b>全體同事</b>嘅週數推算同大假下拉選單都會自動更新。
+      </div>
+      <div id="adminWeekConfigRows" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;"></div>
+      <div style="display: flex; justify-content: flex-start; margin-bottom: 10px;">
+        <button type="button" onclick="addNextYearWeekRow()" style="background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 4px 10px; border-radius: 6px; font-size: 0.76rem; font-weight: bold; cursor: pointer;">
+          ＋ 新增下一年
+        </button>
+      </div>
+      <div class="modal-btns" style="display: flex; gap: 8px; margin-top: 8px;">
+        <button type="button" class="btn-save-modal" style="background: #d97706; flex: 1.4;" onclick="saveAdminYearWeeksConfig()">💾 儲存並套用至全體</button>
+        <button type="button" class="btn-cancel-modal" style="flex: 0.8;" onclick="closeAdminWeekConfigModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
