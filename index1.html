@@ -181,8 +181,12 @@
     .modal-section label { display: block; font-size: 0.82rem; font-weight: bold; color: #8e44ad; margin-bottom: 6px; }
     .select-block { width: 100%; max-width: 100%; min-width: 0; padding: 7px; font-size: 0.88rem; font-weight: bold; border: 1.5px solid #cbd5e1; border-radius: 6px; outline: none; background: white; box-sizing: border-box; }
     input[type="date"].select-block { -webkit-appearance: none; appearance: none; display: block; width: 100%; max-width: 100%; min-height: 36px; }
-    .note-input-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .note-item-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; margin-bottom: 6px; }
+    .note-input-row { display: flex; align-items: center; gap: 6px; }
     .note-del-btn { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; width: 32px; height: 34px; font-weight: bold; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .color-palette-row { display: flex; align-items: center; gap: 7px; margin-top: 6px; flex-wrap: wrap; }
+    .color-dot-btn { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; transition: transform 0.12s; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12); }
+    .color-dot-btn.selected { transform: scale(1.15); border-color: #0f172a; box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #0f172a; }
     .note-add-btn { width: 100%; background: #f0f9ff; color: #0369a1; border: 1.5px dashed #38bdf8; border-radius: 6px; padding: 6px 10px; font-size: 0.8rem; font-weight: bold; cursor: pointer; margin-top: 2px; }
     .btn-open-rec-from-day { width: 100%; background: #eff6ff; color: #1d4ed8; border: 1.5px solid #93c5fd; border-radius: 8px; padding: 8px 10px; font-size: 0.84rem; font-weight: bold; cursor: pointer; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; }
     .select-block:focus { border-color: #8e44ad; }
@@ -247,14 +251,55 @@
         .replace(/'/g, "&#39;");
     }
 
-    // 向下兼容：同時支援舊版單條文字及新版陣列多條備註，不影響現有同事資料
+    // 備忘專屬色盤（避開早更藍、P更深綠、N更棕、大假紅、調更橙、PH紫、放假淺灰）
+    const NOTE_COLOR_PALETTE = [
+      { id: "teal",   name: "湖水青(預設)", bg: "#0d9488", text: "#ffffff", border: "#0f766e" },
+      { id: "pink",   name: "桃紅",         bg: "#db2777", text: "#ffffff", border: "#be185d" },
+      { id: "indigo", name: "靛紫",         bg: "#4f46e5", text: "#ffffff", border: "#4338ca" },
+      { id: "yellow", name: "柔黃",         bg: "#fef08a", text: "#713f12", border: "#eab308" },
+      { id: "lime",   name: "草綠",         bg: "#65a30d", text: "#ffffff", border: "#4d7c0f" },
+      { id: "slate",  name: "炭灰",         bg: "#475569", text: "#ffffff", border: "#334155" }
+    ];
+    const DEFAULT_NOTE_COLOR = "teal";
+
+    function getNoteColorMeta(colorKey) {
+      return NOTE_COLOR_PALETTE.find(c => c.id === colorKey || c.bg === colorKey) || NOTE_COLOR_PALETTE[0];
+    }
+
+    function getNotePillStyle(colorKey) {
+      const m = getNoteColorMeta(colorKey);
+      return `background-color:${m.bg}; color:${m.text}; border:1px solid ${m.border};`;
+    }
+
+    function buildColorPaletteHtml(selectedId, onClickExprTemplate) {
+      const activeId = getNoteColorMeta(selectedId).id;
+      return NOTE_COLOR_PALETTE.map(c => {
+        const selCls = (c.id === activeId) ? "selected" : "";
+        return `<button type="button" class="color-dot-btn ${selCls}" data-color="${c.id}" style="background:${c.bg};" title="${c.name}" onclick="${onClickExprTemplate.replace('__COLOR__', c.id)}"></button>`;
+      }).join("");
+    }
+
+    // 向下兼容：同時支援舊版單條文字、舊版字串陣列及新版 { text, color } 物件陣列
     function getDayNotesArray(dk) {
       const raw = userDayNotes[dk];
       if (Array.isArray(raw)) {
-        return raw.map(x => String(x || "").trim()).filter(Boolean);
+        return raw.map(item => {
+          if (typeof item === "string") {
+            const t = item.trim();
+            return t ? { text: t, color: DEFAULT_NOTE_COLOR } : null;
+          }
+          if (item && typeof item === "object") {
+            const t = String(item.text || "").trim();
+            return t ? { text: t, color: getNoteColorMeta(item.color).id } : null;
+          }
+          return null;
+        }).filter(Boolean);
       }
       if (typeof raw === "string" && raw.trim()) {
-        return [raw.trim()];
+        return [{ text: raw.trim(), color: DEFAULT_NOTE_COLOR }];
+      }
+      if (raw && typeof raw === "object" && String(raw.text || "").trim()) {
+        return [{ text: String(raw.text).trim(), color: getNoteColorMeta(raw.color).id }];
       }
       return [];
     }
@@ -291,42 +336,64 @@
       } catch (e) {}
     }
 
+    function createNoteCardHtml(txt, colorId) {
+      const cId = getNoteColorMeta(colorId).id;
+      const dotsHtml = buildColorPaletteHtml(cId, "selectModalNoteColor(this, '__COLOR__')");
+      return `
+        <div class="note-item-card" data-color="${cId}">
+          <div class="note-input-row">
+            <input type="text" class="select-block modal-note-item-input" value="${escapeHtml(txt)}" placeholder="例如: 陪睇醫生、車輛驗車、兼職..." style="font-weight:normal; flex:1;">
+            <button type="button" class="note-del-btn" onclick="removeModalNoteRow(this)" title="刪除此條備註">✕</button>
+          </div>
+          <div class="color-palette-row">
+            <span style="font-size:0.72rem; color:#64748b; font-weight:bold;">顏色：</span>
+            ${dotsHtml}
+          </div>
+        </div>
+      `;
+    }
+
     function renderModalNotesInputs(notesArr) {
       const container = document.getElementById("modalNotesListContainer");
       if (!container) return;
-      const list = (Array.isArray(notesArr) && notesArr.length > 0) ? notesArr : [""];
-      container.innerHTML = list.map((txt) => `
-        <div class="note-input-row">
-          <input type="text" class="select-block modal-note-item-input" value="${escapeHtml(txt)}" placeholder="例如: 陪睇醫生、車輛驗車、兼職..." style="font-weight:normal; flex:1;">
-          <button type="button" class="note-del-btn" onclick="removeModalNoteRow(this)" title="刪除此條備註">✕</button>
-        </div>
-      `).join("");
+      const list = (Array.isArray(notesArr) && notesArr.length > 0)
+        ? notesArr
+        : [{ text: "", color: DEFAULT_NOTE_COLOR }];
+      container.innerHTML = list.map((item) => createNoteCardHtml(item.text || "", item.color || DEFAULT_NOTE_COLOR)).join("");
     }
+
+    window.selectModalNoteColor = (btn, colorId) => {
+      const card = btn.closest(".note-item-card");
+      if (!card) return;
+      card.dataset.color = colorId;
+      card.querySelectorAll(".color-dot-btn").forEach(b => {
+        b.classList.toggle("selected", b.dataset.color === colorId);
+      });
+    };
 
     window.addModalNoteRow = () => {
       const container = document.getElementById("modalNotesListContainer");
       if (!container) return;
-      const row = document.createElement("div");
-      row.className = "note-input-row";
-      row.innerHTML = `
-        <input type="text" class="select-block modal-note-item-input" value="" placeholder="輸入另一項備註..." style="font-weight:normal; flex:1;">
-        <button type="button" class="note-del-btn" onclick="removeModalNoteRow(this)" title="刪除此條備註">✕</button>
-      `;
-      container.appendChild(row);
-      const inp = row.querySelector("input");
+      const existingCount = container.querySelectorAll(".note-item-card").length;
+      const suggestedColor = NOTE_COLOR_PALETTE[existingCount % NOTE_COLOR_PALETTE.length].id;
+      const wrap = document.createElement("div");
+      wrap.innerHTML = createNoteCardHtml("", suggestedColor).trim();
+      const card = wrap.firstElementChild;
+      container.appendChild(card);
+      const inp = card.querySelector("input");
       if (inp) inp.focus();
     };
 
     window.removeModalNoteRow = (btn) => {
       const container = document.getElementById("modalNotesListContainer");
       if (!container) return;
-      const rows = container.querySelectorAll(".note-input-row");
-      const row = btn.closest(".note-input-row");
-      if (rows.length <= 1) {
-        const inp = row ? row.querySelector("input") : null;
+      const cards = container.querySelectorAll(".note-item-card");
+      const card = btn.closest(".note-item-card");
+      if (cards.length <= 1) {
+        const inp = card ? card.querySelector("input") : null;
         if (inp) inp.value = "";
-      } else if (row) {
-        row.remove();
+      } else if (card) {
+        card.remove();
       }
     };
 
@@ -1110,12 +1177,14 @@
             }
             if (matchedRecNotes.length > 0) {
               matchedRecNotes.forEach(r => {
-                pills += `<div class="event-pill" style="background:#0284c7;" title="重複備忘: ${escapeHtml(r.text)}">🔁 ${escapeHtml(r.text)}</div>`;
+                const recStyle = getNotePillStyle(r.color || DEFAULT_NOTE_COLOR);
+                pills += `<div class="event-pill" style="${recStyle}" title="重複備忘: ${escapeHtml(r.text)}">🔁 ${escapeHtml(r.text)}</div>`;
               });
             }
             if (dayNotesList.length > 0) {
               dayNotesList.forEach(noteItem => {
-                pills += `<div class="event-pill pill-note" title="${escapeHtml(noteItem)}">${escapeHtml(noteItem)}</div>`;
+                const noteStyle = getNotePillStyle(noteItem.color || DEFAULT_NOTE_COLOR);
+                pills += `<div class="event-pill" style="${noteStyle}" title="${escapeHtml(noteItem.text)}">${escapeHtml(noteItem.text)}</div>`;
               });
             }
             if (phH > 0) pills += `<div class="event-pill pill-ph">PH: ${phH}h</div>`;
@@ -1310,14 +1379,23 @@
       const dk = activeModalDateKey;
       const p = parseInt(document.getElementById("phHourSelect").value);
       const s = document.getElementById("modalShiftSelect").value;
-      const noteInputs = document.querySelectorAll("#modalNotesListContainer .modal-note-item-input");
-      const notesList = Array.from(noteInputs).map(el => el.value.trim()).filter(Boolean);
+      const noteCards = document.querySelectorAll("#modalNotesListContainer .note-item-card");
+      const notesList = Array.from(noteCards).map(card => {
+        const inp = card.querySelector(".modal-note-item-input");
+        const txt = inp ? inp.value.trim() : "";
+        const col = getNoteColorMeta(card.dataset.color).id;
+        return txt ? { text: txt, color: col } : null;
+      }).filter(Boolean);
       
       if(p>0) userPhUsage[dk]=p; else delete userPhUsage[dk];
       if(s) userShiftOverrides[dk]=s; else delete userShiftOverrides[dk];
-      if(notesList.length === 1) userDayNotes[dk] = notesList[0];
-      else if(notesList.length > 1) userDayNotes[dk] = notesList;
-      else delete userDayNotes[dk];
+      if(notesList.length === 1 && notesList[0].color === DEFAULT_NOTE_COLOR) {
+        userDayNotes[dk] = notesList[0].text;
+      } else if(notesList.length >= 1) {
+        userDayNotes[dk] = notesList;
+      } else {
+        delete userDayNotes[dk];
+      }
       
       await setDoc(doc(db,"user_ph_usage",currentUser.uid),{usage:userPhUsage});
       await setDoc(doc(db,"user_shift_overrides",currentUser.uid),{overrides:userShiftOverrides});
@@ -1604,6 +1682,18 @@
     };
     // ----------------- 重複備忘功能 (支援修正與取消) -----------------
     let editingRecurringId = null; // 當前正被編輯的重複備忘 ID (null 代表新增)
+    let selectedRecColor = DEFAULT_NOTE_COLOR;
+
+    function renderRecColorPalette(colorId) {
+      selectedRecColor = getNoteColorMeta(colorId).id;
+      const box = document.getElementById("recColorPalette");
+      if (!box) return;
+      box.innerHTML = buildColorPaletteHtml(selectedRecColor, "selectRecColor('__COLOR__')");
+    }
+
+    window.selectRecColor = (colorId) => {
+      renderRecColorPalette(colorId);
+    };
 
     function getTodayISO() {
       return `${todayObj.getFullYear()}-${String(todayObj.getMonth()+1).padStart(2,'0')}-${String(todayObj.getDate()).padStart(2,'0')}`;
@@ -1652,6 +1742,7 @@
 
       document.getElementById("recTextInput").value = "";
       document.getElementById("recStartDateInput").value = startDate;
+      renderRecColorPalette(DEFAULT_NOTE_COLOR);
       
       // 根據開始日期自動揀選對應星期幾（之後仍可手動取消或多選）
       syncRecWeekdayFromDate(startDate);
@@ -1685,6 +1776,7 @@
 
       document.getElementById("recTextInput").value = rule.text || "";
       document.getElementById("recStartDateInput").value = rule.startDate || getTodayISO();
+      renderRecColorPalette(rule.color || DEFAULT_NOTE_COLOR);
 
       // 還原星期勾選
       const days = rule.days || [];
@@ -1831,6 +1923,7 @@
           userRecurringNotes[idx] = {
             id: editingRecurringId,
             text,
+            color: selectedRecColor,
             days: selectedDays,
             startDate,
             effectiveEndDate,
@@ -1843,6 +1936,7 @@
         const newRule = {
           id: "rec_" + Date.now(),
           text,
+          color: selectedRecColor,
           days: selectedDays,
           startDate,
           effectiveEndDate,
@@ -2343,10 +2437,14 @@
     <div class="modal-card">
       <h3 class="modal-title" id="recModalTitle" style="color:#1a73e8;">🔁 重複備忘設定</h3>
       
-      <!-- 1. 備忘內容 -->
+      <!-- 1. 備忘內容及顏色 -->
       <div class="modal-section" style="background:#fdf7fe; border: 1.5px solid #e8daf0;">
         <label>📝 備忘事項內容：</label>
         <input type="text" id="recTextInput" placeholder="例如: 補習、學琴、兼職..." class="select-block" oninput="updateRecSummary()">
+        <div class="color-palette-row" style="margin-top:8px;">
+          <span style="font-size:0.75rem; color:#64748b; font-weight:bold;">🎨 標籤顏色：</span>
+          <div id="recColorPalette" style="display:flex; gap:7px; flex-wrap:wrap;"></div>
+        </div>
       </div>
 
       <!-- 2. 開始日期 -->
