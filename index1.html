@@ -97,7 +97,7 @@
     .date-num.today { background: var(--gc-blue); color: white; font-weight: bold; }
 
     /* 膠囊 Event Pills */
-    .event-pill { font-size: 0.7rem; padding: 2px 4px; margin-bottom: 2px; border-radius: 4px; color: white; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; line-height: 1.2; }
+    .event-pill { display: block; max-width: 100%; font-size: 0.7rem; padding: 2px 4px; margin-bottom: 2px; border-radius: 4px; color: white; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; line-height: 1.2; }
     .pill-holiday {
       background-color: #ffe4e6;
       color: #be123c;
@@ -179,7 +179,12 @@
     .modal-title { font-size: 1rem; color: #8e44ad; font-weight: bold; margin: 0 0 10px 0; display: flex; align-items: center; gap: 6px; }
     .modal-section { background: #fdf7fe; border: 1.5px solid #e8daf0; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
     .modal-section label { display: block; font-size: 0.82rem; font-weight: bold; color: #8e44ad; margin-bottom: 6px; }
-    .select-block { width: 100%; padding: 7px; font-size: 0.88rem; font-weight: bold; border: 1.5px solid #cbd5e1; border-radius: 6px; outline: none; background: white; }
+    .select-block { width: 100%; max-width: 100%; min-width: 0; padding: 7px; font-size: 0.88rem; font-weight: bold; border: 1.5px solid #cbd5e1; border-radius: 6px; outline: none; background: white; box-sizing: border-box; }
+    input[type="date"].select-block { -webkit-appearance: none; appearance: none; display: block; width: 100%; max-width: 100%; min-height: 36px; }
+    .note-input-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .note-del-btn { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; width: 32px; height: 34px; font-weight: bold; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .note-add-btn { width: 100%; background: #f0f9ff; color: #0369a1; border: 1.5px dashed #38bdf8; border-radius: 6px; padding: 6px 10px; font-size: 0.8rem; font-weight: bold; cursor: pointer; margin-top: 2px; }
+    .btn-open-rec-from-day { width: 100%; background: #eff6ff; color: #1d4ed8; border: 1.5px solid #93c5fd; border-radius: 8px; padding: 8px 10px; font-size: 0.84rem; font-weight: bold; cursor: pointer; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; }
     .select-block:focus { border-color: #8e44ad; }
     .modal-btns { display: flex; gap: 6px; justify-content: space-between; margin-top: 14px; }
     .btn-save-modal { background: #8e44ad; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; flex: 1.2; }
@@ -232,7 +237,100 @@
     let userColleagueDebts = {}; // 各同事總結算 { "Peter": 2 } (+欠我, -我欠)
     let userDebtLogs = {};       // 每日調更紀錄 { "2026-10-18": { colleague, diff, noCount, isRepay } }
 
-        const SHIFT_HOURS_MAP = {
+    
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // 向下兼容：同時支援舊版單條文字及新版陣列多條備註，不影響現有同事資料
+    function getDayNotesArray(dk) {
+      const raw = userDayNotes[dk];
+      if (Array.isArray(raw)) {
+        return raw.map(x => String(x || "").trim()).filter(Boolean);
+      }
+      if (typeof raw === "string" && raw.trim()) {
+        return [raw.trim()];
+      }
+      return [];
+    }
+
+    function getMatchingRecurringNotes(dk, dayOfWeek) {
+      if (!Array.isArray(userRecurringNotes)) return [];
+      return userRecurringNotes.filter(item => {
+        if (!item) return false;
+        if (Array.isArray(item.days)) {
+          const normalizedDays = item.days.map(Number);
+          if (!normalizedDays.includes(dayOfWeek)) return false;
+        }
+        if (item.startDate && dk < item.startDate) return false;
+        if (item.effectiveEndDate && dk > item.effectiveEndDate) return false;
+        return true;
+      });
+    }
+
+    function syncLocalUserCache() {
+      if (!currentUser) return;
+      try {
+        localStorage.setItem("user_cache_" + currentUser.uid, JSON.stringify({
+          userPhUsage,
+          userShiftOverrides,
+          userDayNotes,
+          userRecurringNotes,
+          timelineAnchors,
+          vacationWeeks: Array.from(vacationWeeks),
+          weekOverrides,
+          clearedYears: Array.from(clearedYears),
+          userColleagueDebts,
+          userDebtLogs
+        }));
+      } catch (e) {}
+    }
+
+    function renderModalNotesInputs(notesArr) {
+      const container = document.getElementById("modalNotesListContainer");
+      if (!container) return;
+      const list = (Array.isArray(notesArr) && notesArr.length > 0) ? notesArr : [""];
+      container.innerHTML = list.map((txt) => `
+        <div class="note-input-row">
+          <input type="text" class="select-block modal-note-item-input" value="${escapeHtml(txt)}" placeholder="例如: 陪睇醫生、車輛驗車、兼職..." style="font-weight:normal; flex:1;">
+          <button type="button" class="note-del-btn" onclick="removeModalNoteRow(this)" title="刪除此條備註">✕</button>
+        </div>
+      `).join("");
+    }
+
+    window.addModalNoteRow = () => {
+      const container = document.getElementById("modalNotesListContainer");
+      if (!container) return;
+      const row = document.createElement("div");
+      row.className = "note-input-row";
+      row.innerHTML = `
+        <input type="text" class="select-block modal-note-item-input" value="" placeholder="輸入另一項備註..." style="font-weight:normal; flex:1;">
+        <button type="button" class="note-del-btn" onclick="removeModalNoteRow(this)" title="刪除此條備註">✕</button>
+      `;
+      container.appendChild(row);
+      const inp = row.querySelector("input");
+      if (inp) inp.focus();
+    };
+
+    window.removeModalNoteRow = (btn) => {
+      const container = document.getElementById("modalNotesListContainer");
+      if (!container) return;
+      const rows = container.querySelectorAll(".note-input-row");
+      const row = btn.closest(".note-input-row");
+      if (rows.length <= 1) {
+        const inp = row ? row.querySelector("input") : null;
+        if (inp) inp.value = "";
+      } else if (row) {
+        row.remove();
+      }
+    };
+
+    const SHIFT_HOURS_MAP = {
       "9-1": 4, "8-1": 5,
       "8-4": 8, "8-5": 9, "9-4": 7, "9-5": 8, "9-6": 9, "10-5": 7, "10-6": 8,
       "1-9": 8, "1-10": 9, "1-11": 10, "2-10": 8, "2-11": 9, "3-10": 7, "3-11": 8,
@@ -990,20 +1088,15 @@
             const defShift = st.shifts ? st.shifts[d] : "";
             const custShift = userShiftOverrides[dk] || "";
             const fShift = custShift || defShift;
-            const noteText = userDayNotes[dk] || "";
-               // 檢查當日是否符合重複備忘條件 (星期、開始日、指定截止日)
+            const dayNotesList = getDayNotesArray(dk);
+            // 檢查當日是否符合重複備忘條件 (星期、開始日、指定截止日)
             const curDayOfWeek = cur.getDay(); // 0是星期日，6是星期六
-            const matchedRecNotes = userRecurringNotes.filter(item => {
-              if (item.days && !item.days.includes(curDayOfWeek)) return false;
-              if (item.startDate && dk < item.startDate) return false;
-              if (item.effectiveEndDate && dk > item.effectiveEndDate) return false;
-              return true;
-            });
+            const matchedRecNotes = getMatchingRecurringNotes(dk, curDayOfWeek);
             const phH = userPhUsage[dk] || 0;
 
             let pills = "";
-            if (hDay) pills += `<div class="event-pill pill-holiday">${hDay}</div>`;
-                        if (fShift) {
+            if (hDay) pills += `<div class="event-pill pill-holiday">${escapeHtml(hDay)}</div>`;
+            if (fShift) {
               let pCls = "pill-shift";
               // 判定 1點、2點、3點、4點、5點開工的班次為 P更
               const isPShift = ["1-", "2-", "3-", "4-", "5-"].some(pre => fShift.startsWith(pre));
@@ -1013,14 +1106,18 @@
               else if (isPShift) pCls = "pill-evening"; // 套用深綠色
               else if (fShift === '大假' || fShift === 'AL') pCls = "pill-leave";
               if (custShift) pCls += " custom-override";
-              pills += `<div class="event-pill ${pCls}">${fShift}</div>`;
+              pills += `<div class="event-pill ${pCls}">${escapeHtml(fShift)}</div>`;
             }
-                        if (matchedRecNotes.length > 0) {
+            if (matchedRecNotes.length > 0) {
               matchedRecNotes.forEach(r => {
-                pills += `<div class="event-pill" style="background:#0284c7;" title="重複備忘: ${r.text}">🔁 ${r.text}</div>`;
+                pills += `<div class="event-pill" style="background:#0284c7;" title="重複備忘: ${escapeHtml(r.text)}">🔁 ${escapeHtml(r.text)}</div>`;
               });
             }
-            if (noteText) pills += `<div class="event-pill pill-note">${noteText}</div>`;
+            if (dayNotesList.length > 0) {
+              dayNotesList.forEach(noteItem => {
+                pills += `<div class="event-pill pill-note" title="${escapeHtml(noteItem)}">${escapeHtml(noteItem)}</div>`;
+              });
+            }
             if (phH > 0) pills += `<div class="event-pill pill-ph">PH: ${phH}h</div>`;
 
             html += `<td class="${cellClass}" onclick="openCombinedModal('${dk}', '${defShift}')">${numHtml}${pills}</td>`;
@@ -1139,7 +1236,7 @@
       document.getElementById("modalDateTitle").innerHTML = `📅 ${dk} <span style="font-size:0.8rem; color:#70757a; font-weight:normal;">(原定: ${def||'無'})</span>`;
       document.getElementById("phHourSelect").value = userPhUsage[dk] || 0;
       document.getElementById("modalShiftSelect").value = userShiftOverrides[dk] || "";
-      document.getElementById("modalNoteInput").value = userDayNotes[dk] || "";
+      renderModalNotesInputs(getDayNotesArray(dk));
 
       // 載入當日借還鐘狀態
       const log = userDebtLogs[dk] || null;
@@ -1163,12 +1260,7 @@
       const recBox = document.getElementById("modalRecurringDisplayBox");
       const recContent = document.getElementById("modalRecurringContent");
 
-      const matchedRecs = userRecurringNotes.filter(item => {
-        if (item.days && !item.days.includes(curDOW)) return false;
-        if (item.startDate && dk < item.startDate) return false;
-        if (item.effectiveEndDate && dk > item.effectiveEndDate) return false;
-        return true;
-      });
+      const matchedRecs = getMatchingRecurringNotes(dk, curDOW);
 
       if (matchedRecs.length > 0 && recBox && recContent) {
         let recHtml = "";
@@ -1184,7 +1276,7 @@
             const endD = new Date(ep[0], ep[1] - 1, ep[2]);
 
             while (tempD <= endD) {
-              if (r.days && r.days.includes(tempD.getDay())) {
+              if (Array.isArray(r.days) && r.days.map(Number).includes(tempD.getDay())) {
                 remainCount++;
               }
               tempD.setDate(tempD.getDate() + 1);
@@ -1218,11 +1310,14 @@
       const dk = activeModalDateKey;
       const p = parseInt(document.getElementById("phHourSelect").value);
       const s = document.getElementById("modalShiftSelect").value;
-      const n = document.getElementById("modalNoteInput").value.trim();
+      const noteInputs = document.querySelectorAll("#modalNotesListContainer .modal-note-item-input");
+      const notesList = Array.from(noteInputs).map(el => el.value.trim()).filter(Boolean);
       
       if(p>0) userPhUsage[dk]=p; else delete userPhUsage[dk];
       if(s) userShiftOverrides[dk]=s; else delete userShiftOverrides[dk];
-      if(n) userDayNotes[dk]=n; else delete userDayNotes[dk];
+      if(notesList.length === 1) userDayNotes[dk] = notesList[0];
+      else if(notesList.length > 1) userDayNotes[dk] = notesList;
+      else delete userDayNotes[dk];
       
       await setDoc(doc(db,"user_ph_usage",currentUser.uid),{usage:userPhUsage});
       await setDoc(doc(db,"user_shift_overrides",currentUser.uid),{overrides:userShiftOverrides});
@@ -1259,11 +1354,7 @@
       });
       renderDebtsSummary();
       // 即時更新本地快取
-      localStorage.setItem("user_cache_" + currentUser.uid, JSON.stringify({
-        userPhUsage, userShiftOverrides, userDayNotes, userRecurringNotes,
-        timelineAnchors, vacationWeeks: Array.from(vacationWeeks), clearedYears: Array.from(clearedYears),
-        userColleagueDebts, userDebtLogs
-      }));
+      syncLocalUserCache();
       closeCombinedModal(); 
       renderPhYearChips(); 
       renderUnifiedCalendar();
@@ -1289,6 +1380,7 @@
         renderDebtsSummary();
       }
 
+      syncLocalUserCache();
       closeCombinedModal(); 
       renderPhYearChips(); 
       renderUnifiedCalendar();
@@ -1522,7 +1614,7 @@
       const parts = startDateStr.split('-').map(Number);
       let cur = new Date(parts[0], parts[1] - 1, parts[2]);
       let matched = 0;
-      for (let i = 0; i < 730; i++) {
+      for (let i = 0; i < 3650; i++) {
         if (selectedDays.includes(cur.getDay())) {
           matched++;
           if (matched === count) {
@@ -1537,18 +1629,32 @@
       return null;
     }
 
-    // 左下角「＋」號按鈕觸發：開啟全新新增視窗
-    window.openRecurringModal = () => {
+    function syncRecWeekdayFromDate(dateStr) {
+      if (!dateStr) return;
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return;
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const dow = String(d.getDay());
+      document.querySelectorAll(".day-checkbox").forEach(cb => {
+        cb.checked = (cb.value === dow);
+      });
+    }
+
+    // 左下角「＋」號按鈕或單日彈窗按鈕觸發：開啟全新新增視窗
+    window.openRecurringModal = (prefillDateStr) => {
       editingRecurringId = null;
       document.getElementById("recModalTitle").innerText = "🔁 新增重複備忘";
       document.getElementById("recSubmitBtn").innerText = "＋ 設定加入排程";
 
+      const startDate = (typeof prefillDateStr === "string" && /^\d{4}-\d{2}-\d{2}$/.test(prefillDateStr))
+        ? prefillDateStr
+        : getTodayISO();
+
       document.getElementById("recTextInput").value = "";
-      document.getElementById("recStartDateInput").value = getTodayISO();
+      document.getElementById("recStartDateInput").value = startDate;
       
-      document.querySelectorAll(".day-checkbox").forEach(cb => {
-        cb.checked = (cb.value === "6");
-      });
+      // 根據開始日期自動揀選對應星期幾（之後仍可手動取消或多選）
+      syncRecWeekdayFromDate(startDate);
 
       document.querySelector('input[name="recEndType"][value="specify"]').checked = true;
       document.querySelector('input[name="recSpecifyType"][value="count"]').checked = true;
@@ -1556,8 +1662,16 @@
       document.getElementById("recEndDateInput").value = "";
       
       toggleRecEndOptions();
+      toggleRecSpecifySub();
       updateRecSummary();
       document.getElementById("recurringModal").style.display = "flex";
+    };
+
+    // 由圖1單日彈窗直接開啟重複備忘，並自動帶入該日作為開始日期
+    window.openRecurringModalFromDay = () => {
+      const dk = activeModalDateKey;
+      closeCombinedModal();
+      openRecurringModal(dk);
     };
 
     // 點按「✏️ 修正」觸發：載入現有數據進行修改
@@ -1603,6 +1717,7 @@
       if (!confirm("確定取消並刪除此項重複備忘排程嗎？\n取消後月曆將不再自動重複顯示此事項。")) return;
       userRecurringNotes = userRecurringNotes.filter(r => r.id !== ruleId);
       await setDoc(doc(db, "user_recurring_notes", currentUser.uid), { list: userRecurringNotes });
+      syncLocalUserCache();
       
       closeCombinedModal();
       renderUnifiedCalendar();
@@ -1614,6 +1729,10 @@
     };
 
     window.onRecStartDateChange = () => {
+      const startVal = document.getElementById("recStartDateInput").value;
+      if (startVal) {
+        syncRecWeekdayFromDate(startVal);
+      }
       updateRecSummary();
     };
 
@@ -1734,6 +1853,7 @@
       }
 
       await setDoc(doc(db, "user_recurring_notes", currentUser.uid), { list: userRecurringNotes });
+      syncLocalUserCache();
       
       closeRecurringModal();
       renderUnifiedCalendar();
@@ -2118,11 +2238,17 @@
         </div>
       </div>
 
-            <!-- 區塊 3: 個人備註 -->
+            <!-- 區塊 3: 個人備註 (支援無限新增) -->
       <div class="modal-section">
-        <label>📝 個人備註事項：</label>
-        <input type="text" id="modalNoteInput" placeholder="例如: 陪睇醫生、車輛驗車、兼職..." class="select-block" style="font-weight:normal;">
+        <label>📝 個人備註事項（可無限新增）：</label>
+        <div id="modalNotesListContainer"></div>
+        <button type="button" class="note-add-btn" onclick="addModalNoteRow()">＋ 新增一項備註</button>
       </div>
+
+      <!-- 🔁 從此日建立重複備忘按鈕 -->
+      <button type="button" class="btn-open-rec-from-day" onclick="openRecurringModalFromDay()">
+        🔁 重複備忘（從此日開始設定）
+      </button>
 
       <!-- 🌟 區塊 4: 當日重複備忘 (超明顯藍色外框，無備忘時自動隱藏) -->
       <div id="modalRecurringDisplayBox" style="display:none; background:#eff6ff; border:2px solid #2563eb; border-radius:8px; padding:10px; margin-bottom:10px; box-shadow:0 2px 6px rgba(37,99,235,0.12);">
