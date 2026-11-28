@@ -251,16 +251,17 @@
         .replace(/'/g, "&#39;");
     }
 
-    // 備忘專屬色盤（避開早更藍、P更深綠、N更棕、大假紅、調更橙、PH紫、放假淺灰）
+    // 備忘專屬色盤（保留原本淺藍為預設，另加 6 種獨立色供多備忘區分）
     const NOTE_COLOR_PALETTE = [
-      { id: "teal",   name: "湖水青(預設)", bg: "#0d9488", text: "#ffffff", border: "#0f766e" },
+      { id: "sky",    name: "淺藍(預設)",   bg: "#039be5", text: "#ffffff", border: "#0284c7" },
+      { id: "teal",   name: "湖水青",       bg: "#0d9488", text: "#ffffff", border: "#0f766e" },
       { id: "pink",   name: "桃紅",         bg: "#db2777", text: "#ffffff", border: "#be185d" },
       { id: "indigo", name: "靛紫",         bg: "#4f46e5", text: "#ffffff", border: "#4338ca" },
       { id: "yellow", name: "柔黃",         bg: "#fef08a", text: "#713f12", border: "#eab308" },
       { id: "lime",   name: "草綠",         bg: "#65a30d", text: "#ffffff", border: "#4d7c0f" },
       { id: "slate",  name: "炭灰",         bg: "#475569", text: "#ffffff", border: "#334155" }
     ];
-    const DEFAULT_NOTE_COLOR = "teal";
+    const DEFAULT_NOTE_COLOR = "sky";
 
     function getNoteColorMeta(colorKey) {
       return NOTE_COLOR_PALETTE.find(c => c.id === colorKey || c.bg === colorKey) || NOTE_COLOR_PALETTE[0];
