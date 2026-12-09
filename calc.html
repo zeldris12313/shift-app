@@ -1699,7 +1699,7 @@
 
     window.updateColleague = (idx, key, val) => {
       colleagues[idx][key] = val;
-      if (key === 'useKnownDate') {
+      if (key === 'useKnownDate' || key === 'enabled') {
         initColleaguesUI();
       }
       if (key === 'enabled' && val === true) {
@@ -2511,7 +2511,7 @@
       btn.textContent = isHidden ? "🔼 收起大假推算工具" : "🔽 手動展開大假推算工具";
       if (isHidden) {
         initColleaguesUI();
-        calculateAll();
+        window.calculateAll();
         ws.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     };
@@ -2525,7 +2525,7 @@
       const baseYear = myStatus.leaveYear || 2027;
       const baseWeek = myStatus.leaveWeek || 1;
       const abs = getAbsIndexFromYearWeek(baseYear, baseWeek);
-      const info = getWeekInfoFromAbs(abs);
+      const info = getWeekInfoFromAbsIndex(abs);
       colleagues.push({
         id: Date.now(),
         name: `手動同事 ${colleagues.length + 1}`,
@@ -2547,7 +2547,7 @@
         simMonth: info.monday.getMonth() + 1
       });
       initColleaguesUI();
-      calculateAll();
+      window.calculateAll();
     };
 
     // Clicking a week cell in the leave table
@@ -2603,7 +2603,7 @@
         }
         ySel.value = baseYear;
       }
-      rebuildMyLeaveWeekSelect();
+      rebuildMyLeaveYearAndWeekOptions();
       const wSel = document.getElementById("myLeaveWeekSelect");
       if (wSel) wSel.value = safeW;
       if (typeof window.onMyLeaveWeekChange === "function") {
@@ -2616,7 +2616,7 @@
       const targetW = ctx.mode === "same" ? ctx.week : nextW;
       const targetYear = ctx.mode === "same" ? baseYear : nextYear;
       const targetAbs = getAbsIndexFromYearWeek(targetYear, Math.min(targetW, getWeeksInYear(targetYear)));
-      const targetInfo = getWeekInfoFromAbs(targetAbs);
+      const targetInfo = getWeekInfoFromAbsIndex(targetAbs);
 
       // Collect colleagues on leave in targetW according to group rules
       const ownList = [];
@@ -2647,7 +2647,7 @@
             targetYear: targetInfo.year,
             targetWeek: targetInfo.weekNum,
             leaveDate: targetInfo.monStr,
-            enabled: false,
+            enabled: sec.id === ctx.secId,
             expanded: sec.id === ctx.secId, // Own group expanded by default; other groups collapsed
             groupBadge: sec.title,
             isOwnGroup: sec.id === ctx.secId,
@@ -2683,8 +2683,16 @@
         : `優先展開本組【${ctx.secTitle}】(${ownList.length} 人)，其他互通組別 (${otherList.length} 人) 已預設摺疊並顯示姓名與組別。`;
       document.getElementById("ltSimBannerSub").textContent = scopeMsg;
 
+      const clickedAbs = getAbsIndexFromYearWeek(baseYear, safeW);
+      const clickedInfo = getWeekInfoFromAbsIndex(clickedAbs);
+      const fmtD = (d) => `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+      const infoWeekEl = document.getElementById("ltSelectedInfoWeek");
+      const infoDateEl = document.getElementById("ltSelectedInfoDate");
+      if (infoWeekEl) infoWeekEl.textContent = `📌 目前所選：${ctx.name}（${ctx.secTitle}）｜ ${baseYear}年 Week ${safeW}`;
+      if (infoDateEl) infoDateEl.textContent = `🏖️ 大假日期：${fmtD(clickedInfo.monday)}（一）至 ${fmtD(clickedInfo.sunday)}（日）`;
+
       initColleaguesUI();
-      calculateAll();
+      window.calculateAll();
       ltRenderTable();
       ws.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -2948,7 +2956,13 @@
         📅 跳至模擬對比月曆 ▼
       </button>
 
-      <!-- 大假設定區（右邊改為上下雙按鈕：上綠「假設大假」、下紅「導入大假」） -->
+            <!-- 目前所選大假資訊卡（只顯示目前揀咗邊格係咩 Week 同邊幾日係大假） -->
+      <div id="ltSelectedInfoCard" style="margin-top:8px; background:#fff; border:1.5px solid #cbd5e1; border-left:4px solid #e67e22; border-radius:8px; padding:9px 12px; font-size:0.84rem; line-height:1.55; color:#1e293b;">
+        <div id="ltSelectedInfoWeek" style="font-weight:800; color:#1f4e78;">📅 尚未從大假表點選格仔</div>
+        <div id="ltSelectedInfoDate" style="color:#475569; font-size:0.8rem;">請點擊上方大假表任意一格開始推算</div>
+      </div>
+      <div style="display:none;">
+<!-- 大假設定區（右邊改為上下雙按鈕：上綠「假設大假」、下紅「導入大假」） -->
       <div style="display:flex; gap:8px; align-items:stretch; margin-top:10px; margin-bottom:6px;">
         <div class="step-box" style="flex:1; min-width:0; padding:8px;">
           <span class="step-title">③ 幾號開始放假 (小日曆)</span>
@@ -2984,6 +2998,7 @@
       </div>
 
       <div id="myWeekTip" style="font-size:0.75rem; color:#555; margin-top:4px; font-weight:bold;"></div>
+      </div>
     </div>
 
     <!-- 同事大假 / 換組推算設定 -->
