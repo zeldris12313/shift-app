@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.json">
-  <title>大假銜接推算與模擬月曆對比 - 個人一體化更期系統</title>
+  <title>大假表與推算 - 個人一體化更期系統</title>
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="apple-touch-icon" href="icon.png">
   <style>
@@ -408,6 +408,342 @@
       cursor: pointer;
       font-size: 0.85rem;
     }
+  
+    /* === 合併版：抽選大假表樣式 === */
+    .lt-card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      margin-bottom: 10px;
+      border: 1px solid #e2e8f0;
+    }
+    .lt-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .lt-title-row h2 {
+      margin: 0;
+      font-size: 1.02rem;
+      color: #1f4e78;
+    }
+    .lt-badges {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      font-size: 0.72rem;
+    }
+    .lt-badge {
+      background: #e2e8f0;
+      color: #334155;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .lt-badge.sync { background: #dbeafe; color: #1e40af; }
+    .lt-admin-panel {
+      display: none;
+      margin-bottom: 8px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: #fff7ed;
+      border: 1.5px solid #fdba74;
+    }
+    .lt-admin-panel.visible { display: block; }
+    .lt-admin-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .lt-admin-hint {
+      font-size: 0.74rem;
+      color: #9a3412;
+      margin-top: 5px;
+      line-height: 1.4;
+    }
+    .lt-btn {
+      border: none;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lt-btn-primary { background: #1f4e78; color: #fff; }
+    .lt-btn-accent { background: #e67e22; color: #fff; }
+    .lt-btn-success { background: #16a34a; color: #fff; }
+    .lt-btn-danger { background: #dc2626; color: #fff; }
+    .lt-btn-ghost { background: #e2e8f0; color: #334155; }
+    .lt-unsaved {
+      display: none;
+      background: #dc2626;
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .lt-unsaved.show { display: inline-block; }
+    .lt-filter-tabs {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .lt-filter-tab {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lt-filter-tab.active {
+      background: #1f4e78;
+      color: #fff;
+      border-color: #1f4e78;
+    }
+    .lt-search-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .lt-search-box {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: 1;
+      min-width: 180px;
+      max-width: 340px;
+    }
+    .lt-search-box input {
+      width: 100%;
+      padding: 6px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.82rem;
+    }
+    .lt-legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.73rem;
+      color: #475569;
+    }
+    .lt-swatch {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      margin-right: 2px;
+    }
+    .lt-sw-tick { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .lt-sw-must { background: #1d4ed8; color: #fff; }
+    .lt-sw-block { background: #111827; color: #fff; }
+    .lt-compare-bar {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      margin-bottom: 8px;
+    }
+    .lt-compare-bar.show { display: flex; }
+    .lt-compare-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+    .lt-compare-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .lt-compare-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #1d4ed8;
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .lt-table-wrap {
+      background: #fff;
+      border-radius: 10px;
+      overflow: auto;
+      max-height: 62vh;
+      border: 1px solid #cbd5e1;
+      -webkit-overflow-scrolling: touch;
+    }
+    table.leave-table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: max-content;
+      font-size: 0.76rem;
+    }
+    table.leave-table th,
+    table.leave-table td {
+      border-right: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: center;
+      padding: 3px 2px;
+      min-width: 33px;
+      height: 27px;
+      user-select: none;
+    }
+    table.leave-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #1e293b;
+      color: #fff;
+      font-weight: 700;
+    }
+    table.leave-table th.sticky-col,
+    table.leave-table td.sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      min-width: 155px;
+      max-width: 185px;
+      text-align: left;
+      padding: 3px 7px;
+      background: #fff;
+      border-right: 2px solid #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    table.leave-table thead th.sticky-col {
+      z-index: 30;
+      background: #0f172a;
+    }
+    table.leave-table th.total-col,
+    table.leave-table td.total-col {
+      min-width: 48px;
+      font-weight: 700;
+      background: #f8fafc;
+      border-left: 2px solid #94a3b8;
+    }
+    table.leave-table thead th.total-col { background: #0f172a; }
+    tr.lt-sec-banner td {
+      background: #dbeafe !important;
+      color: #1e3a8a;
+      font-weight: 800;
+      text-align: left;
+      padding: 5px 9px;
+      font-size: 0.8rem;
+    }
+    tr.lt-series-row td {
+      background: #eef2f6;
+      color: #334155;
+      font-weight: 700;
+      font-size: 0.7rem;
+    }
+    tr.lt-series-row td.sticky-col { background: #e2e8f0; color: #1e293b; }
+    tr.lt-series-row td.blocked-cell { background: #111827; color: #fff; font-weight: 800; }
+    tr.lt-member-row:nth-child(even) td { background: #fafcff; }
+    tr.lt-member-row:nth-child(even) td.sticky-col { background: #fafcff; }
+    tr.lt-member-row.selected-row td.sticky-col {
+      background: #dbeafe !important;
+      color: #1e3a8a;
+      font-weight: 700;
+    }
+    tr.lt-member-row td.lt-week-cell { cursor: pointer; }
+    tr.lt-member-row td.lt-week-cell:hover { outline: 2px solid #3b82f6; outline-offset: -2px; }
+    tr.lt-member-row td.cell-tick { background: #dcfce7 !important; color: #166534; font-weight: 800; font-size: 0.84rem; }
+    tr.lt-member-row td.cell-must { background: #1d4ed8 !important; color: #fff; font-weight: 800; font-size: 0.68rem; }
+    tr.lt-member-row td.active-sim-cell { outline: 2.5px solid #ea580c !important; outline-offset: -2px; }
+    body.lt-edit-mode tr.lt-member-row td.lt-week-cell:hover { outline: 2px solid #f97316; outline-offset: -2px; }
+    body.lt-edit-mode tr.lt-series-row td.lt-hdr-cell { cursor: pointer; }
+    body.lt-edit-mode tr.lt-series-row td.lt-hdr-cell:hover { outline: 2px solid #ef4444; outline-offset: -2px; }
+    .lt-name-inner { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .lt-name-check { width: 15px; height: 15px; accent-color: #1d4ed8; margin: 0; flex-shrink: 0; cursor: pointer; }
+    .lt-name-text { overflow: hidden; text-overflow: ellipsis; }
+    .lt-sim-banner {
+      background: linear-gradient(135deg, #1f4e78, #2b6cb0);
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .lt-sim-banner-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+    .lt-sim-mode-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .lt-sim-pill {
+      border: 1px solid rgba(255,255,255,0.55);
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lt-sim-pill.active {
+      background: #f59e0b;
+      border-color: #f59e0b;
+      color: #111827;
+    }
+    .lt-toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      z-index: 9999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .lt-toast.show { opacity: 1; }
+
   </style>
 
   <!-- Firebase SDK -->
@@ -1204,6 +1540,10 @@
     function initColleaguesUI() {
       const container = document.getElementById("colleaguesList");
       container.innerHTML = "";
+      if (colleagues.length === 0) {
+        container.innerHTML = `<div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px; text-align:center; color:#64748b; font-size:0.84rem; margin-bottom:8px;">此週暫時沒有符合組別條件的放假同事，可按下方按鈕手動新增同事推算。</div>`;
+        return;
+      }
 
       colleagues.forEach((c, idx) => {
         let rowOptions = "";
@@ -1238,17 +1578,20 @@
           knownDayName = `(${dayNames[dIdx]})`;
         }
 
-        const isCollapsed = (idx > 0 && !c.expanded);
+        const isCollapsed = !c.expanded;
+        const grpTagHtml = c.groupBadge
+          ? ` <span style="background:${c.isOwnGroup ? '#dbeafe' : '#e2e8f0'}; color:${c.isOwnGroup ? '#1e40af' : '#475569'}; padding:1px 6px; border-radius:999px; font-size:0.72rem;">${c.groupBadge}</span>`
+          : "";
+        const mustTagHtml = c.isMust
+          ? ` <span style="background:#1d4ed8; color:#fff; padding:1px 5px; border-radius:4px; font-size:0.68rem;">必放</span>`
+          : "";
 
-        let toggleBtnHtml = "";
-        if (idx > 0) {
-          toggleBtnHtml = `
-            <div onclick="toggleColleagueAccordion(${idx})" style="background:#eef2f7; border:1px solid #cbd5e1; border-radius:6px; padding:7px 10px; margin-bottom:5px; font-size:0.82rem; font-weight:bold; color:#334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
-              <span>👤 ${c.name} (${c.enabled ? '✅ 已顯示模擬月曆' : '未勾選'})</span>
-              <span style="color:#2563eb; font-size:0.75rem;">${c.expanded ? '▲ 點按收起' : '▼ 點按打開設定'}</span>
-            </div>
-          `;
-        }
+        let toggleBtnHtml = `
+          <div onclick="toggleColleagueAccordion(${idx})" style="background:${c.isOwnGroup ? '#eff6ff' : '#eef2f7'}; border:1px solid ${c.isOwnGroup ? '#93c5fd' : '#cbd5e1'}; border-radius:6px; padding:7px 10px; margin-bottom:5px; font-size:0.82rem; font-weight:bold; color:#334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span>👤 ${c.name}${grpTagHtml}${mustTagHtml} <span style="font-weight:normal; font-size:0.75rem; color:${c.enabled ? '#15803d' : '#64748b'};">(${c.enabled ? '✅ 已加入計算' : '未勾選'})</span></span>
+            <span style="color:#2563eb; font-size:0.75rem; flex-shrink:0;">${c.expanded ? '▲ 收起' : '▼ 展開'}</span>
+          </div>
+        `;
 
         container.innerHTML += `
           <div class="colleague-card-wrap" style="margin-bottom:8px;">
@@ -1908,6 +2251,555 @@
       }
     };
 
+  
+    // ================= 合併版：抽選大假表邏輯與自動帶入推算 =================
+    const LT_INITIAL_DATA = {"title": "Annual Leave 2026-27 (初版抽選大假表)", "closingDate": "9-12-2026 17:00", "sections": [{"id": "AS", "title": "Pharm", "headerRows": [{"label": "A series (First Pharm)", "prefix": "A", "blocked": [1, 13, 44]}, {"label": "S series (Second Pharm)", "prefix": "S", "blocked": []}], "members": [{"name": "Deng Ho Him", "ticks": [7, 19, 28, 42], "must": []}, {"name": "Ho Chun Man", "ticks": [14, 21, 24, 27, 41], "must": []}, {"name": "Ho Wing Him", "ticks": [29, 30, 42, 43], "must": []}, {"name": "Jiang Yizhen", "ticks": [7, 8, 24, 52], "must": []}, {"name": "Kei Hoi Wing", "ticks": [7, 31, 32, 52, 53], "must": []}, {"name": "Kwong Kwing Chung", "ticks": [19, 26, 27, 39, 53], "must": []}, {"name": "Lam Chi Tak", "ticks": [], "must": []}, {"name": "Lam Tsz Yin", "ticks": [21, 37, 38, 52], "must": []}, {"name": "Lee Hau Yin", "ticks": [26, 42, 43, 44], "must": [13]}, {"name": "Li Wai Chun", "ticks": [3, 22, 23, 50], "must": []}, {"name": "Luk Siu Hung", "ticks": [6, 9, 20, 27, 44], "must": []}, {"name": "Ng Ka Wing", "ticks": [6, 20, 40, 41], "must": []}, {"name": "So Tony", "ticks": [1, 14, 34, 51], "must": []}, {"name": "Tam Weng Heng", "ticks": [6, 32, 33, 40, 41], "must": []}, {"name": "Tou Wai Kio", "ticks": [29, 30, 33, 52, 53], "must": []}, {"name": "Wong Chun", "ticks": [13, 14, 49, 50], "must": []}, {"name": "Yeong Chung Yan", "ticks": [19, 48, 49, 52], "must": []}, {"name": "Yuen Ho Ching", "ticks": [10, 34, 35, 53], "must": []}]}, {"id": "SEN", "title": "Senior", "headerRows": [{"label": "B1 series", "prefix": "B", "blocked": [4, 10, 11]}], "members": [{"name": "Au Lai Ping", "ticks": [27, 28, 36, 53], "must": []}, {"name": "Chan Pui Shan", "ticks": [14, 15, 24, 49], "must": []}, {"name": "Fong Pik Lin", "ticks": [14, 29, 35], "must": []}, {"name": "Ip Fong Fong", "ticks": [5, 19, 20, 26, 38, 50], "must": []}, {"name": "Lam Sze Wan", "ticks": [12, 13, 24, 41, 46], "must": []}, {"name": "Leung Po Kuen", "ticks": [22, 32, 44, 48, 51], "must": []}, {"name": "So Man Wai", "ticks": [7, 37, 50], "must": []}, {"name": "Tam Wai Kin", "ticks": [6, 30, 32, 40, 41], "must": []}, {"name": "Wong Ying Fai", "ticks": [46, 47], "must": []}]}, {"id": "CELL", "title": "Cell", "headerRows": [{"label": "B2 series", "prefix": "F", "blocked": []}], "members": [{"name": "Cheng Hiu Chui", "ticks": [13, 34, 35, 47], "must": []}, {"name": "Cheung Yuk Yee", "ticks": [3, 18, 35, 39, 44, 48], "must": []}, {"name": "Ching Chui Yee", "ticks": [14, 26, 29, 49], "must": []}, {"name": "Choi Wang Chung", "ticks": [10, 21, 35, 52, 53], "must": []}, {"name": "Ip Ka Chun", "ticks": [17, 20, 35, 42, 51], "must": []}, {"name": "Lai Tsz", "ticks": [7, 30, 45], "must": []}, {"name": "Lau Yip Shing", "ticks": [3, 4, 11, 12], "must": []}, {"name": "Ngan Lai Shan", "ticks": [7, 31, 33, 34, 37], "must": []}, {"name": "Wu Yuen Ni", "ticks": [22, 32, 33], "must": []}, {"name": "Yeung Chi Shing", "ticks": [31, 42, 43, 45, 52], "must": []}, {"name": "Yip Ka Sin", "ticks": [8, 25, 39], "must": []}]}, {"id": "G2", "title": "Group 2", "headerRows": [{"label": "C series", "prefix": "C", "blocked": [40, 52]}, {"label": "D series", "prefix": "D", "blocked": []}, {"label": "E Series", "prefix": "E", "blocked": []}], "members": [{"name": "Chang Chung Man", "ticks": [7, 25, 26, 44, 45], "must": []}, {"name": "Che Wai Ip", "ticks": [4, 27, 35, 43], "must": []}, {"name": "Cheng Mun Yin", "ticks": [9, 20, 34, 35], "must": []}, {"name": "Ching Wing Han", "ticks": [6, 7, 25, 26, 44], "must": []}, {"name": "Chow Yuen Man", "ticks": [4, 33, 34, 35, 48], "must": []}, {"name": "Kwong Wai Nam", "ticks": [27, 28, 30, 36, 53], "must": []}, {"name": "So Wai Ling", "ticks": [5, 16, 17, 41, 42, 51], "must": []}, {"name": "Wong Ka Yan", "ticks": [13, 20, 33, 45], "must": []}, {"name": "Wong Shun Shing", "ticks": [26, 31, 46, 47], "must": []}]}, {"id": "G3", "title": "Group 3", "headerRows": [], "members": [{"name": "Chan Ka Him", "ticks": [23, 30, 37, 49], "must": []}, {"name": "Chan Ka Po", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Ka Wing", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Sin Man", "ticks": [7, 20, 31, 32, 47], "must": []}, {"name": "Chum Chiu Tung", "ticks": [14, 29, 35, 53], "must": []}, {"name": "Ku Ki Yiu", "ticks": [13, 21, 22, 43], "must": []}, {"name": "Kwong Wai Yuen", "ticks": [20, 25, 34, 49], "must": []}, {"name": "Lai Ming Yan", "ticks": [33, 48, 53], "must": []}, {"name": "Lee Chi Gik", "ticks": [15, 24, 41, 46], "must": []}, {"name": "Leung Wing Yee", "ticks": [12, 23, 41, 50], "must": []}, {"name": "Mak Ho Ka", "ticks": [45, 47, 48, 51, 52], "must": []}, {"name": "Mak Siu Hong", "ticks": [5, 22, 32, 44], "must": []}, {"name": "Ng Sze Hoi", "ticks": [31, 32, 40, 50], "must": []}, {"name": "Tam Yuen Kam", "ticks": [11, 12, 42, 49, 50], "must": []}, {"name": "Wong Kwan Ming", "ticks": [9, 36, 42, 43], "must": []}, {"name": "Yuen Mei I", "ticks": [2, 8, 11, 37, 49], "must": []}]}, {"id": "G4", "title": "Group 4", "headerRows": [], "members": [{"name": "Choi Ming Yeung", "ticks": [12, 24, 39], "must": []}, {"name": "Chu Tsun Kai", "ticks": [2, 3, 10, 38], "must": []}, {"name": "Law Chi Hong", "ticks": [10, 11, 37, 46], "must": []}, {"name": "Yeung Tsz Wing", "ticks": [24, 39, 47, 51], "must": []}]}]};
+    const LT_CACHE_KEY = "annual_leave_2026_27_merged_v3";
+    const LT_DOC_REF = doc(db, "system_meta", "annual_leave_2026_27");
+    const LT_SENIOR_SET = new Set([
+      "ip fong fong", "leung po kuen", "chan pui shan", "so man wai",
+      "lam sze wan", "tam wai kin", "au lai ping", "fong pik lin", "wong ying fai"
+    ]);
+    const LT_SEC_TO_ROSTER = {
+      AS: "groupPharm",
+      SEN: "groupSenior",
+      CELL: "groupCell",
+      G2: "group2",
+      G3: "group3",
+      G4: "group4"
+    };
+
+    let ltIsAdmin = false;
+    let ltEditMode = false;
+    let ltHasUnsaved = false;
+    let ltCurrentFilter = "ALL";
+    let ltSelectedKeys = new Set();
+    let ltCompareOnly = false;
+    let ltActiveSimCell = null; // { secId, name, week, mode: 'next'|'same' }
+    let ltSyncedData = ltNormalizeData(ltDeepClone(LT_INITIAL_DATA));
+    let ltWorkingData = ltNormalizeData(ltDeepClone(LT_INITIAL_DATA));
+    let ltUnsubscribe = null;
+
+    function ltDeepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function ltToTitleName(name) {
+      return String(name || "").trim().split(/\s+/).map(p => p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : "").join(" ");
+    }
+
+    // Auto-migrate older 5-section docs (with combined "B") into 6 sections + Title Case + A->Z sort
+    function ltNormalizeData(data) {
+      if (!data || !Array.isArray(data.sections)) return ltDeepClone(LT_INITIAL_DATA);
+      const outSections = [];
+      data.sections.forEach((sec) => {
+        if (sec.id === "B") {
+          const senMembers = [];
+          const cellMembers = [];
+          (sec.members || []).forEach((m) => {
+            const normName = ltToTitleName(m.name);
+            const item = { name: normName, ticks: [...new Set(m.ticks || [])].sort((a,b)=>a-b), must: [...new Set(m.must || [])].sort((a,b)=>a-b) };
+            if (LT_SENIOR_SET.has(normName.toLowerCase())) senMembers.push(item);
+            else cellMembers.push(item);
+          });
+          senMembers.sort((a, b) => a.name.localeCompare(b.name));
+          cellMembers.sort((a, b) => a.name.localeCompare(b.name));
+          const hdrs = sec.headerRows || [];
+          outSections.push({ id: "SEN", title: "Senior", headerRows: hdrs.filter(h => h.prefix === "B"), members: senMembers });
+          outSections.push({ id: "CELL", title: "Cell", headerRows: hdrs.filter(h => h.prefix === "F"), members: cellMembers });
+        } else {
+          const titleMap = { AS: "Pharm", SEN: "Senior", CELL: "Cell", G2: "Group 2", G3: "Group 3", G4: "Group 4" };
+          const members = (sec.members || []).map((m) => ({
+            name: ltToTitleName(m.name),
+            ticks: [...new Set(m.ticks || [])].sort((a,b)=>a-b),
+            must: [...new Set(m.must || [])].sort((a,b)=>a-b)
+          }));
+          members.sort((a, b) => a.name.localeCompare(b.name));
+          outSections.push({
+            id: sec.id,
+            title: titleMap[sec.id] || sec.title,
+            headerRows: sec.headerRows || [],
+            members
+          });
+        }
+      });
+      return {
+        title: data.title || LT_INITIAL_DATA.title,
+        closingDate: data.closingDate || LT_INITIAL_DATA.closingDate,
+        sections: outSections
+      };
+    }
+
+    function ltShowToast(msg) {
+      const el = document.getElementById("ltToast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__ltToastTimer);
+      window.__ltToastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function ltEscapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function ltMemberKey(secId, name) {
+      return `${secId}::${name}`;
+    }
+
+    function ltLoadCache() {
+      try {
+        const raw = localStorage.getItem(LT_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.sections)) {
+            ltSyncedData = ltNormalizeData(parsed);
+            ltWorkingData = ltDeepClone(ltSyncedData);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function ltSubscribeCloud() {
+      if (ltUnsubscribe) { ltUnsubscribe(); ltUnsubscribe = null; }
+      ltUnsubscribe = onSnapshot(
+        LT_DOC_REF,
+        (snap) => {
+          const st = document.getElementById("ltSyncStatus");
+          if (snap.exists() && snap.data() && Array.isArray(snap.data().sections)) {
+            ltSyncedData = ltNormalizeData(snap.data());
+            try { localStorage.setItem(LT_CACHE_KEY, JSON.stringify(ltSyncedData)); } catch (e) {}
+            if (!ltHasUnsaved) {
+              ltWorkingData = ltDeepClone(ltSyncedData);
+              ltRenderTable();
+            }
+            const ts = snap.data().updatedAt ? new Date(snap.data().updatedAt).toLocaleString("zh-HK", { hour12: false }) : "";
+            if (st) st.textContent = ts ? `已同步 (${ts})` : "已與雲端同步";
+          } else {
+            if (st) st.textContent = "初版預設資料";
+          }
+        },
+        (err) => {
+          console.warn("lt snapshot error:", err);
+          const st = document.getElementById("ltSyncStatus");
+          if (st) st.textContent = "本地預覽";
+        }
+      );
+    }
+
+    function ltSyncAdminUI(user) {
+      const email = (user && user.email ? user.email : "").toLowerCase();
+      ltIsAdmin = email.includes(ADMIN_USERNAME.toLowerCase());
+      const panel = document.getElementById("ltAdminPanel");
+      if (panel) panel.classList.toggle("visible", ltIsAdmin);
+      if (!ltIsAdmin && ltEditMode) {
+        ltEditMode = false;
+        document.body.classList.remove("lt-edit-mode");
+      }
+      if (user) ltSubscribeCloud();
+      ltRenderTable();
+    }
+
+    function ltMarkUnsaved(flag) {
+      ltHasUnsaved = flag;
+      const dot = document.getElementById("ltUnsavedDot");
+      if (dot) dot.classList.toggle("show", flag);
+    }
+
+    window.ltToggleEditMode = () => {
+      if (!ltIsAdmin) return;
+      ltEditMode = !ltEditMode;
+      document.body.classList.toggle("lt-edit-mode", ltEditMode);
+      const btn = document.getElementById("ltBtnToggleEdit");
+      btn.textContent = ltEditMode ? "✅ 結束編輯模式" : "✏️ 開啟管理員編輯模式";
+      btn.className = ltEditMode ? "lt-btn lt-btn-primary" : "lt-btn lt-btn-accent";
+      document.getElementById("ltBtnSave").style.display = ltEditMode ? "inline-block" : "none";
+      document.getElementById("ltBtnDiscard").style.display = ltEditMode ? "inline-block" : "none";
+      document.getElementById("ltBtnReset").style.display = ltEditMode ? "inline-block" : "none";
+      ltRenderTable();
+    };
+
+    window.ltSaveToCloud = async () => {
+      if (!ltIsAdmin) return;
+      try {
+        await setDoc(LT_DOC_REF, {
+          title: ltWorkingData.title,
+          closingDate: ltWorkingData.closingDate,
+          sections: ltWorkingData.sections,
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser ? currentUser.email : "admin"
+        });
+        ltSyncedData = ltDeepClone(ltWorkingData);
+        try { localStorage.setItem(LT_CACHE_KEY, JSON.stringify(ltSyncedData)); } catch (e) {}
+        ltMarkUnsaved(false);
+        ltShowToast("✅ 已儲存並同步至全體同事！");
+      } catch (e) {
+        ltShowToast("❌ 儲存失敗：" + (e.message || "權限不足"));
+      }
+    };
+
+    window.ltDiscardChanges = () => {
+      ltWorkingData = ltDeepClone(ltSyncedData);
+      ltMarkUnsaved(false);
+      ltRenderTable();
+      ltShowToast("已還原至最後儲存版本");
+    };
+
+    window.ltResetToInitial = () => {
+      if (!ltIsAdmin) return;
+      if (!confirm("確定重設為初版 PDF 資料？（需按「儲存並同步全體」才會寫入雲端）")) return;
+      ltWorkingData = ltNormalizeData(ltDeepClone(LT_INITIAL_DATA));
+      ltMarkUnsaved(true);
+      ltRenderTable();
+      ltShowToast("已重設為初版資料，請按儲存同步");
+    };
+
+    window.ltSetFilter = (secId) => {
+      ltCurrentFilter = secId;
+      ltCompareOnly = false;
+      document.querySelectorAll(".lt-filter-tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.sec === secId);
+      });
+      ltRenderTable();
+    };
+
+    window.ltClearSearch = () => {
+      document.getElementById("ltSearchInput").value = "";
+      ltRenderTable();
+    };
+
+    window.ltToggleSelectMember = (encSecId, encName) => {
+      const secId = decodeURIComponent(encSecId);
+      const name = decodeURIComponent(encName);
+      const k = ltMemberKey(secId, name);
+      if (ltSelectedKeys.has(k)) {
+        ltSelectedKeys.delete(k);
+        if (ltSelectedKeys.size === 0) ltCompareOnly = false;
+      } else {
+        ltSelectedKeys.add(k);
+      }
+      ltRenderTable();
+    };
+
+    window.ltToggleCompareOnly = () => {
+      if (ltSelectedKeys.size === 0) return;
+      ltCompareOnly = !ltCompareOnly;
+      ltRenderTable();
+    };
+
+    window.ltClearSelected = () => {
+      ltSelectedKeys.clear();
+      ltCompareOnly = false;
+      ltRenderTable();
+    };
+
+    window.ltToggleHeaderBlocked = (secIdx, hdrIdx, weekNum) => {
+      if (!ltIsAdmin || !ltEditMode) return;
+      const hdr = ltWorkingData.sections[secIdx].headerRows[hdrIdx];
+      if (!Array.isArray(hdr.blocked)) hdr.blocked = [];
+      if (hdr.blocked.includes(weekNum)) hdr.blocked = hdr.blocked.filter(w => w !== weekNum);
+      else { hdr.blocked.push(weekNum); hdr.blocked.sort((a,b)=>a-b); }
+      ltMarkUnsaved(true);
+      ltRenderTable();
+    };
+
+    window.toggleCalcWorkspaceManual = () => {
+      const ws = document.getElementById("calcWorkspace");
+      const btn = document.getElementById("btnToggleCalcWorkspace");
+      const isHidden = (ws.style.display === "none");
+      ws.style.display = isHidden ? "block" : "none";
+      btn.textContent = isHidden ? "🔼 收起大假推算工具" : "🔽 手動展開大假推算工具";
+      if (isHidden) {
+        initColleaguesUI();
+        calculateAll();
+        ws.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    };
+
+    window.hideCalcWorkspace = () => {
+      document.getElementById("calcWorkspace").style.display = "none";
+      document.getElementById("btnToggleCalcWorkspace").textContent = "🔽 手動展開大假推算工具";
+    };
+
+    window.addManualColleagueSlot = () => {
+      const baseYear = myStatus.leaveYear || 2027;
+      const baseWeek = myStatus.leaveWeek || 1;
+      const abs = getAbsIndexFromYearWeek(baseYear, baseWeek);
+      const info = getWeekInfoFromAbs(abs);
+      colleagues.push({
+        id: Date.now(),
+        name: `手動同事 ${colleagues.length + 1}`,
+        useKnownDate: false,
+        knownDate: info.monStr,
+        knownGroup: "group3",
+        knownRow: 1,
+        group: "group3",
+        baseRow: 1,
+        targetYear: info.year,
+        targetWeek: info.weekNum,
+        leaveDate: info.monStr,
+        enabled: false,
+        expanded: true,
+        groupBadge: "手動",
+        isOwnGroup: true,
+        isMust: false,
+        simYear: info.monday.getFullYear(),
+        simMonth: info.monday.getMonth() + 1
+      });
+      initColleaguesUI();
+      calculateAll();
+    };
+
+    // Clicking a week cell in the leave table
+    window.ltOnCellClick = (secIdx, memIdx, weekNum) => {
+      const sec = ltWorkingData.sections[secIdx];
+      const mem = sec.members[memIdx];
+
+      // 1. Admin Edit Mode -> cycle blank -> tick -> must -> blank
+      if (ltIsAdmin && ltEditMode) {
+        const hasTick = mem.ticks.includes(weekNum);
+        const hasMust = mem.must.includes(weekNum);
+        mem.ticks = mem.ticks.filter(w => w !== weekNum);
+        mem.must = mem.must.filter(w => w !== weekNum);
+        if (!hasTick && !hasMust) { mem.ticks.push(weekNum); mem.ticks.sort((a,b)=>a-b); }
+        else if (hasTick && !hasMust) { mem.must.push(weekNum); mem.must.sort((a,b)=>a-b); }
+        ltMarkUnsaved(true);
+        ltRenderTable();
+        return;
+      }
+
+      // 2. Normal Mode -> Check if ticked; if not, warn first
+      const isTicked = mem.ticks.includes(weekNum) || mem.must.includes(weekNum);
+      if (!isTicked) {
+        const ok = confirm(`這是非被選擇了大假的日子。\n\n確定仍要以「${mem.name}（${sec.title}）」的 Week ${weekNum} 進行大假推算嗎？`);
+        if (!ok) return;
+      }
+
+      ltActiveSimCell = { secId: sec.id, secTitle: sec.title, name: mem.name, week: weekNum, mode: "next" };
+      ltLaunchCalcForCell(ltActiveSimCell);
+    };
+
+    window.ltSwitchSimWeekMode = (mode) => {
+      if (!ltActiveSimCell) return;
+      ltActiveSimCell.mode = mode;
+      ltLaunchCalcForCell(ltActiveSimCell);
+    };
+
+    function ltLaunchCalcForCell(ctx) {
+      const baseYear = 2027;
+      const maxW = getWeeksInYear(baseYear);
+      const safeW = Math.min(ctx.week, maxW);
+
+      // Update myStatus leave week to clicked Week W
+      myStatus.leaveYear = baseYear;
+      myStatus.leaveWeek = safeW;
+      const ySel = document.getElementById("myLeaveYearSelect");
+      if (ySel) {
+        if (![...ySel.options].some(o => parseInt(o.value) === baseYear)) {
+          const opt = document.createElement("option");
+          opt.value = baseYear;
+          opt.textContent = `${baseYear}年`;
+          ySel.appendChild(opt);
+        }
+        ySel.value = baseYear;
+      }
+      rebuildMyLeaveWeekSelect();
+      const wSel = document.getElementById("myLeaveWeekSelect");
+      if (wSel) wSel.value = safeW;
+      if (typeof window.onMyLeaveWeekChange === "function") {
+        window.onMyLeaveWeekChange();
+      }
+
+      // Determine target colleague leave week: default "next" (W+1), or "same" (W)
+      const nextW = ctx.week < 53 ? ctx.week + 1 : 1;
+      const nextYear = ctx.week < 53 ? baseYear : baseYear + 1;
+      const targetW = ctx.mode === "same" ? ctx.week : nextW;
+      const targetYear = ctx.mode === "same" ? baseYear : nextYear;
+      const targetAbs = getAbsIndexFromYearWeek(targetYear, Math.min(targetW, getWeeksInYear(targetYear)));
+      const targetInfo = getWeekInfoFromAbs(targetAbs);
+
+      // Collect colleagues on leave in targetW according to group rules
+      const ownList = [];
+      const otherList = [];
+
+      ltWorkingData.sections.forEach((sec) => {
+        // Rule 1: Pharm ONLY sees Pharm; non-Pharm NEVER sees Pharm
+        if (ctx.secId === "AS" && sec.id !== "AS") return;
+        if (ctx.secId !== "AS" && sec.id === "AS") return;
+
+        sec.members.forEach((m) => {
+          // Skip self if same week & same person
+          if (sec.id === ctx.secId && m.name === ctx.name && targetW === ctx.week) return;
+          const isMust = m.must.includes(targetW);
+          const isTick = m.ticks.includes(targetW);
+          if (!isMust && !isTick) return;
+
+          const rosterKey = LT_SEC_TO_ROSTER[sec.id] || "group3";
+          const entry = {
+            id: Date.now() + Math.random(),
+            name: m.name,
+            useKnownDate: false,
+            knownDate: targetInfo.monStr,
+            knownGroup: rosterKey,
+            knownRow: 1,
+            group: rosterKey,
+            baseRow: 1,
+            targetYear: targetInfo.year,
+            targetWeek: targetInfo.weekNum,
+            leaveDate: targetInfo.monStr,
+            enabled: false,
+            expanded: sec.id === ctx.secId, // Own group expanded by default; other groups collapsed
+            groupBadge: sec.title,
+            isOwnGroup: sec.id === ctx.secId,
+            isMust
+          };
+          entry.simYear = targetInfo.monday.getFullYear();
+          entry.simMonth = targetInfo.monday.getMonth() + 1;
+
+          if (sec.id === ctx.secId) ownList.push(entry);
+          else otherList.push(entry);
+        });
+      });
+
+      colleagues = [...ownList, ...otherList];
+
+      // Show banner + calcWorkspace
+      const ws = document.getElementById("calcWorkspace");
+      ws.style.display = "block";
+      document.getElementById("btnToggleCalcWorkspace").textContent = "🔼 收起大假推算工具";
+
+      const banner = document.getElementById("ltSimBanner");
+      banner.style.display = "flex";
+      document.getElementById("ltSimBannerTitle").textContent = `🎯 ${ctx.name}（${ctx.secTitle}）— ${baseYear} W${ctx.week}`;
+
+      const pillsHtml = `
+        <button type="button" class="lt-sim-pill ${ctx.mode === 'next' ? 'active' : ''}" onclick="ltSwitchSimWeekMode('next')">下週放假同事 (W${nextW})</button>
+        <button type="button" class="lt-sim-pill ${ctx.mode === 'same' ? 'active' : ''}" onclick="ltSwitchSimWeekMode('same')">同週放假同事 (W${ctx.week})</button>
+      `;
+      document.getElementById("ltSimModePills").innerHTML = pillsHtml;
+
+      const scopeMsg = ctx.secId === "AS"
+        ? `Pharm 獨立組別：下週 W${targetW} 共 ${ownList.length} 位 Pharm 同事放假。`
+        : `優先展開本組【${ctx.secTitle}】(${ownList.length} 人)，其他互通組別 (${otherList.length} 人) 已預設摺疊並顯示姓名與組別。`;
+      document.getElementById("ltSimBannerSub").textContent = scopeMsg;
+
+      initColleaguesUI();
+      calculateAll();
+      ltRenderTable();
+      ws.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function ltRenderCompareBar() {
+      const bar = document.getElementById("ltCompareBar");
+      const countEl = document.getElementById("ltCompareCount");
+      const chipsEl = document.getElementById("ltCompareChips");
+      const btn = document.getElementById("ltBtnCompareOnly");
+      if (!bar) return;
+
+      if (ltSelectedKeys.size === 0) {
+        bar.classList.remove("show");
+        return;
+      }
+      bar.classList.add("show");
+      countEl.textContent = `已勾選 ${ltSelectedKeys.size} 位同事對比`;
+      btn.textContent = ltCompareOnly ? "📋 返回顯示全部" : `👁️ 只顯示已選對比 (${ltSelectedKeys.size})`;
+      btn.className = ltCompareOnly ? "lt-btn lt-btn-accent" : "lt-btn lt-btn-primary";
+
+      const chips = [];
+      ltSelectedKeys.forEach((k) => {
+        const sep = k.indexOf("::");
+        const sid = k.slice(0, sep);
+        const nm = k.slice(sep + 2);
+        chips.push(`<span class="lt-compare-chip" onclick="ltToggleSelectMember('${encodeURIComponent(sid)}','${encodeURIComponent(nm)}')">${ltEscapeHtml(nm)} ×</span>`);
+      });
+      chipsEl.innerHTML = chips.join("");
+    }
+
+    window.ltRenderTable = () => {
+      const table = document.getElementById("ltLeaveTable");
+      if (!table) return;
+      const searchEl = document.getElementById("ltSearchInput");
+      const query = (searchEl ? searchEl.value : "").trim().toLowerCase();
+      const clearBtn = document.getElementById("ltBtnClearSearch");
+      if (clearBtn) clearBtn.style.display = query ? "inline-block" : "none";
+
+      ltRenderCompareBar();
+
+      let totalMembers = 0;
+      let totalSlots = 0;
+      ltWorkingData.sections.forEach((sec) => {
+        totalMembers += sec.members.length;
+        sec.members.forEach((m) => { totalSlots += new Set([...m.ticks, ...m.must]).size; });
+      });
+      const statsEl = document.getElementById("ltStatsBadge");
+      if (statsEl) statsEl.textContent = `${totalMembers} 人 · ${totalSlots} 週次`;
+
+      let html = "<thead><tr><th class=\"sticky-col\">姓名 / 組別</th>";
+      for (let w = 1; w <= 53; w++) html += `<th>W${w}</th>`;
+      html += "<th class=\"total-col\">週數</th></tr></thead><tbody>";
+
+      ltWorkingData.sections.forEach((sec, secIdx) => {
+        if (!ltCompareOnly && ltCurrentFilter !== "ALL" && sec.id !== ltCurrentFilter) return;
+
+        const matched = [];
+        sec.members.forEach((m, memIdx) => {
+          const k = ltMemberKey(sec.id, m.name);
+          if (ltCompareOnly) {
+            if (ltSelectedKeys.has(k)) matched.push({ m, memIdx });
+          } else if (!query || m.name.toLowerCase().includes(query)) {
+            matched.push({ m, memIdx });
+          }
+        });
+        if ((query || ltCompareOnly) && matched.length === 0) return;
+
+        html += `<tr class="lt-sec-banner"><td colspan="55">${ltEscapeHtml(sec.title)}</td></tr>`;
+
+        (sec.headerRows || []).forEach((hdr, hdrIdx) => {
+          html += `<tr class="lt-series-row"><td class="sticky-col">${ltEscapeHtml(hdr.label)}</td>`;
+          for (let w = 1; w <= 53; w++) {
+            const isBlk = (hdr.blocked || []).includes(w);
+            html += `<td class="${isBlk ? 'blocked-cell lt-hdr-cell' : 'lt-hdr-cell'}" onclick="ltToggleHeaderBlocked(${secIdx},${hdrIdx},${w})">${isBlk ? '封' : hdr.prefix + w}</td>`;
+          }
+          html += `<td class="total-col"></td></tr>`;
+        });
+
+        matched.forEach(({ m, memIdx }) => {
+          const k = ltMemberKey(sec.id, m.name);
+          const isSel = ltSelectedKeys.has(k);
+          const tickSet = new Set(m.ticks);
+          const mustSet = new Set(m.must);
+          let rowCount = 0;
+
+          html += `<tr class="lt-member-row ${isSel ? 'selected-row' : ''}">`;
+          html += `<td class="sticky-col" title="${ltEscapeHtml(m.name)}" onclick="ltToggleSelectMember('${encodeURIComponent(sec.id)}','${encodeURIComponent(m.name)}')">`;
+          html += `<div class="lt-name-inner"><input type="checkbox" class="lt-name-check" ${isSel ? 'checked' : ''} onclick="event.stopPropagation(); ltToggleSelectMember('${encodeURIComponent(sec.id)}','${encodeURIComponent(m.name)}')" /><span class="lt-name-text">${ltEscapeHtml(m.name)}</span></div></td>`;
+
+          for (let w = 1; w <= 53; w++) {
+            const isMust = mustSet.has(w);
+            const isTick = !isMust && tickSet.has(w);
+            const isActiveSim = ltActiveSimCell && ltActiveSimCell.secId === sec.id && ltActiveSimCell.name === m.name && ltActiveSimCell.week === w;
+            let cls = "lt-week-cell";
+            let txt = "";
+            if (isMust) { cls += " cell-must"; txt = "必放"; rowCount++; }
+            else if (isTick) { cls += " cell-tick"; txt = "✓"; rowCount++; }
+            if (isActiveSim) cls += " active-sim-cell";
+            html += `<td class="${cls}" onclick="ltOnCellClick(${secIdx},${memIdx},${w})">${txt}</td>`;
+          }
+          html += `<td class="total-col">${rowCount}</td></tr>`;
+        });
+      });
+
+      html += "</tbody>";
+      table.innerHTML = html;
+    };
+
+    ltLoadCache();
+    // Hook into auth state so admin edit panel & cloud sync activate seamlessly
+    onAuthStateChanged(auth, (user) => {
+      ltSyncAdminUI(user);
+    });
+    ltRenderTable();
+
   </script>
 </head>
 <body>
@@ -1952,8 +2844,7 @@
     <!-- 頁面切換按鈕 -->
     <div style="display:flex; justify-content:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
       <a href="index1.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🏠 主頁大月曆</a>
-      <a href="calc.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#e67e22; color:white;">📅 大假推算</a>
-      <a href="leave_table.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">📋 抽選大假表</a>
+      <a href="calc.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#e67e22; color:white;">📅 大假表與推算</a>
       <a href="dinner.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🍽️ 多人約食飯／撞假對照</a>
       <a href="swap.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🔄 實體更表模擬與調更</a>
     </div>
@@ -1968,6 +2859,88 @@
         <button class="btn-logout" onclick="userLogout()">登出帳號</button>
       </div>
     </div>
+
+    
+    <!-- === 1. 抽選大假總表（預設主畫面） === -->
+    <div class="lt-card" id="leaveTableSection">
+      <div class="lt-title-row">
+        <h2>📋 Annual Leave 2026-27 抽選大假表</h2>
+        <div class="lt-badges">
+          <span class="lt-badge">Closing: 9-12-2026 17:00</span>
+          <span class="lt-badge" id="ltStatsBadge">67 人</span>
+          <span class="lt-badge sync" id="ltSyncStatus">雲端同步中...</span>
+        </div>
+      </div>
+
+      <!-- 管理員專屬編輯面板（僅 zeldris12313 可見） -->
+      <div class="lt-admin-panel" id="ltAdminPanel">
+        <div class="lt-admin-row">
+          <button class="lt-btn lt-btn-accent" id="ltBtnToggleEdit" onclick="ltToggleEditMode()">✏️ 開啟管理員編輯模式</button>
+          <button class="lt-btn lt-btn-success" id="ltBtnSave" style="display:none;" onclick="ltSaveToCloud()">💾 儲存並同步全體</button>
+          <button class="lt-btn lt-btn-ghost" id="ltBtnDiscard" style="display:none;" onclick="ltDiscardChanges()">↩️ 放棄修改</button>
+          <button class="lt-btn lt-btn-danger" id="ltBtnReset" style="display:none;" onclick="ltResetToInitial()">🔄 重設為初版 PDF</button>
+          <span class="lt-unsaved" id="ltUnsavedDot">有未儲存修改</span>
+        </div>
+        <div class="lt-admin-hint">
+          管理員專用：開啟編輯模式後，點格仔切換 <b>空白 → ✓ → 必放 → 空白</b>；點表頭切換 <b>正常 ↔ 封</b>。結束編輯模式後，點擊任意週格仔即可在下方展開大假入位推算。
+        </div>
+      </div>
+
+      <div class="lt-filter-tabs" id="ltFilterTabs">
+        <button class="lt-filter-tab active" data-sec="ALL" onclick="ltSetFilter('ALL')">全部組別</button>
+        <button class="lt-filter-tab" data-sec="AS" onclick="ltSetFilter('AS')">Pharm</button>
+        <button class="lt-filter-tab" data-sec="SEN" onclick="ltSetFilter('SEN')">Senior</button>
+        <button class="lt-filter-tab" data-sec="CELL" onclick="ltSetFilter('CELL')">Cell</button>
+        <button class="lt-filter-tab" data-sec="G2" onclick="ltSetFilter('G2')">Group 2</button>
+        <button class="lt-filter-tab" data-sec="G3" onclick="ltSetFilter('G3')">Group 3</button>
+        <button class="lt-filter-tab" data-sec="G4" onclick="ltSetFilter('G4')">Group 4</button>
+      </div>
+
+      <div class="lt-search-row">
+        <div class="lt-search-box">
+          <input type="text" id="ltSearchInput" placeholder="🔍 搜尋同事姓名（可勾選多人對比）..." oninput="ltRenderTable()" />
+          <button class="lt-btn lt-btn-ghost" id="ltBtnClearSearch" style="display:none;" onclick="ltClearSearch()">✖</button>
+        </div>
+        <div class="lt-legend">
+          <span><span class="lt-swatch lt-sw-tick">✓</span>已選</span>
+          <span><span class="lt-swatch lt-sw-must">必放</span>優先必放</span>
+          <span><span class="lt-swatch lt-sw-block">封</span>無名額</span>
+          <span style="color:#1f4e78; font-weight:700;">💡 點擊任一格即展開下方推算</span>
+        </div>
+      </div>
+
+      <div class="lt-compare-bar" id="ltCompareBar">
+        <div class="lt-compare-top">
+          <span id="ltCompareCount">已勾選 0 位同事對比</span>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="lt-btn lt-btn-primary" id="ltBtnCompareOnly" onclick="ltToggleCompareOnly()">👁️ 只顯示已選對比</button>
+            <button class="lt-btn lt-btn-ghost" onclick="ltClearSelected()">✖ 清空已選</button>
+          </div>
+        </div>
+        <div class="lt-compare-chips" id="ltCompareChips"></div>
+      </div>
+
+      <div class="lt-table-wrap">
+        <table class="leave-table" id="ltLeaveTable"></table>
+      </div>
+
+      <div style="text-align:center; margin-top:8px;">
+        <button type="button" id="btnToggleCalcWorkspace" onclick="toggleCalcWorkspaceManual()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:6px 14px; border-radius:8px; font-size:0.78rem; font-weight:bold; cursor:pointer;">
+          🔽 手動展開大假推算工具
+        </button>
+      </div>
+    </div>
+
+    <!-- === 2. 下方大假推算與模擬對比區（預設隱藏，點擊大假表格仔後自動展開） === -->
+    <div id="calcWorkspace" style="display:none;">
+      <div class="lt-sim-banner" id="ltSimBanner" style="display:none;">
+        <div class="lt-sim-banner-top">
+          <span id="ltSimBannerTitle">🎯 推算目標</span>
+          <button type="button" class="lt-btn lt-btn-ghost" style="padding:3px 8px; font-size:0.74rem;" onclick="hideCalcWorkspace()">收起推算</button>
+        </div>
+        <div class="lt-sim-mode-pills" id="ltSimModePills"></div>
+        <div id="ltSimBannerSub" style="font-size:0.76rem; opacity:0.95;"></div>
+      </div>
 
     <!-- 一鍵跳至模擬月曆按鈕 + 個人定位設定區 -->
     <div style="margin-bottom:12px;">
@@ -2020,6 +2993,11 @@
     <!-- 模擬細月曆上下對比區 (只有勾選「加入計算」才會渲染) -->
     <div id="simCalAnchor"></div>
     <div class="sim-calendars-stack" id="simCalendarsContainer"></div>
+
+      <div style="text-align:center; margin-top:8px;">
+        <button type="button" onclick="addManualColleagueSlot()" style="background:#eef2f7; color:#1f4e78; border:1px dashed #94a3b8; padding:6px 14px; border-radius:8px; font-size:0.8rem; font-weight:bold; cursor:pointer;">➕ 手動新增同事對比欄位</button>
+      </div>
+    </div><!-- /#calcWorkspace -->
 
     <div style="text-align:center; margin-top:20px; padding:10px 0;">
       <button onclick="location.reload()" style="background:#34495e; color:white; border:none; padding:8px 18px; border-radius:6px; font-size:0.85rem; cursor:pointer; font-weight:bold;">🔄 重新整理頁面 (Refresh)</button>
@@ -2095,5 +3073,6 @@
   }, false);
 })();
 </script>
+  <div class="lt-toast" id="ltToast"></div>
 </body>
 </html>
