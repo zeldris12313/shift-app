@@ -743,6 +743,31 @@
       transition: opacity 0.25s;
     }
     .lt-toast.show { opacity: 1; }
+    /* === 強化入位週紅框與醒目底色（唔同淺綠撞色） === */
+    tr.sim-entry-row td {
+      border-top: 2.5px solid #dc2626 !important;
+      border-bottom: 2.5px solid #dc2626 !important;
+    }
+    tr.sim-entry-row td:first-child {
+      border-left: 3px solid #dc2626 !important;
+    }
+    tr.sim-entry-row td:last-child {
+      border-right: 3px solid #dc2626 !important;
+    }
+    .mini-week-col.sim-entry-week {
+      background: #fde047 !important;
+      color: #991b1b !important;
+      border-left: 3px solid #dc2626 !important;
+      font-weight: 800 !important;
+    }
+    .mini-cell-entry {
+      background-color: #fef08a !important;
+    }
+    .p-entry-badge {
+      background: #dc2626 !important;
+      color: #fff !important;
+    }
+
     .lt-modal-backdrop {
       display: none;
       position: fixed;
@@ -1709,11 +1734,11 @@
                 </div>
               </div>
 
-              <div class="field-row">
+              <div class="field-row" style="${c.isManual ? '' : 'display:none;'}">
                 <span style="color:#d35400; font-weight:bold;">放假/換組首日:</span>
                 <input type="date" value="${c.leaveDate}" onchange="onColleagueDateChange(${idx}, this.value)">
               </div>
-              <div class="field-row">
+              <div class="field-row" style="${c.isManual ? '' : 'display:none;'}">
                 <span style="color:#d35400; font-weight:bold;">或邊個Week:</span>
                 <div style="display:flex; gap:3px;">
                   <select id="colleagueYear_${idx}" onchange="onColleagueWeekChange(${idx})">
@@ -2028,7 +2053,7 @@
             weekTagHtml += `<b>第${state.rowNum}行</b>`;
           }
 
-          tableRowsHtml += `<tr><td class="${weekColClass}">${weekTagHtml}</td>`;
+          tableRowsHtml += `<tr class="${state.isEntryWeek && !state.isSimVacation ? 'sim-entry-row' : ''}"><td class="${weekColClass}">${weekTagHtml}</td>`;
 
           for (let d = 0; d < 7; d++) {
             const cur = new Date(wInfo.monday);
