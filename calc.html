@@ -1586,10 +1586,14 @@
           ? ` <span style="background:#1d4ed8; color:#fff; padding:1px 5px; border-radius:4px; font-size:0.68rem;">必放</span>`
           : "";
 
+        const removeBtnHtml = c.isManual
+          ? `<button type="button" onclick="event.stopPropagation(); removeManualColleagueSlot(${idx})" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:5px; padding:2px 7px; font-size:0.72rem; font-weight:bold; cursor:pointer; margin-right:6px;">🗑️ 移除</button>`
+          : "";
+
         let toggleBtnHtml = `
           <div onclick="toggleColleagueAccordion(${idx})" style="background:${c.isOwnGroup ? '#eff6ff' : '#eef2f7'}; border:1px solid ${c.isOwnGroup ? '#93c5fd' : '#cbd5e1'}; border-radius:6px; padding:7px 10px; margin-bottom:5px; font-size:0.82rem; font-weight:bold; color:#334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:6px;">
             <span>👤 ${c.name}${grpTagHtml}${mustTagHtml} <span style="font-weight:normal; font-size:0.75rem; color:${c.enabled ? '#15803d' : '#64748b'};">(${c.enabled ? '✅ 已加入計算' : '未勾選'})</span></span>
-            <span style="color:#2563eb; font-size:0.75rem; flex-shrink:0;">${c.expanded ? '▲ 收起' : '▼ 展開'}</span>
+            <span style="display:flex; align-items:center; flex-shrink:0;">${removeBtnHtml}<span style="color:#2563eb; font-size:0.75rem;">${c.expanded ? '▲ 收起' : '▼ 展開'}</span></span>
           </div>
         `;
 
@@ -2542,12 +2546,21 @@
         expanded: true,
         groupBadge: "手動",
         isOwnGroup: true,
+        isManual: true,
         isMust: false,
         simYear: info.monday.getFullYear(),
         simMonth: info.monday.getMonth() + 1
       });
       initColleaguesUI();
       window.calculateAll();
+    };
+
+    window.removeManualColleagueSlot = (idx) => {
+      if (idx >= 0 && idx < colleagues.length) {
+        colleagues.splice(idx, 1);
+        initColleaguesUI();
+        window.calculateAll();
+      }
     };
 
     // Clicking a week cell in the leave table
@@ -2662,6 +2675,15 @@
       });
 
       colleagues = [...ownList, ...otherList];
+      // Default: ONLY first colleague (index 0) is checked (enabled) and expanded to immediately open sim calendar
+      colleagues.forEach((c, idx) => {
+        if (idx === 0) {
+          c.enabled = true;
+          c.expanded = true;
+        } else {
+          c.enabled = false;
+        }
+      });
 
       // Show banner + calcWorkspace
       const ws = document.getElementById("calcWorkspace");
@@ -2670,26 +2692,20 @@
 
       const banner = document.getElementById("ltSimBanner");
       banner.style.display = "flex";
-      document.getElementById("ltSimBannerTitle").textContent = `🎯 ${ctx.name}（${ctx.secTitle}）— ${baseYear} W${ctx.week}`;
-
-      const pillsHtml = `
-        <button type="button" class="lt-sim-pill ${ctx.mode === 'next' ? 'active' : ''}" onclick="ltSwitchSimWeekMode('next')">下週放假同事 (W${nextW})</button>
-        <button type="button" class="lt-sim-pill ${ctx.mode === 'same' ? 'active' : ''}" onclick="ltSwitchSimWeekMode('same')">同週放假同事 (W${ctx.week})</button>
-      `;
-      document.getElementById("ltSimModePills").innerHTML = pillsHtml;
-
-      const scopeMsg = ctx.secId === "AS"
-        ? `Pharm 獨立組別：下週 W${targetW} 共 ${ownList.length} 位 Pharm 同事放假。`
-        : `優先展開本組【${ctx.secTitle}】(${ownList.length} 人)，其他互通組別 (${otherList.length} 人) 已預設摺疊並顯示姓名與組別。`;
-      document.getElementById("ltSimBannerSub").textContent = scopeMsg;
+      document.getElementById("ltSimBannerTitle").textContent = `🎯 ${ctx.name}（${ctx.secTitle}）— ${baseYear}年 Week ${safeW}`;
 
       const clickedAbs = getAbsIndexFromYearWeek(baseYear, safeW);
       const clickedInfo = getWeekInfoFromAbsIndex(clickedAbs);
       const fmtD = (d) => `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
-      const infoWeekEl = document.getElementById("ltSelectedInfoWeek");
-      const infoDateEl = document.getElementById("ltSelectedInfoDate");
-      if (infoWeekEl) infoWeekEl.textContent = `📌 目前所選：${ctx.name}（${ctx.secTitle}）｜ ${baseYear}年 Week ${safeW}`;
-      if (infoDateEl) infoDateEl.textContent = `🏖️ 大假日期：${fmtD(clickedInfo.monday)}（一）至 ${fmtD(clickedInfo.sunday)}（日）`;
+      const bannerDateEl = document.getElementById("ltSimBannerDate");
+      if (bannerDateEl) {
+        bannerDateEl.textContent = `🏖️ 大假日期：${fmtD(clickedInfo.monday)}（一）至 ${fmtD(clickedInfo.sunday)}（日）`;
+      }
+
+      const scopeMsg = ctx.secId === "AS"
+        ? `只推算下週（W${nextW}）放假同事｜Pharm 獨立組別共 ${ownList.length} 人。`
+        : `只推算下週（W${nextW}）放假同事｜本組【${ctx.secTitle}】(${ownList.length} 人)，其他互通組別 (${otherList.length} 人) 預設摺疊。`;
+      document.getElementById("ltSimBannerSub").textContent = scopeMsg;
 
       initColleaguesUI();
       window.calculateAll();
@@ -2946,21 +2962,14 @@
           <span id="ltSimBannerTitle">🎯 推算目標</span>
           <button type="button" class="lt-btn lt-btn-ghost" style="padding:3px 8px; font-size:0.74rem;" onclick="hideCalcWorkspace()">收起推算</button>
         </div>
-        <div class="lt-sim-mode-pills" id="ltSimModePills"></div>
+        <div id="ltSimBannerDate" style="font-size:0.8rem; font-weight:700; background:rgba(255,255,255,0.14); padding:5px 8px; border-radius:6px;"></div>
         <div id="ltSimBannerSub" style="font-size:0.76rem; opacity:0.95;"></div>
       </div>
 
     <!-- 一鍵跳至模擬月曆按鈕 + 個人定位設定區 -->
     <div style="margin-bottom:12px;">
-      <button onclick="scrollToSimCal()" style="background:#8e44ad; color:white; border:none; padding:10px 14px; border-radius:8px; font-weight:bold; font-size:0.95rem; cursor:pointer; width:100%; box-shadow:0 3px 6px rgba(142,68,173,0.3); display:flex; justify-content:center; align-items:center; gap:6px;">
-        📅 跳至模擬對比月曆 ▼
-      </button>
+      
 
-            <!-- 目前所選大假資訊卡（只顯示目前揀咗邊格係咩 Week 同邊幾日係大假） -->
-      <div id="ltSelectedInfoCard" style="margin-top:8px; background:#fff; border:1.5px solid #cbd5e1; border-left:4px solid #e67e22; border-radius:8px; padding:9px 12px; font-size:0.84rem; line-height:1.55; color:#1e293b;">
-        <div id="ltSelectedInfoWeek" style="font-weight:800; color:#1f4e78;">📅 尚未從大假表點選格仔</div>
-        <div id="ltSelectedInfoDate" style="color:#475569; font-size:0.8rem;">請點擊上方大假表任意一格開始推算</div>
-      </div>
       <div style="display:none;">
 <!-- 大假設定區（右邊改為上下雙按鈕：上綠「假設大假」、下紅「導入大假」） -->
       <div style="display:flex; gap:8px; align-items:stretch; margin-top:10px; margin-bottom:6px;">
@@ -2998,7 +3007,7 @@
       </div>
 
       <div id="myWeekTip" style="font-size:0.75rem; color:#555; margin-top:4px; font-weight:bold;"></div>
-      </div>
+</div>
     </div>
 
     <!-- 同事大假 / 換組推算設定 -->
