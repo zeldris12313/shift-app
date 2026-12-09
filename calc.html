@@ -743,6 +743,49 @@
       transition: opacity 0.25s;
     }
     .lt-toast.show { opacity: 1; }
+    .lt-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 9990;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .lt-modal-backdrop.open { display: flex; }
+    .lt-modal-box {
+      background: #fff;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 80vh;
+      overflow-y: auto;
+      padding: 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+    }
+    .lt-modal-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .lt-modal-hdr h3 { margin: 0; font-size: 0.98rem; color: #1f4e78; }
+    .lt-wk-blk {
+      margin-bottom: 9px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+    .lt-wk-title { font-weight: 800; font-size: 0.8rem; color: #1e3a8a; margin-bottom: 4px; }
+    .lt-wk-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .lt-wk-chip { font-size: 0.76rem; padding: 3px 8px; border-radius: 999px; background: #dcfce7; color: #166534; font-weight: 600; }
+    .lt-wk-chip.must { background: #1d4ed8; color: #fff; }
+    .lt-wk-blocked { font-size: 0.75rem; color: #b91c1c; background: #fee2e2; padding: 4px 8px; border-radius: 6px; margin-bottom: 8px; font-weight: 700; }
+
 
   </style>
 
@@ -2706,12 +2749,7 @@
         bannerDateEl.textContent = `🏖️ 大假日期：${fmtD(clickedInfo.monday)}（一）至 ${fmtD(clickedInfo.sunday)}（日）`;
       }
 
-      const scopeMsg = ctx.secId === "AS"
-        ? `只推算下週（W${nextW}）放假同事｜Pharm 獨立組別共 ${ownList.length} 人。`
-        : ctx.secId === "SEN"
-          ? `只推算下週（W${nextW}）放假同事｜本組【Senior】(${ownList.length} 人)，其他可入位組別 (${otherList.length} 人) 預設摺疊。`
-          : `只推算下週（W${nextW}）放假同事｜本組【${ctx.secTitle}】(${ownList.length} 人)，其他互通組別 (${otherList.length} 人，已排除 Senior／Pharm) 預設摺疊。`;
-      document.getElementById("ltSimBannerSub").textContent = scopeMsg;
+
 
       initColleaguesUI();
       window.calculateAll();
@@ -2745,6 +2783,62 @@
       chipsEl.innerHTML = chips.join("");
     }
 
+    
+    window.ltOpenWeekModal = (weekNum) => {
+      const titleEl = document.getElementById("ltWeekModalTitle");
+      const bodyEl = document.getElementById("ltWeekModalBody");
+      const baseYear = 2027;
+      const safeW = Math.min(weekNum, getWeeksInYear(baseYear));
+      const abs = getAbsIndexFromYearWeek(baseYear, safeW);
+      const info = getWeekInfoFromAbsIndex(abs);
+      const dateStr = `${info.monday.getMonth()+1}/${info.monday.getDate()} – ${info.sunday.getMonth()+1}/${info.sunday.getDate()}`;
+      titleEl.textContent = `📅 ${baseYear}年 Week ${weekNum}（${dateStr}）`;
+
+      let html = "";
+      let totalPicked = 0;
+
+      const blockedNames = [];
+      ltWorkingData.sections.forEach((sec) => {
+        (sec.headerRows || []).forEach((hdr) => {
+          if ((hdr.blocked || []).includes(weekNum)) {
+            blockedNames.push(`${hdr.label} (${hdr.prefix}${weekNum})`);
+          }
+        });
+      });
+      if (blockedNames.length > 0) {
+        html += `<div class="lt-wk-blocked">⛔ 本週無名額（封）：${blockedNames.join("、")}</div>`;
+      }
+
+      ltWorkingData.sections.forEach((sec) => {
+        const picked = [];
+        sec.members.forEach((m) => {
+          const isMust = m.must.includes(weekNum);
+          const isTick = m.ticks.includes(weekNum);
+          if (isMust || isTick) picked.push({ name: m.name, must: isMust });
+        });
+        if (picked.length > 0) {
+          totalPicked += picked.length;
+          const chips = picked
+            .map((p) => `<span class="lt-wk-chip ${p.must ? "must" : ""}">${ltEscapeHtml(p.name)}${p.must ? "（必放）" : ""}</span>`)
+            .join("");
+          html += `<div class="lt-wk-blk"><div class="lt-wk-title">${ltEscapeHtml(sec.title)}（${picked.length} 人）</div><div class="lt-wk-chips">${chips}</div></div>`;
+        }
+      });
+
+      if (totalPicked === 0) {
+        html += `<p style="color:#64748b; text-align:center; padding:14px 0;">本週暫時無人選擇大假。</p>`;
+      } else {
+        html = `<div style="font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:8px;">全體共 ${totalPicked} 位同事選擇 Week ${weekNum}：</div>` + html;
+      }
+
+      bodyEl.innerHTML = html;
+      document.getElementById("ltWeekModal").classList.add("open");
+    };
+
+    window.ltCloseWeekModal = () => {
+      document.getElementById("ltWeekModal").classList.remove("open");
+    };
+
     window.ltRenderTable = () => {
       const table = document.getElementById("ltLeaveTable");
       if (!table) return;
@@ -2765,7 +2859,7 @@
       if (statsEl) statsEl.textContent = `${totalMembers} 人 · ${totalSlots} 週次`;
 
       let html = "<thead><tr><th class=\"sticky-col\">姓名 / 組別</th>";
-      for (let w = 1; w <= 53; w++) html += `<th>W${w}</th>`;
+      for (let w = 1; w <= 53; w++) html += `<th style="cursor:pointer;" onclick="ltOpenWeekModal(${w})" title="點擊查看 W${w} 放假名單">W${w}</th>`;
       html += "<th class=\"total-col\">週數</th></tr></thead><tbody>";
 
       ltWorkingData.sections.forEach((sec, secIdx) => {
@@ -2969,7 +3063,6 @@
           <button type="button" class="lt-btn lt-btn-ghost" style="padding:3px 8px; font-size:0.74rem;" onclick="hideCalcWorkspace()">收起推算</button>
         </div>
         <div id="ltSimBannerDate" style="font-size:0.8rem; font-weight:700; background:rgba(255,255,255,0.14); padding:5px 8px; border-radius:6px;"></div>
-        <div id="ltSimBannerSub" style="font-size:0.76rem; opacity:0.95;"></div>
       </div>
 
     <!-- 一鍵跳至模擬月曆按鈕 + 個人定位設定區 -->
@@ -3103,6 +3196,15 @@
   }, false);
 })();
 </script>
+  <div class="lt-modal-backdrop" id="ltWeekModal" onclick="if(event.target===this) ltCloseWeekModal()">
+    <div class="lt-modal-box">
+      <div class="lt-modal-hdr">
+        <h3 id="ltWeekModalTitle">Week 詳情</h3>
+        <button type="button" class="lt-btn lt-btn-ghost" onclick="ltCloseWeekModal()">關閉</button>
+      </div>
+      <div id="ltWeekModalBody"></div>
+    </div>
+  </div>
   <div class="lt-toast" id="ltToast"></div>
 </body>
 </html>
