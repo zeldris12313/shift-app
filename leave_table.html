@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>抽選大假表 (2026-27) - 更表系統</title>
+  <style>
+    :root {
+      --primary: #1f4e78;
+      --primary-light: #2b6cb0;
+      --accent: #e67e22;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --tick-bg: #dcfce7;
+      --tick-fg: #166534;
+      --must-bg: #1d4ed8;
+      --must-fg: #ffffff;
+      --block-bg: #111827;
+      --block-fg: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 10px 8px 36px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .top-refresh {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+    .btn-refresh {
+      background: #34495e;
+      color: #fff;
+      border: none;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .nav-bar {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .nav-bar a {
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      text-decoration: none;
+      background: #f8f9fa;
+      color: #555;
+      border: 1px solid #ccc;
+    }
+    .nav-bar a.active {
+      background: #1f4e78;
+      color: #fff;
+      border-color: #1f4e78;
+    }
+    .header-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      margin-bottom: 10px;
+    }
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .title-row h1 {
+      margin: 0;
+      font-size: 1.12rem;
+      color: var(--primary);
+    }
+    .meta-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+    }
+    .badge {
+      background: #e2e8f0;
+      color: #334155;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .badge.sync {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    .user-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.82rem;
+    }
+    .btn {
+      border: none;
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-ghost { background: #e2e8f0; color: #334155; }
+
+    /* Admin Toolbar */
+    .admin-panel {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #fff7ed;
+      border: 1.5px solid #fdba74;
+    }
+    .admin-panel.visible { display: block; }
+    .admin-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .admin-hint {
+      font-size: 0.78rem;
+      color: #9a3412;
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+    .unsaved-dot {
+      display: none;
+      background: #dc2626;
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .unsaved-dot.show { display: inline-block; }
+
+    /* Controls */
+    .controls-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .filter-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .filter-tab {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .filter-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .search-legend-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 190px;
+      max-width: 320px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+      color: #475569;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .swatch-tick { background: var(--tick-bg); color: var(--tick-fg); border: 1px solid #86efac; }
+    .swatch-must { background: var(--must-bg); color: var(--must-fg); }
+    .swatch-block { background: var(--block-bg); color: var(--block-fg); }
+
+    /* Table Wrapper */
+    .table-wrap {
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
+      overflow: auto;
+      max-height: 74vh;
+      border: 1px solid #cbd5e1;
+      -webkit-overflow-scrolling: touch;
+    }
+    table.leave-table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: max-content;
+      font-size: 0.78rem;
+    }
+    table.leave-table th,
+    table.leave-table td {
+      border-right: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: center;
+      padding: 4px 2px;
+      min-width: 34px;
+      height: 28px;
+      user-select: none;
+    }
+    table.leave-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #1e293b;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    table.leave-table thead th:hover {
+      background: #334155;
+    }
+    table.leave-table th.sticky-col,
+    table.leave-table td.sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      min-width: 145px;
+      max-width: 175px;
+      text-align: left;
+      padding: 4px 8px;
+      background: #fff;
+      border-right: 2px solid #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    table.leave-table thead th.sticky-col {
+      z-index: 30;
+      background: #0f172a;
+      cursor: default;
+    }
+    table.leave-table th.total-col,
+    table.leave-table td.total-col {
+      min-width: 54px;
+      font-weight: 700;
+      background: #f8fafc;
+      border-left: 2px solid #94a3b8;
+    }
+    table.leave-table thead th.total-col {
+      background: #0f172a;
+      cursor: default;
+    }
+    tr.sec-banner td {
+      background: #dbeafe !important;
+      color: #1e3a8a;
+      font-weight: 800;
+      text-align: left;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+    tr.series-row td {
+      background: #eef2f6;
+      color: #334155;
+      font-weight: 700;
+      font-size: 0.72rem;
+    }
+    tr.series-row td.sticky-col {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    tr.series-row td.blocked-cell {
+      background: var(--block-bg);
+      color: var(--block-fg);
+      font-weight: 800;
+    }
+    tr.member-row:nth-child(even) td {
+      background: #fafcff;
+    }
+    tr.member-row:nth-child(even) td.sticky-col {
+      background: #fafcff;
+    }
+    tr.member-row td.cell-tick {
+      background: var(--tick-bg) !important;
+      color: var(--tick-fg);
+      font-weight: 800;
+      font-size: 0.85rem;
+    }
+    tr.member-row td.cell-must {
+      background: var(--must-bg) !important;
+      color: var(--must-fg);
+      font-weight: 800;
+      font-size: 0.7rem;
+    }
+    tr.subtotal-row td {
+      background: #fef9c3 !important;
+      color: #854d0e;
+      font-weight: 800;
+    }
+    tr.grandtotal-row td {
+      background: #1f4e78 !important;
+      color: #fff;
+      font-weight: 800;
+    }
+
+    /* Edit mode visual affordance */
+    body.edit-mode tr.member-row td.editable-cell,
+    body.edit-mode tr.series-row td.editable-header {
+      cursor: pointer;
+    }
+    body.edit-mode tr.member-row td.editable-cell:hover {
+      outline: 2px solid #f97316;
+      outline-offset: -2px;
+    }
+    body.edit-mode tr.series-row td.editable-header:hover {
+      outline: 2px solid #ef4444;
+      outline-offset: -2px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 82vh;
+      overflow-y: auto;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .modal-header h3 {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--primary);
+    }
+    .week-group-block {
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+    .week-group-title {
+      font-weight: 800;
+      font-size: 0.82rem;
+      color: #1e3a8a;
+      margin-bottom: 4px;
+    }
+    .week-member-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .member-chip {
+      font-size: 0.78rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+      font-weight: 600;
+    }
+    .member-chip.must {
+      background: #1d4ed8;
+      color: #fff;
+    }
+    .blocked-notice {
+      font-size: 0.76rem;
+      color: #b91c1c;
+      background: #fee2e2;
+      padding: 4px 8px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .login-form input {
+      width: 100%;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-refresh">
+      <button class="btn-refresh" onclick="location.reload()">🔄 重新整理 (Refresh)</button>
+    </div>
+
+    <div class="nav-bar">
+      <a href="index1.html">🏠 主頁大月曆</a>
+      <a href="calc.html">📅 大假推算</a>
+      <a href="leave_table.html" class="active">📋 抽選大假表</a>
+      <a href="dinner.html">🍽️ 多人約食飯／撞假對照</a>
+      <a href="swap.html">🔄 實體更表模擬與調更</a>
+    </div>
+
+    <div class="header-card">
+      <div class="title-row">
+        <h1>📋 Annual Leave 2026-27 初版抽選大假表</h1>
+        <div class="meta-badges">
+          <span class="badge" id="closingBadge">Closing: 9-12-2026 17:00</span>
+          <span class="badge" id="statsBadge">67 人 · 283 週次</span>
+          <span class="badge sync" id="syncStatus">雲端同步中...</span>
+        </div>
+      </div>
+
+      <div class="user-bar">
+        <div>
+          👤 目前用戶：<b id="userLabel" style="color:#16a34a;">未登入（唯讀預覽）</b>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btnOpenLogin" onclick="openLoginModal()">🔑 登入帳號</button>
+          <button class="btn btn-ghost" id="btnLogout" style="display:none;" onclick="doLogout()">登出</button>
+        </div>
+      </div>
+
+      <!-- 管理員專屬編輯面板（僅 zeldris12313 可見） -->
+      <div class="admin-panel" id="adminPanel">
+        <div class="admin-row">
+          <button class="btn btn-accent" id="btnToggleEdit" onclick="toggleEditMode()">✏️ 開啟管理員編輯模式</button>
+          <button class="btn btn-success" id="btnSaveCloud" style="display:none;" onclick="saveToCloud()">💾 儲存並同步全體</button>
+          <button class="btn btn-ghost" id="btnDiscard" style="display:none;" onclick="discardChanges()">↩️ 放棄未儲存修改</button>
+          <button class="btn btn-danger" id="btnResetDefault" style="display:none;" onclick="resetToInitial()">🔄 重設為初版 PDF</button>
+          <span class="unsaved-dot" id="unsavedDot">有未儲存修改</span>
+        </div>
+        <div class="admin-hint" id="adminHint">
+          管理員專用：開啟編輯模式後，點擊同事格仔可循環切換 <b>空白 → ✓ → 必放 → 空白</b>；點擊各組 series 表頭（如 A1、B4）可切換 <b>正常 ↔ 封（黑底）</b>。按「儲存並同步全體」後全體同事即時生效。
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-card">
+      <div class="filter-tabs" id="filterTabs">
+        <button class="filter-tab active" data-sec="ALL" onclick="setFilter('ALL')">全部組別</button>
+        <button class="filter-tab" data-sec="AS" onclick="setFilter('AS')">A / S (Pharm)</button>
+        <button class="filter-tab" data-sec="B" onclick="setFilter('B')">B1 / B2</button>
+        <button class="filter-tab" data-sec="G2" onclick="setFilter('G2')">Group 2</button>
+        <button class="filter-tab" data-sec="G3" onclick="setFilter('G3')">Group 3</button>
+        <button class="filter-tab" data-sec="G4" onclick="setFilter('G4')">Group 4</button>
+      </div>
+      <div class="search-legend-row">
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="🔍 搜尋同事姓名..." oninput="renderTable()" />
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch swatch-tick">✓</span>已選</span>
+          <span class="legend-item"><span class="swatch swatch-must">必放</span>優先必放</span>
+          <span class="legend-item"><span class="swatch swatch-block">封</span>該組無名額</span>
+          <span style="color:#1f4e78; font-weight:700;">💡 點擊 W1–W53 可查看該週名單</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="leave-table" id="leaveTable"></table>
+    </div>
+  </div>
+
+  <!-- 週次詳情彈窗 -->
+  <div class="modal-backdrop" id="weekModal" onclick="if(event.target===this) closeWeekModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="weekModalTitle">Week 詳情</h3>
+        <button class="btn btn-ghost" onclick="closeWeekModal()">關閉</button>
+      </div>
+      <div id="weekModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 簡易登入彈窗 -->
+  <div class="modal-backdrop" id="loginModal" onclick="if(event.target===this) closeLoginModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>🔑 登入更表帳號</h3>
+        <button class="btn btn-ghost" onclick="closeLoginModal()">關閉</button>
+      </div>
+      <div class="login-form">
+        <input type="text" id="loginUser" placeholder="帳號名稱 (例如 zeldris12313)" />
+        <input type="password" id="loginPass" placeholder="密碼" />
+        <button class="btn btn-primary" style="width:100%; padding:9px;" onclick="doPasswordLogin()">登入</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBR6sSm99LLA7k7x6bzqMRsKHP7lBLNnnM",
+      authDomain: "three-mum.firebaseapp.com",
+      projectId: "three-mum",
+      storageBucket: "three-mum.firebasestorage.app",
+      messagingSenderId: "759414785710",
+      appId: "1:759414785710:web:6ae6f93040be6325898f3f",
+      measurementId: "G-QFKQMNB71B"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const INITIAL_DATA = {"title": "Annual Leave 2026-27 (初版抽選大假表)", "closingDate": "9-12-2026 17:00", "sections": [{"id": "AS", "title": "A / S series (Pharm)", "headerRows": [{"label": "A series (First Pharm)", "prefix": "A", "blocked": [1, 13, 44]}, {"label": "S series (Second Pharm)", "prefix": "S", "blocked": []}], "members": [{"name": "Deng Ho him", "ticks": [7, 19, 28, 42], "must": []}, {"name": "Yuen Ho Ching", "ticks": [10, 34, 35, 53], "must": []}, {"name": "Ho chun man", "ticks": [14, 21, 24, 27, 41], "must": []}, {"name": "Ho Wing Him", "ticks": [29, 30, 42, 43], "must": []}, {"name": "Jiang Yizhen", "ticks": [7, 8, 24, 52], "must": []}, {"name": "Kei Hoi Wing", "ticks": [7, 31, 32, 52, 53], "must": []}, {"name": "Kwong KWING CHUNG", "ticks": [19, 26, 27, 39, 53], "must": []}, {"name": "Lam Chi Tak", "ticks": [], "must": []}, {"name": "Lam Tsz Yin", "ticks": [21, 37, 38, 52], "must": []}, {"name": "LEE HAU YIN", "ticks": [26, 42, 43, 44], "must": [13]}, {"name": "Li Wai Chun", "ticks": [3, 22, 23, 50], "must": []}, {"name": "luk siu hung", "ticks": [6, 9, 20, 27, 44], "must": []}, {"name": "Ng Ka Wing", "ticks": [6, 20, 40, 41], "must": []}, {"name": "so tony", "ticks": [1, 14, 34, 51], "must": []}, {"name": "tam weng heng", "ticks": [6, 32, 33, 40, 41], "must": []}, {"name": "Tou Wai Kio", "ticks": [29, 30, 33, 52, 53], "must": []}, {"name": "Wong chun", "ticks": [13, 14, 49, 50], "must": []}, {"name": "Yeong Chung Yan", "ticks": [19, 48, 49, 52], "must": []}]}, {"id": "B", "title": "B1 / B2 series", "headerRows": [{"label": "B1 series", "prefix": "B", "blocked": [4, 10, 11]}, {"label": "B2 series", "prefix": "F", "blocked": []}], "members": [{"name": "AU LAI PING", "ticks": [27, 28, 36, 53], "must": []}, {"name": "chan pui shan", "ticks": [14, 15, 24, 49], "must": []}, {"name": "Cheng Hiu Chui", "ticks": [13, 34, 35, 47], "must": []}, {"name": "Cheung Yuk Yee", "ticks": [3, 18, 35, 39, 44, 48], "must": []}, {"name": "Ching Chui Yee", "ticks": [14, 26, 29, 49], "must": []}, {"name": "Choi Wang Chung", "ticks": [10, 21, 35, 52, 53], "must": []}, {"name": "Fong pik lin", "ticks": [14, 29, 35], "must": []}, {"name": "ip fong fong", "ticks": [5, 19, 20, 26, 38, 50], "must": []}, {"name": "Ip Ka Chun", "ticks": [17, 20, 35, 42, 51], "must": []}, {"name": "Lai Tsz", "ticks": [7, 30, 45], "must": []}, {"name": "lam sze wan", "ticks": [12, 13, 24, 41, 46], "must": []}, {"name": "Lau Yip Shing", "ticks": [3, 4, 11, 12], "must": []}, {"name": "leung po kuen", "ticks": [22, 32, 44, 48, 51], "must": []}, {"name": "Ngan Lai Shan", "ticks": [7, 31, 33, 34, 37], "must": []}, {"name": "so man wai", "ticks": [7, 37, 50], "must": []}, {"name": "TAM WAI KIN", "ticks": [6, 30, 32, 40, 41], "must": []}, {"name": "Wu Yuen Ni", "ticks": [22, 32, 33], "must": []}, {"name": "wong ying fai", "ticks": [46, 47], "must": []}, {"name": "Yeung Chi Shing", "ticks": [31, 42, 43, 45, 52], "must": []}, {"name": "Yip Ka Sin", "ticks": [8, 25, 39], "must": []}]}, {"id": "G2", "title": "GROUP 2 (C / D / E series)", "headerRows": [{"label": "C series", "prefix": "C", "blocked": [40, 52]}, {"label": "D series", "prefix": "D", "blocked": []}, {"label": "E Series", "prefix": "E", "blocked": []}], "members": [{"name": "CHANG CHUNG MAN", "ticks": [7, 25, 26, 44, 45], "must": []}, {"name": "CHE Wai Ip", "ticks": [4, 27, 35, 43], "must": []}, {"name": "CHENG MUN YIN", "ticks": [9, 20, 34, 35], "must": []}, {"name": "Ching wing han", "ticks": [6, 7, 25, 26, 44], "must": []}, {"name": "CHOW YUEN MAN", "ticks": [4, 33, 34, 35, 48], "must": []}, {"name": "kwong wai nam", "ticks": [27, 28, 30, 36, 53], "must": []}, {"name": "so wai ling", "ticks": [5, 16, 17, 41, 42, 51], "must": []}, {"name": "WONG KA YAN", "ticks": [13, 20, 33, 45], "must": []}, {"name": "wong shun shing", "ticks": [26, 31, 46, 47], "must": []}]}, {"id": "G3", "title": "Group 3", "headerRows": [], "members": [{"name": "Chan ka Po", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Ka Wing", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Sin Man", "ticks": [7, 20, 31, 32, 47], "must": []}, {"name": "Mak Siu Hong", "ticks": [5, 22, 32, 44], "must": []}, {"name": "kwong wai yuen", "ticks": [20, 25, 34, 49], "must": []}, {"name": "Lai Ming Yan", "ticks": [33, 48, 53], "must": []}, {"name": "Leung Wing Yee", "ticks": [12, 23, 41, 50], "must": []}, {"name": "Mak Ho Ka", "ticks": [45, 47, 48, 51, 52], "must": []}, {"name": "Tam Yuen Kam", "ticks": [11, 12, 42, 49, 50], "must": []}, {"name": "NG SZE HOI", "ticks": [31, 32, 40, 50], "must": []}, {"name": "Wong Kwan Ming", "ticks": [9, 36, 42, 43], "must": []}, {"name": "Lee chi gik", "ticks": [15, 24, 41, 46], "must": []}, {"name": "Ku Ki Yiu", "ticks": [13, 21, 22, 43], "must": []}, {"name": "Chan Ka Him", "ticks": [23, 30, 37, 49], "must": []}, {"name": "Chum Chiu Tung", "ticks": [14, 29, 35, 53], "must": []}, {"name": "Yuen Mei I", "ticks": [2, 8, 11, 37, 49], "must": []}]}, {"id": "G4", "title": "Group 4", "headerRows": [], "members": [{"name": "CHOI MING YEUNG", "ticks": [12, 24, 39], "must": []}, {"name": "LAW CHI HONG", "ticks": [10, 11, 37, 46], "must": []}, {"name": "YEUNG TSZ WING", "ticks": [24, 39, 47, 51], "must": []}, {"name": "CHU TSUN KAI", "ticks": [2, 3, 10, 38], "must": []}]}]};
+    const CACHE_KEY = "annual_leave_2026_27_cache_v1";
+    const DOC_REF = doc(db, "system_meta", "annual_leave_2026_27");
+
+    let currentUser = null;
+    let isAdmin = false;
+    let editMode = false;
+    let hasUnsaved = false;
+    let currentFilter = "ALL";
+    let syncedData = deepClone(INITIAL_DATA);
+    let workingData = deepClone(INITIAL_DATA);
+    let unsubscribeDoc = null;
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.sections)) {
+            syncedData = parsed;
+            workingData = deepClone(parsed);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function subscribeCloudData() {
+      if (unsubscribeDoc) {
+        unsubscribeDoc();
+        unsubscribeDoc = null;
+      }
+      unsubscribeDoc = onSnapshot(
+        DOC_REF,
+        (snap) => {
+          const statusEl = document.getElementById("syncStatus");
+          if (snap.exists() && snap.data() && Array.isArray(snap.data().sections)) {
+            const remote = snap.data();
+            syncedData = {
+              title: remote.title || INITIAL_DATA.title,
+              closingDate: remote.closingDate || INITIAL_DATA.closingDate,
+              sections: remote.sections
+            };
+            try {
+              localStorage.setItem(CACHE_KEY, JSON.stringify(syncedData));
+            } catch (e) {}
+            if (!hasUnsaved) {
+              workingData = deepClone(syncedData);
+              renderTable();
+            }
+            const ts = remote.updatedAt ? new Date(remote.updatedAt).toLocaleString("zh-HK", { hour12: false }) : "";
+            statusEl.textContent = ts ? `已同步 (${ts})` : "已與雲端同步";
+          } else {
+            statusEl.textContent = "初版預設資料";
+          }
+        },
+        (err) => {
+          console.warn("annual_leave snapshot error:", err);
+          document.getElementById("syncStatus").textContent = "離線／本地預覽";
+        }
+      );
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      const email = (user && user.email ? user.email : "").toLowerCase();
+      isAdmin = email.includes("zeldris12313");
+
+      const label = document.getElementById("userLabel");
+      const btnLogin = document.getElementById("btnOpenLogin");
+      const btnLogout = document.getElementById("btnLogout");
+      const adminPanel = document.getElementById("adminPanel");
+
+      if (user) {
+        const uname = user.email ? user.email.replace("@shift.local", "") : user.uid;
+        label.textContent = isAdmin ? `${uname} (管理員)` : uname;
+        label.style.color = "#16a34a";
+        btnLogin.style.display = "none";
+        btnLogout.style.display = "inline-block";
+      } else {
+        label.textContent = "未登入（唯讀預覽）";
+        label.style.color = "#64748b";
+        btnLogin.style.display = "inline-block";
+        btnLogout.style.display = "none";
+      }
+
+      if (isAdmin) {
+        adminPanel.classList.add("visible");
+      } else {
+        adminPanel.classList.remove("visible");
+        if (editMode) {
+          editMode = false;
+          document.body.classList.remove("edit-mode");
+        }
+      }
+
+      subscribeCloudData();
+      renderTable();
+    });
+
+    window.openLoginModal = function () {
+      document.getElementById("loginModal").classList.add("open");
+    };
+    window.closeLoginModal = function () {
+      document.getElementById("loginModal").classList.remove("open");
+    };
+    window.doPasswordLogin = async function () {
+      const rawUser = document.getElementById("loginUser").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      if (!rawUser || !pass) {
+        showToast("請輸入帳號及密碼");
+        return;
+      }
+      const email = rawUser.includes("@") ? rawUser : `${rawUser}@shift.local`;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        closeLoginModal();
+        showToast("登入成功");
+      } catch (e) {
+        showToast("登入失敗，請檢查帳號或密碼");
+      }
+    };
+    window.doLogout = async function () {
+      await signOut(auth);
+      showToast("已登出");
+    };
+
+    window.toggleEditMode = function () {
+      if (!isAdmin) return;
+      editMode = !editMode;
+      document.body.classList.toggle("edit-mode", editMode);
+      const btn = document.getElementById("btnToggleEdit");
+      btn.textContent = editMode ? "✅ 結束編輯模式" : "✏️ 開啟管理員編輯模式";
+      btn.className = editMode ? "btn btn-primary" : "btn btn-accent";
+      document.getElementById("btnSaveCloud").style.display = editMode ? "inline-block" : "none";
+      document.getElementById("btnDiscard").style.display = editMode ? "inline-block" : "none";
+      document.getElementById("btnResetDefault").style.display = editMode ? "inline-block" : "none";
+      renderTable();
+    };
+
+    function markUnsaved(flag) {
+      hasUnsaved = flag;
+      document.getElementById("unsavedDot").classList.toggle("show", flag);
+    }
+
+    window.saveToCloud = async function () {
+      if (!isAdmin) return;
+      try {
+        await setDoc(DOC_REF, {
+          title: workingData.title,
+          closingDate: workingData.closingDate,
+          sections: workingData.sections,
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser ? currentUser.email : "admin"
+        });
+        syncedData = deepClone(workingData);
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(syncedData));
+        } catch (e) {}
+        markUnsaved(false);
+        showToast("✅ 已儲存並同步至全體同事！");
+      } catch (e) {
+        console.error(e);
+        showToast("❌ 儲存失敗：" + (e.message || "權限不足"));
+      }
+    };
+
+    window.discardChanges = function () {
+      workingData = deepClone(syncedData);
+      markUnsaved(false);
+      renderTable();
+      showToast("已還原至最後儲存版本");
+    };
+
+    window.resetToInitial = function () {
+      if (!isAdmin) return;
+      if (!confirm("確定要將表格重設為最初由 PDF 匯入的版本嗎？（需按「儲存並同步全體」才會寫入雲端）")) return;
+      workingData = deepClone(INITIAL_DATA);
+      markUnsaved(true);
+      renderTable();
+      showToast("已重設為初版 PDF 資料，請按儲存以同步");
+    };
+
+    window.setFilter = function (secId) {
+      currentFilter = secId;
+      document.querySelectorAll(".filter-tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.sec === secId);
+      });
+      renderTable();
+    };
+
+    window.toggleMemberCell = function (secIdx, memIdx, weekNum) {
+      if (!isAdmin || !editMode) return;
+      const mem = workingData.sections[secIdx].members[memIdx];
+      const hasTick = mem.ticks.includes(weekNum);
+      const hasMust = mem.must.includes(weekNum);
+
+      // Cycle: blank -> tick -> must -> blank
+      mem.ticks = mem.ticks.filter((w) => w !== weekNum);
+      mem.must = mem.must.filter((w) => w !== weekNum);
+
+      if (!hasTick && !hasMust) {
+        mem.ticks.push(weekNum);
+        mem.ticks.sort((a, b) => a - b);
+      } else if (hasTick && !hasMust) {
+        mem.must.push(weekNum);
+        mem.must.sort((a, b) => a - b);
+      }
+      // else if hasMust -> becomes blank
+
+      markUnsaved(true);
+      renderTable();
+    };
+
+    window.toggleHeaderBlocked = function (secIdx, hdrIdx, weekNum) {
+      if (!isAdmin || !editMode) return;
+      const hdr = workingData.sections[secIdx].headerRows[hdrIdx];
+      if (!Array.isArray(hdr.blocked)) hdr.blocked = [];
+      if (hdr.blocked.includes(weekNum)) {
+        hdr.blocked = hdr.blocked.filter((w) => w !== weekNum);
+      } else {
+        hdr.blocked.push(weekNum);
+        hdr.blocked.sort((a, b) => a - b);
+      }
+      markUnsaved(true);
+      renderTable();
+    };
+
+    window.openWeekModal = function (weekNum) {
+      const titleEl = document.getElementById("weekModalTitle");
+      const bodyEl = document.getElementById("weekModalBody");
+      titleEl.textContent = `📅 Week ${weekNum} 抽選名單`;
+
+      let html = "";
+      let totalPicked = 0;
+
+      // Check blocked series for this week
+      const blockedNames = [];
+      workingData.sections.forEach((sec) => {
+        (sec.headerRows || []).forEach((hdr) => {
+          if ((hdr.blocked || []).includes(weekNum)) {
+            blockedNames.push(`${hdr.label} (${hdr.prefix}${weekNum})`);
+          }
+        });
+      });
+      if (blockedNames.length > 0) {
+        html += `<div class="blocked-notice">⛔ 本週無名額（封）：${blockedNames.join("、")}</div>`;
+      }
+
+      workingData.sections.forEach((sec) => {
+        const picked = [];
+        sec.members.forEach((m) => {
+          const isMust = m.must.includes(weekNum);
+          const isTick = m.ticks.includes(weekNum);
+          if (isMust || isTick) {
+            picked.push({ name: m.name, must: isMust });
+          }
+        });
+        if (picked.length > 0) {
+          totalPicked += picked.length;
+          const chips = picked
+            .map((p) => `<span class="member-chip ${p.must ? "must" : ""}">${escapeHtml(p.name)}${p.must ? "（必放）" : ""}</span>`)
+            .join("");
+          html += `<div class="week-group-block"><div class="week-group-title">${escapeHtml(sec.title)}（${picked.length} 人）</div><div class="week-member-chips">${chips}</div></div>`;
+        }
+      });
+
+      if (totalPicked === 0) {
+        html += `<p style="color:#64748b; text-align:center; padding:14px 0;">本週暫時無人選擇大假。</p>`;
+      } else {
+        html = `<div style="font-size:0.84rem; font-weight:700; color:#334155; margin-bottom:8px;">全體共 ${totalPicked} 位同事選擇 Week ${weekNum}：</div>` + html;
+      }
+
+      bodyEl.innerHTML = html;
+      document.getElementById("weekModal").classList.add("open");
+    };
+
+    window.closeWeekModal = function () {
+      document.getElementById("weekModal").classList.remove("open");
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    window.renderTable = function () {
+      const table = document.getElementById("leaveTable");
+      const query = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+
+      let totalMembers = 0;
+      let totalSlots = 0;
+      workingData.sections.forEach((sec) => {
+        totalMembers += sec.members.length;
+        sec.members.forEach((m) => {
+          const uniq = new Set([...m.ticks, ...m.must]);
+          totalSlots += uniq.size;
+        });
+      });
+      document.getElementById("statsBadge").textContent = `${totalMembers} 人 · ${totalSlots} 週次`;
+
+      let html = "<thead><tr>";
+      html += `<th class="sticky-col">姓名 / 組別</th>`;
+      for (let w = 1; w <= 53; w++) {
+        html += `<th onclick="openWeekModal(${w})" title="點擊查看 W${w} 名單">W${w}</th>`;
+      }
+      html += `<th class="total-col">已選週數</th></tr></thead><tbody>`;
+
+      const grandWeekCounts = new Array(54).fill(0);
+      let grandTotal = 0;
+
+      workingData.sections.forEach((sec, secIdx) => {
+        if (currentFilter !== "ALL" && sec.id !== currentFilter) return;
+
+        const matchedMembers = [];
+        sec.members.forEach((m, memIdx) => {
+          if (!query || m.name.toLowerCase().includes(query)) {
+            matchedMembers.push({ m, memIdx });
+          }
+        });
+        if (query && matchedMembers.length === 0) return;
+
+        html += `<tr class="sec-banner"><td colspan="55">${escapeHtml(sec.title)}</td></tr>`;
+
+        // Series header rows
+        (sec.headerRows || []).forEach((hdr, hdrIdx) => {
+          html += `<tr class="series-row"><td class="sticky-col">${escapeHtml(hdr.label)}</td>`;
+          for (let w = 1; w <= 53; w++) {
+            const isBlocked = (hdr.blocked || []).includes(w);
+            const cls = isBlocked ? "blocked-cell editable-header" : "editable-header";
+            const txt = isBlocked ? "封" : `${hdr.prefix}${w}`;
+            html += `<td class="${cls}" onclick="toggleHeaderBlocked(${secIdx},${hdrIdx},${w})">${txt}</td>`;
+          }
+          html += `<td class="total-col"></td></tr>`;
+        });
+
+        const secWeekCounts = new Array(54).fill(0);
+        let secTotal = 0;
+
+        matchedMembers.forEach(({ m, memIdx }) => {
+          const tickSet = new Set(m.ticks);
+          const mustSet = new Set(m.must);
+          let rowCount = 0;
+
+          html += `<tr class="member-row"><td class="sticky-col" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</td>`;
+          for (let w = 1; w <= 53; w++) {
+            const isMust = mustSet.has(w);
+            const isTick = !isMust && tickSet.has(w);
+            let cls = "editable-cell";
+            let txt = "";
+            if (isMust) {
+              cls += " cell-must";
+              txt = "必放";
+              rowCount++;
+              secWeekCounts[w]++;
+              grandWeekCounts[w]++;
+            } else if (isTick) {
+              cls += " cell-tick";
+              txt = "✓";
+              rowCount++;
+              secWeekCounts[w]++;
+              grandWeekCounts[w]++;
+            }
+            html += `<td class="${cls}" onclick="toggleMemberCell(${secIdx},${memIdx},${w})">${txt}</td>`;
+          }
+          secTotal += rowCount;
+          grandTotal += rowCount;
+          html += `<td class="total-col">${rowCount}</td></tr>`;
+        });
+
+        // Section subtotal
+        html += `<tr class="subtotal-row"><td class="sticky-col">${escapeHtml(sec.title)} 小計</td>`;
+        for (let w = 1; w <= 53; w++) {
+          html += `<td>${secWeekCounts[w]}</td>`;
+        }
+        html += `<td class="total-col">${secTotal}</td></tr>`;
+      });
+
+      // Grand total row when showing ALL and no search filter
+      if (currentFilter === "ALL" && !query) {
+        html += `<tr class="grandtotal-row"><td class="sticky-col">全體每週總計（人數）</td>`;
+        for (let w = 1; w <= 53; w++) {
+          html += `<td>${grandWeekCounts[w]}</td>`;
+        }
+        html += `<td class="total-col">${grandTotal}</td></tr>`;
+      }
+
+      html += "</tbody>";
+      table.innerHTML = html;
+    };
+
+    loadLocalCache();
+    renderTable();
+  </script>
+</body>
+</html>

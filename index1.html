@@ -159,8 +159,7 @@
     }
 
     /* PH 統計區 */
-    .ph-year-chips-bar { display: flex; flex-wrap: nowrap; position: relative; gap: 8px; overflow-x: auto; padding: 6px 0; -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
-    .ph-year-chips-bar::-webkit-scrollbar { display: none; }
+    .ph-year-chips-bar { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0; -webkit-overflow-scrolling: touch; }
     .btn-year-chip { background: #ebdef0; color: #4a235a; border: 1px solid #d2b4de; padding: 6px 14px; border-radius: 16px; cursor: pointer; font-size: 0.85rem; font-weight: bold; white-space: nowrap; flex-shrink: 0; }
     .btn-year-chip.active { background: #8e44ad; color: white; border-color: #8e44ad; }
 
@@ -1009,7 +1008,7 @@
 
     window.setManualAnchorAtDate = async () => {
       const dateStr = document.getElementById("anchorDateInput").value;
-      if (!dateStr) { alert("請先選擇要預知換組的日期！"); return; }
+      if (!dateStr) { alert("請先選擇要插旗換組的日期！"); return; }
       
       const parts = dateStr.split('-');
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
@@ -1485,45 +1484,16 @@
       alert("🎉 該年更期已徹底重置清空！");
     };
 
-    let hasAutoScrolledPhYears = false;
-
-    function renderPhYearChips(forceScroll = false) {
-      const container = document.getElementById("phYearChipsContainer");
-      if (!container) return;
-
-      const currentYear = todayObj.getFullYear();
-      const minYear = 2026;
-      let maxYear = currentYear + 1;
-
-      // 若已有更遠年份的 PH 紀錄，亦一併保留顯示
-      for (const k of Object.keys(userPhUsage)) {
-        const y = parseInt(k.split('-')[0], 10);
-        if (!isNaN(y) && y > maxYear) maxYear = y;
-      }
-
+    function renderPhYearChips() {
+      const setY = new Set([todayObj.getFullYear()]);
+      for (const k of Object.keys(userPhUsage)) setY.add(parseInt(k.split('-')[0]));
       let html = "";
-      for (let y = minYear; y <= maxYear; y++) {
-        html += `<button id="ph-year-chip-${y}" class="btn-year-chip ${y === selectedSummaryYear ? 'active' : ''}" onclick="selectSummaryYear(${y})">${y} 年</button>`;
-      }
-
-      // 踏入 2027 年或之後，尾部加留白令「今年」可以貼齊最左邊，將 2026 等舊年份自動向左收起（仍可手動向右拉查看）
-      if (currentYear > minYear) {
-        html += `<div style="flex: 0 0 calc(100% - 170px); pointer-events: none;"></div>`;
-      }
-
-      container.innerHTML = html;
-
-      if (!hasAutoScrolledPhYears || forceScroll) {
-        const targetChip = document.getElementById(`ph-year-chip-${currentYear}`);
-        if (targetChip && currentYear > minYear) {
-          setTimeout(() => {
-            container.scrollLeft = Math.max(0, targetChip.offsetLeft);
-          }, 30);
-        }
-        hasAutoScrolledPhYears = true;
-      }
+      Array.from(setY).sort((a,b)=>b-a).forEach(y => {
+        html += `<button class="btn-year-chip ${y===selectedSummaryYear?'active':''}" onclick="selectSummaryYear(${y})">${y} 年</button>`;
+      });
+      document.getElementById("phYearChipsContainer").innerHTML = html;
     }
-    window.selectSummaryYear = (y) => { selectedSummaryYear = y; renderPhYearChips(false); updatePhStatistics(); };
+    window.selectSummaryYear = (y) => { selectedSummaryYear = y; renderPhYearChips(); updatePhStatistics(); };
 
     // ------------- 年資滿10年全域鎖定與大假設定 -------------
     let userHasTenYears = localStorage.getItem("user_ten_years_seniority") === "true";
@@ -2155,6 +2125,7 @@
       <!-- 水平導航列 (可左右滑動) -->
       <div class="nav-links">
         <a href="calc.html">📅 大假推算</a>
+        <a href="leave_table.html">📋 抽選大假表</a>
         <a href="dinner.html">🍽️ 多人約食飯對照</a>
         <a href="swap.html">🔄 實體更表與調更</a>
       </div>
@@ -2168,10 +2139,10 @@
       
       <!-- ★ 極致壓縮版設定橫條 ★ -->
       <div class="setup-bars-container">
-        <!-- 1. 快速導入：今日 + 右側重置按鈕 -->
+        <!-- 1. 快速導入：今日 -->
         <div class="quick-setup-bar">
           <b style="color: var(--gc-blue); white-space: nowrap;">📍今日:</b>
-          <select id="quickGroupSelect" class="setup-select" onchange="updateQuickRowSelect(this.value)">
+                    <select id="quickGroupSelect" class="setup-select" onchange="updateQuickRowSelect(this.value)">
             <option value="group2">2組</option>
             <option value="group3" selected>3組</option>
             <option value="group4">4組</option>
@@ -2181,12 +2152,11 @@
           </select>
           <select id="quickRowSelect" class="setup-select"></select>
           <button onclick="quickApplyToday()" class="btn-quick-nav" style="background:var(--gc-blue);">🚀 推算</button>
-          <button onclick="resetYearShiftsAndPh()" class="btn-quick-nav" style="background:#e74c3c; margin-left:auto;">🔄 重置今年</button>
         </div>
 
-        <!-- 2. 指定日期換組/預知 -->
+        <!-- 2. 指定日期換組/插旗 -->
         <div class="anchor-setup-bar">
-          <b style="color: #8e44ad; white-space: nowrap;">🚩預知:</b>
+          <b style="color: #8e44ad; white-space: nowrap;">🚩插旗:</b>
           <input type="date" id="anchorDateInput" class="setup-select">
                     <select id="anchorGroupSelect" class="setup-select" onchange="onAnchorGroupChange(this.value)">
             <option value="group2">2組</option>
@@ -2205,6 +2175,13 @@
 
             <!-- 重置與 PH 統計區 -->
       <div style="margin-top: 10px; padding-top: 10px;">
+        <!-- 右側紅色重置按鈕 -->
+        <div style="display:flex; justify-content:flex-end; margin-bottom: 12px;">
+          <button onclick="resetYearShiftsAndPh()" style="background:#e74c3c; color:white; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-weight:bold; box-shadow:0 2px 5px rgba(231,76,60,0.3);">
+            🔄 重置今年所有已導入更期
+          </button>
+        </div>
+
         <!-- 🟣 大卡片 1：歷年 PH 統計（專屬淡紫大框） -->
         <div style="background:#fdf9fe; border: 1.5px solid #d7bde2; border-radius:12px; padding:14px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(142,68,173,0.06);">
           <div style="font-weight:bold; color:#6c3483; font-size:0.95rem; margin-bottom: 8px;">
