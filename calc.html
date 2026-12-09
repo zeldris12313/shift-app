@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
   <title>大假銜接推算與模擬月曆對比 - 個人一體化更期系統</title>
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="apple-touch-icon" href="icon.png">
@@ -2078,5 +2082,18 @@
     </div>
   </div>
 
+<script>
+(function() {
+  document.addEventListener("click", function(e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    var href = a.getAttribute("href");
+    if (!href || href.startsWith("#") || href.startsWith("javascript:") || a.target === "_blank") return;
+    if (/^https?:\/\//i.test(href) && !href.startsWith(window.location.origin)) return;
+    e.preventDefault();
+    window.location.href = href;
+  }, false);
+})();
+</script>
 </body>
 </html>
