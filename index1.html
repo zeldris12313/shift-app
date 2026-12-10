@@ -1009,7 +1009,7 @@
 
     window.setManualAnchorAtDate = async () => {
       const dateStr = document.getElementById("anchorDateInput").value;
-      if (!dateStr) { alert("請先選擇要插旗換組的日期！"); return; }
+      if (!dateStr) { alert("請先選擇要換組的日期！"); return; }
       
       const parts = dateStr.split('-');
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
@@ -2155,7 +2155,7 @@
 
         <!-- 2. 指定日期換組/插旗 -->
         <div class="anchor-setup-bar">
-          <b style="color: #8e44ad; white-space: nowrap;">🚩插旗:</b>
+          <b style="color: #8e44ad; white-space: nowrap;">🚩換組:</b>
           <input type="date" id="anchorDateInput" class="setup-select">
                     <select id="anchorGroupSelect" class="setup-select" onchange="onAnchorGroupChange(this.value)">
             <option value="group2">2組</option>

@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
   <title>多人輪班更期對照與撞假食飯推算系統</title>
   <style>
     :root {
@@ -261,14 +265,17 @@
     <!-- 頁面切換按鈕 -->
     <div style="display:flex; justify-content:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
       <a href="index1.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🏠 主頁大月曆</a>
-      <a href="calc.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">📅 大假推算</a>
+      <a href="calc.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">📅 大假表與推算</a>
       <a href="dinner.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#e67e22; color:white;">🍽️ 多人約食飯／撞假對照</a>
       <a href="swap.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🔄 實體更表模擬與調更</a>
     </div>
 
     <div class="page-title">多人輪班更期對照與推算系統</div>
 
-    <!-- 頂部：撞假 / 食飯交叉比對 -->
+    <!-- 成員設定區 (前2位常開，其餘逐個折疊) -->
+    <div id="membersContainer"></div>
+
+    <!-- 下方：撞假 / 食飯交叉比對結果 -->
     <div class="compare-section">
       <div class="compare-title">📅 多人撞假 / 食飯時間交叉比對</div>
       
@@ -330,9 +337,6 @@
 
       <div class="match-list" id="matchList"></div>
     </div>
-
-    <!-- 成員設定區 (前3位常開，4至10逐個折疊) -->
-    <div id="membersContainer"></div>
 
     <!-- 底部月曆 -->
     <div class="cal-controls">
@@ -482,7 +486,7 @@
     const members = [
       { name: "同事 A", group: "group2", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: true, expanded: true },
       { name: "同事 B", group: "group3", row: 14, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: true, expanded: true },
-      { name: "同事 C", group: "group4", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: true, expanded: true },
+      { name: "同事 C", group: "group4", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
       { name: "同事 D", group: "group2", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
       { name: "同事 E", group: "group3", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
       { name: "同事 F", group: "group4", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
@@ -506,7 +510,7 @@
           rowOptions += `<option value="${r}" ${r === m.row ? 'selected' : ''}>第 ${r} 行</option>`;
         }
 
-        const isAlwaysOpen = (idx < 3);
+        const isAlwaysOpen = (idx < 2);
 
         let cardHtml = `
           <div class="member-box" id="memberCard_${idx}" style="${(!isAlwaysOpen && !m.expanded) ? 'display:none;' : ''}">
@@ -800,5 +804,18 @@
     renderMembersUI();
     renderAll();
   </script>
+<script>
+(function() {
+  document.addEventListener("click", function(e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    var href = a.getAttribute("href");
+    if (!href || href.startsWith("#") || href.startsWith("javascript:") || a.target === "_blank") return;
+    if (/^https?:\/\//i.test(href) && !href.startsWith(window.location.origin)) return;
+    e.preventDefault();
+    window.location.href = href;
+  }, false);
+})();
+</script>
 </body>
 </html>
