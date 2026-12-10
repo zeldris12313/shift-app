@@ -489,21 +489,120 @@
       border-radius: 999px;
     }
     .lt-unsaved.show { display: inline-block; }
-    .lt-filter-tabs {
-      display: flex;
-      gap: 5px;
-      flex-wrap: wrap;
+    /* === 淺米色柔和頁面主題 === */
+    body {
+      background-color: #f4efe6 !important;
+    }
+    .container {
+      background-color: #faf6ee !important;
+      border: 1px solid #e7decb;
+    }
+    .lt-card {
+      background: #fdfaf3 !important;
+      border: 1px solid #e5dcc9 !important;
+    }
+    .lt-table-wrap,
+    table.leave-table td.sticky-col {
+      background: #fdfbf6;
+    }
+    tr.lt-member-row:nth-child(even) td,
+    tr.lt-member-row:nth-child(even) td.sticky-col {
+      background: #f7f2e8;
+    }
+    .colleague-card {
+      background: #fdfaf3 !important;
+      border-color: #e5dcc9 !important;
+    }
+    /* === 頂部一左一右佈局（左：4個頁面掣｜右：帳號與設定） === */
+    .top-split-header {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 8px;
+      align-items: stretch;
       margin-bottom: 8px;
     }
+    .top-nav-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: #f5efe4;
+      padding: 5px;
+      border-radius: 9px;
+      border: 1px solid #e5dcc9;
+    }
+    .top-nav-grid a {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 5px 3px;
+      border-radius: 6px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      text-decoration: none;
+      background: #fdfaf3;
+      color: #475569;
+      border: 1px solid #d9cfb9;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .top-nav-grid a.nav-active {
+      background: #e67e22;
+      color: #ffffff;
+      border-color: #e67e22;
+    }
+    .top-acct-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+      background: #f5efe4;
+      padding: 6px 7px;
+      border-radius: 9px;
+      border: 1px solid #e5dcc9;
+      font-size: 0.74rem;
+    }
+    .top-acct-row1 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .top-acct-row2 {
+      display: flex;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+    .top-acct-row2 button {
+      flex: 1;
+      padding: 4px 4px !important;
+      font-size: 0.69rem !important;
+      white-space: nowrap;
+      border-radius: 6px !important;
+    }
+    .lt-filter-tabs {
+      display: flex;
+      gap: 4px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin-bottom: 8px;
+      padding-bottom: 2px;
+      -webkit-overflow-scrolling: touch;
+    }
     .lt-filter-tab {
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
+      border: 1px solid #d6cbb7;
+      background: #f5efe4;
       color: #334155;
-      padding: 4px 10px;
+      padding: 4px 6px;
       border-radius: 999px;
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
+      flex: 1 0 auto;
+      text-align: center;
     }
     .lt-filter-tab.active {
       background: #1f4e78;
@@ -2335,7 +2434,7 @@
 
   
     // ================= 合併版：抽選大假表邏輯與自動帶入推算 =================
-    const LT_INITIAL_DATA = {"title": "Annual Leave 2026-27 (初版抽選大假表)", "closingDate": "9-12-2026 17:00", "sections": [{"id": "AS", "title": "Pharm", "headerRows": [{"label": "A series (First Pharm)", "prefix": "A", "blocked": [1, 13, 44]}, {"label": "S series (Second Pharm)", "prefix": "S", "blocked": []}], "members": [{"name": "Deng Ho Him", "ticks": [7, 19, 28, 42], "must": []}, {"name": "Ho Chun Man", "ticks": [14, 21, 24, 27, 41], "must": []}, {"name": "Ho Wing Him", "ticks": [29, 30, 42, 43], "must": []}, {"name": "Jiang Yizhen", "ticks": [7, 8, 24, 52], "must": []}, {"name": "Kei Hoi Wing", "ticks": [7, 31, 32, 52, 53], "must": []}, {"name": "Kwong Kwing Chung", "ticks": [19, 26, 27, 39, 53], "must": []}, {"name": "Lam Chi Tak", "ticks": [], "must": []}, {"name": "Lam Tsz Yin", "ticks": [21, 37, 38, 52], "must": []}, {"name": "Lee Hau Yin", "ticks": [26, 42, 43, 44], "must": [13]}, {"name": "Li Wai Chun", "ticks": [3, 22, 23, 50], "must": []}, {"name": "Luk Siu Hung", "ticks": [6, 9, 20, 27, 44], "must": []}, {"name": "Ng Ka Wing", "ticks": [6, 20, 40, 41], "must": []}, {"name": "So Tony", "ticks": [1, 14, 34, 51], "must": []}, {"name": "Tam Weng Heng", "ticks": [6, 32, 33, 40, 41], "must": []}, {"name": "Tou Wai Kio", "ticks": [29, 30, 33, 52, 53], "must": []}, {"name": "Wong Chun", "ticks": [13, 14, 49, 50], "must": []}, {"name": "Yeong Chung Yan", "ticks": [19, 48, 49, 52], "must": []}, {"name": "Yuen Ho Ching", "ticks": [10, 34, 35, 53], "must": []}]}, {"id": "SEN", "title": "Senior", "headerRows": [{"label": "B1 series", "prefix": "B", "blocked": [4, 10, 11]}], "members": [{"name": "Au Lai Ping", "ticks": [27, 28, 36, 53], "must": []}, {"name": "Chan Pui Shan", "ticks": [14, 15, 24, 49], "must": []}, {"name": "Fong Pik Lin", "ticks": [14, 29, 35], "must": []}, {"name": "Ip Fong Fong", "ticks": [5, 19, 20, 26, 38, 50], "must": []}, {"name": "Lam Sze Wan", "ticks": [12, 13, 24, 41, 46], "must": []}, {"name": "Leung Po Kuen", "ticks": [22, 32, 44, 48, 51], "must": []}, {"name": "So Man Wai", "ticks": [7, 37, 50], "must": []}, {"name": "Tam Wai Kin", "ticks": [6, 30, 32, 40, 41], "must": []}, {"name": "Wong Ying Fai", "ticks": [46, 47], "must": []}]}, {"id": "CELL", "title": "Cell", "headerRows": [{"label": "B2 series", "prefix": "F", "blocked": []}], "members": [{"name": "Cheng Hiu Chui", "ticks": [13, 34, 35, 47], "must": []}, {"name": "Cheung Yuk Yee", "ticks": [3, 18, 35, 39, 44, 48], "must": []}, {"name": "Ching Chui Yee", "ticks": [14, 26, 29, 49], "must": []}, {"name": "Choi Wang Chung", "ticks": [10, 21, 35, 52, 53], "must": []}, {"name": "Ip Ka Chun", "ticks": [17, 20, 35, 42, 51], "must": []}, {"name": "Lai Tsz", "ticks": [7, 30, 45], "must": []}, {"name": "Lau Yip Shing", "ticks": [3, 4, 11, 12], "must": []}, {"name": "Ngan Lai Shan", "ticks": [7, 31, 33, 34, 37], "must": []}, {"name": "Wu Yuen Ni", "ticks": [22, 32, 33], "must": []}, {"name": "Yeung Chi Shing", "ticks": [31, 42, 43, 45, 52], "must": []}, {"name": "Yip Ka Sin", "ticks": [8, 25, 39], "must": []}]}, {"id": "G2", "title": "Group 2", "headerRows": [{"label": "C series", "prefix": "C", "blocked": [40, 52]}, {"label": "D series", "prefix": "D", "blocked": []}, {"label": "E Series", "prefix": "E", "blocked": []}], "members": [{"name": "Chang Chung Man", "ticks": [7, 25, 26, 44, 45], "must": []}, {"name": "Che Wai Ip", "ticks": [4, 27, 35, 43], "must": []}, {"name": "Cheng Mun Yin", "ticks": [9, 20, 34, 35], "must": []}, {"name": "Ching Wing Han", "ticks": [6, 7, 25, 26, 44], "must": []}, {"name": "Chow Yuen Man", "ticks": [4, 33, 34, 35, 48], "must": []}, {"name": "Kwong Wai Nam", "ticks": [27, 28, 30, 36, 53], "must": []}, {"name": "So Wai Ling", "ticks": [5, 16, 17, 41, 42, 51], "must": []}, {"name": "Wong Ka Yan", "ticks": [13, 20, 33, 45], "must": []}, {"name": "Wong Shun Shing", "ticks": [26, 31, 46, 47], "must": []}]}, {"id": "G3", "title": "Group 3", "headerRows": [], "members": [{"name": "Chan Ka Him", "ticks": [23, 30, 37, 49], "must": []}, {"name": "Chan Ka Po", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Ka Wing", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Sin Man", "ticks": [7, 20, 31, 32, 47], "must": []}, {"name": "Chum Chiu Tung", "ticks": [14, 29, 35, 53], "must": []}, {"name": "Ku Ki Yiu", "ticks": [13, 21, 22, 43], "must": []}, {"name": "Kwong Wai Yuen", "ticks": [20, 25, 34, 49], "must": []}, {"name": "Lai Ming Yan", "ticks": [33, 48, 53], "must": []}, {"name": "Lee Chi Sik", "ticks": [15, 24, 41, 46], "must": []}, {"name": "Leung Wing Yee", "ticks": [12, 23, 41, 50], "must": []}, {"name": "Mak Ho Ka", "ticks": [45, 47, 48, 51, 52], "must": []}, {"name": "Mak Siu Hong", "ticks": [5, 22, 32, 44], "must": []}, {"name": "Ng Sze Hoi", "ticks": [31, 32, 40, 50], "must": []}, {"name": "Tam Yuen Kam", "ticks": [11, 12, 42, 49, 50], "must": []}, {"name": "Wong Kwan Ming", "ticks": [9, 36, 42, 43], "must": []}, {"name": "Yuen Mei I", "ticks": [2, 8, 11, 37, 49], "must": []}]}, {"id": "G4", "title": "Group 4", "headerRows": [], "members": [{"name": "Choi Ming Yeung", "ticks": [12, 24, 39], "must": []}, {"name": "Chu Tsun Kai", "ticks": [2, 3, 10, 38], "must": []}, {"name": "Law Chi Hong", "ticks": [10, 11, 37, 46], "must": []}, {"name": "Yeung Tsz Wing", "ticks": [24, 39, 47, 51], "must": []}]}]};
+    const LT_INITIAL_DATA = {"title": "Annual Leave 2026-27 (初版抽選大假表)", "closingDate": "9-12-2026 17:00", "sections": [{"id": "AS", "title": "Pharm", "headerRows": [{"label": "A series (First Pharm)", "prefix": "A", "blocked": [1, 13, 44]}, {"label": "S series (Second Pharm)", "prefix": "S", "blocked": []}], "members": [{"name": "Deng Ho Him", "ticks": [7, 19, 28, 42], "must": []}, {"name": "Ho Chun Man", "ticks": [14, 21, 24, 27, 41], "must": []}, {"name": "Ho Wing Him", "ticks": [29, 30, 42, 43], "must": []}, {"name": "Jiang Yizhen", "ticks": [7, 8, 24, 52], "must": []}, {"name": "Kei Hoi Wing", "ticks": [7, 31, 32, 52, 53], "must": []}, {"name": "Kwong Kwing Chung", "ticks": [19, 26, 27, 39, 53], "must": []}, {"name": "Lam Chi Tak", "ticks": [], "must": []}, {"name": "Lam Tsz Yin", "ticks": [21, 37, 38, 52], "must": []}, {"name": "Lee Hau Yin", "ticks": [26, 42, 43, 44], "must": [13]}, {"name": "Li Wai Chun", "ticks": [3, 22, 23, 50], "must": []}, {"name": "Luk Siu Hung", "ticks": [6, 9, 20, 27, 44], "must": []}, {"name": "Ng Ka Wing", "ticks": [6, 20, 40, 41], "must": []}, {"name": "So Tony", "ticks": [1, 14, 34, 51], "must": []}, {"name": "Tam Weng Heng", "ticks": [6, 32, 33, 40, 41], "must": []}, {"name": "Tou Wai Kio", "ticks": [29, 30, 33, 52, 53], "must": []}, {"name": "Wong Chun", "ticks": [13, 14, 49, 50], "must": []}, {"name": "Yeong Chung Yan", "ticks": [19, 48, 49, 52], "must": []}, {"name": "Yuen Ho Ching", "ticks": [10, 34, 35, 53], "must": []}]}, {"id": "SEN", "title": "Senior", "headerRows": [{"label": "B1 series", "prefix": "B", "blocked": [4, 10, 11]}], "members": [{"name": "Au Lai Ping", "ticks": [27, 28, 36, 53], "must": []}, {"name": "Chan Pui Shan", "ticks": [14, 15, 24, 49], "must": []}, {"name": "Fong Pik Lin", "ticks": [14, 29, 35], "must": []}, {"name": "Ip Fong Fong", "ticks": [5, 19, 20, 26, 38, 50], "must": []}, {"name": "Lam Sze Wan", "ticks": [12, 13, 24, 41, 46], "must": []}, {"name": "Leung Po Kuen", "ticks": [22, 32, 44, 48, 51], "must": []}, {"name": "So Man Wai", "ticks": [7, 37, 50], "must": []}, {"name": "Tam Wai Kin", "ticks": [6, 30, 32, 40, 41], "must": []}, {"name": "Wong Ying Fai", "ticks": [46, 47], "must": []}]}, {"id": "CELL", "title": "Cell", "headerRows": [{"label": "B2 series", "prefix": "F", "blocked": []}], "members": [{"name": "Cheng Hiu Chui", "ticks": [13, 34, 35, 47], "must": []}, {"name": "Cheung Yuk Yee", "ticks": [3, 18, 35, 39, 44, 48], "must": []}, {"name": "Ching Chui Yee", "ticks": [14, 26, 29, 49], "must": []}, {"name": "Choi Wang Chung", "ticks": [10, 21, 35, 52, 53], "must": []}, {"name": "Ip Ka Chun", "ticks": [17, 20, 35, 42, 51], "must": []}, {"name": "Lai Tsz", "ticks": [7, 30, 45], "must": []}, {"name": "Lau Yip Shing", "ticks": [3, 4, 11, 12], "must": []}, {"name": "Ngan Lai Shan", "ticks": [7, 31, 33, 34, 37], "must": []}, {"name": "Wu Yuen Ni", "ticks": [22, 32, 33], "must": []}, {"name": "Yeung Chi Shing", "ticks": [31, 42, 43, 45, 52], "must": []}, {"name": "Yip Ka Sin", "ticks": [8, 25, 39], "must": []}]}, {"id": "G2", "title": "2組", "headerRows": [{"label": "C series", "prefix": "C", "blocked": [40, 52]}, {"label": "D series", "prefix": "D", "blocked": []}, {"label": "E Series", "prefix": "E", "blocked": []}], "members": [{"name": "Chang Chung Man", "ticks": [7, 25, 26, 44, 45], "must": []}, {"name": "Che Wai Ip", "ticks": [4, 27, 35, 43], "must": []}, {"name": "Cheng Mun Yin", "ticks": [9, 20, 34, 35], "must": []}, {"name": "Ching Wing Han", "ticks": [6, 7, 25, 26, 44], "must": []}, {"name": "Chow Yuen Man", "ticks": [4, 33, 34, 35, 48], "must": []}, {"name": "Kwong Wai Nam", "ticks": [27, 28, 30, 36, 53], "must": []}, {"name": "So Wai Ling", "ticks": [5, 16, 17, 41, 42, 51], "must": []}, {"name": "Wong Ka Yan", "ticks": [13, 20, 33, 45], "must": []}, {"name": "Wong Shun Shing", "ticks": [26, 31, 46, 47], "must": []}]}, {"id": "G3", "title": "3組", "headerRows": [], "members": [{"name": "Chan Ka Him", "ticks": [23, 30, 37, 49], "must": []}, {"name": "Chan Ka Po", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Ka Wing", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Sin Man", "ticks": [7, 20, 31, 32, 47], "must": []}, {"name": "Chum Chiu Tung", "ticks": [14, 29, 35, 53], "must": []}, {"name": "Ku Ki Yiu", "ticks": [13, 21, 22, 43], "must": []}, {"name": "Kwong Wai Yuen", "ticks": [20, 25, 34, 49], "must": []}, {"name": "Lai Ming Yan", "ticks": [33, 48, 53], "must": []}, {"name": "Lee Chi Sik", "ticks": [15, 24, 41, 46], "must": []}, {"name": "Leung Wing Yee", "ticks": [12, 23, 41, 50], "must": []}, {"name": "Mak Ho Ka", "ticks": [45, 47, 48, 51, 52], "must": []}, {"name": "Mak Siu Hong", "ticks": [5, 22, 32, 44], "must": []}, {"name": "Ng Sze Hoi", "ticks": [31, 32, 40, 50], "must": []}, {"name": "Tam Yuen Kam", "ticks": [11, 12, 42, 49, 50], "must": []}, {"name": "Wong Kwan Ming", "ticks": [9, 36, 42, 43], "must": []}, {"name": "Yuen Mei I", "ticks": [2, 8, 11, 37, 49], "must": []}]}, {"id": "G4", "title": "4組", "headerRows": [], "members": [{"name": "Choi Ming Yeung", "ticks": [12, 24, 39], "must": []}, {"name": "Chu Tsun Kai", "ticks": [2, 3, 10, 38], "must": []}, {"name": "Law Chi Hong", "ticks": [10, 11, 37, 46], "must": []}, {"name": "Yeung Tsz Wing", "ticks": [24, 39, 47, 51], "must": []}]}]};
     const LT_CACHE_KEY = "annual_leave_2026_27_merged_v3";
     const LT_DOC_REF = doc(db, "system_meta", "annual_leave_2026_27");
     const LT_SENIOR_SET = new Set([
@@ -2392,7 +2491,7 @@
           outSections.push({ id: "SEN", title: "Senior", headerRows: hdrs.filter(h => h.prefix === "B"), members: senMembers });
           outSections.push({ id: "CELL", title: "Cell", headerRows: hdrs.filter(h => h.prefix === "F"), members: cellMembers });
         } else {
-          const titleMap = { AS: "Pharm", SEN: "Senior", CELL: "Cell", G2: "Group 2", G3: "Group 3", G4: "Group 4" };
+          const titleMap = { AS: "Pharm", SEN: "Senior", CELL: "Cell", G2: "2組", G3: "3組", G4: "4組" };
           const members = (sec.members || []).map((m) => ({
             name: ltToTitleName(m.name),
             ticks: [...new Set(m.ticks || [])].sort((a,b)=>a-b),
@@ -3079,22 +3178,23 @@
       <button onclick="location.reload()" style="background:#34495e; color:white; border:none; padding:6px 16px; border-radius:6px; font-size:0.8rem; cursor:pointer; font-weight:bold;">🔄 重新整理 (Refresh)</button>
     </div>
 
-    <!-- 頁面切換按鈕 -->
-    <div style="display:flex; justify-content:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
-      <a href="index1.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🏠 主頁大月曆</a>
-      <a href="calc.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#e67e22; color:white;">📅 大假表與推算</a>
-      <a href="dinner.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🍽️ 多人約食飯／撞假對照</a>
-      <a href="swap.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🔄 實體更表模擬與調更</a>
-    </div>
-
-    <div class="top-bar" style="margin-bottom:6px;">
-      <div>
-        👤 目前用戶：<b id="userLabel" style="color:var(--highlight);"></b>
+    <!-- 頂部一左一右：左 4 個分頁掣｜右 帳號與設定 -->
+    <div class="top-split-header">
+      <div class="top-nav-grid">
+        <a href="index1.html">🏠 主頁月曆</a>
+        <a href="calc.html" class="nav-active">📅 大假推算</a>
+        <a href="dinner.html">🍽️ 約食飯</a>
+        <a href="swap.html">🔄 調更模擬</a>
       </div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button id="adminWeekConfigBtn" class="btn-logout" style="display:none; background:#d97706; font-weight:bold;" onclick="openAdminWeekConfigModal()">⚙️ 設定每年週數</button>
-        <button class="btn-logout" style="background:#3498db;" onclick="openChangeAccountModal()">🔑 修改帳號名／密碼</button>
-        <button class="btn-logout" onclick="userLogout()">登出帳號</button>
+      <div class="top-acct-box">
+        <div class="top-acct-row1">
+          <span style="overflow:hidden; text-overflow:ellipsis;">👤 <b id="userLabel" style="color:var(--highlight);"></b></span>
+          <button class="btn-logout" style="padding:3px 7px; font-size:0.69rem; border-radius:5px;" onclick="userLogout()">登出</button>
+        </div>
+        <div class="top-acct-row2">
+          <button id="adminWeekConfigBtn" class="btn-logout" style="display:none; background:#d97706; font-weight:bold;" onclick="openAdminWeekConfigModal()">⚙️ 週數</button>
+          <button class="btn-logout" style="background:#3498db;" onclick="openChangeAccountModal()">🔑 改帳密</button>
+        </div>
       </div>
     </div>
 
@@ -3123,13 +3223,13 @@
       </div>
 
       <div class="lt-filter-tabs" id="ltFilterTabs">
-        <button class="lt-filter-tab active" data-sec="ALL" onclick="ltSetFilter('ALL')">全部組別</button>
+        <button class="lt-filter-tab active" data-sec="ALL" onclick="ltSetFilter('ALL')">全部</button>
         <button class="lt-filter-tab" data-sec="AS" onclick="ltSetFilter('AS')">Pharm</button>
         <button class="lt-filter-tab" data-sec="SEN" onclick="ltSetFilter('SEN')">Senior</button>
         <button class="lt-filter-tab" data-sec="CELL" onclick="ltSetFilter('CELL')">Cell</button>
-        <button class="lt-filter-tab" data-sec="G2" onclick="ltSetFilter('G2')">Group 2</button>
-        <button class="lt-filter-tab" data-sec="G3" onclick="ltSetFilter('G3')">Group 3</button>
-        <button class="lt-filter-tab" data-sec="G4" onclick="ltSetFilter('G4')">Group 4</button>
+        <button class="lt-filter-tab" data-sec="G2" onclick="ltSetFilter('G2')">2組</button>
+        <button class="lt-filter-tab" data-sec="G3" onclick="ltSetFilter('G3')">3組</button>
+        <button class="lt-filter-tab" data-sec="G4" onclick="ltSetFilter('G4')">4組</button>
       </div>
 
       <div class="lt-search-row">
