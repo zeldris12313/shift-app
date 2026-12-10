@@ -671,10 +671,20 @@
     tr.lt-series-row td.blocked-cell { background: #111827; color: #fff; font-weight: 800; }
     tr.lt-member-row:nth-child(even) td { background: #fafcff; }
     tr.lt-member-row:nth-child(even) td.sticky-col { background: #fafcff; }
-    tr.lt-member-row.selected-row td.sticky-col {
+    tr.lt-member-row.selected-row td {
       background: #dbeafe !important;
+    }
+    tr.lt-member-row.selected-row td.sticky-col {
+      background: #bfdbfe !important;
       color: #1e3a8a;
       font-weight: 700;
+    }
+    tr.lt-member-row.selected-row td.cell-tick {
+      background: #bbf7d0 !important;
+      box-shadow: inset 0 0 0 1.5px #3b82f6;
+    }
+    tr.lt-member-row.selected-row td.cell-must {
+      background: #1d4ed8 !important;
     }
     tr.lt-member-row td.lt-week-cell { cursor: pointer; }
     tr.lt-member-row td.lt-week-cell:hover { outline: 2px solid #3b82f6; outline-offset: -2px; }
@@ -2943,6 +2953,85 @@
     };
 
     ltLoadCache();
+
+    // === 單軸滑動鎖定（上下時唔會左右郁，左右時唔會上下郁，附慣性滑動） ===
+    (function setupTableAxisLock() {
+      const wrap = document.querySelector(".lt-table-wrap");
+      if (!wrap) return;
+      let startX = 0, startY = 0, startSL = 0, startST = 0;
+      let lastX = 0, lastY = 0, lastT = 0;
+      let vx = 0, vy = 0;
+      let axis = null; // 'x' | 'y' | null
+      let rafId = null;
+
+      function stopMomentum() {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      }
+
+      wrap.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        stopMomentum();
+        const t = e.touches[0];
+        startX = lastX = t.clientX;
+        startY = lastY = t.clientY;
+        startSL = wrap.scrollLeft;
+        startST = wrap.scrollTop;
+        lastT = performance.now();
+        vx = 0; vy = 0;
+        axis = null;
+      }, { passive: true });
+
+      wrap.addEventListener("touchmove", (e) => {
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - startX;
+        const dy = t.clientY - startY;
+
+        if (!axis) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+        }
+
+        const now = performance.now();
+        const dt = Math.max(now - lastT, 1);
+        vx = (t.clientX - lastX) / dt;
+        vy = (t.clientY - lastY) / dt;
+        lastX = t.clientX;
+        lastY = t.clientY;
+        lastT = now;
+
+        if (axis === "x") {
+          e.preventDefault();
+          wrap.scrollLeft = startSL - dx;
+          wrap.scrollTop = startST;
+        } else if (axis === "y") {
+          const atTop = wrap.scrollTop <= 0 && dy > 0;
+          const atBottom = wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 1 && dy < 0;
+          if (!atTop && !atBottom) {
+            e.preventDefault();
+            wrap.scrollTop = startST - dy;
+            wrap.scrollLeft = startSL;
+          }
+        }
+      }, { passive: false });
+
+      wrap.addEventListener("touchend", () => {
+        if (!axis) return;
+        const lockedAxis = axis;
+        axis = null;
+        let speed = lockedAxis === "x" ? -vx * 16 : -vy * 16;
+        if (Math.abs(speed) < 0.8) return;
+        function step() {
+          if (Math.abs(speed) < 0.35) { rafId = null; return; }
+          if (lockedAxis === "x") wrap.scrollLeft += speed;
+          else wrap.scrollTop += speed;
+          speed *= 0.92;
+          rafId = requestAnimationFrame(step);
+        }
+        rafId = requestAnimationFrame(step);
+      }, { passive: true });
+    })();
+
     // Hook into auth state so admin edit panel & cloud sync activate seamlessly
     onAuthStateChanged(auth, (user) => {
       ltSyncAdminUI(user);
@@ -3015,8 +3104,6 @@
       <div class="lt-title-row">
         <h2>📋 Annual Leave 2026-27 抽選大假表</h2>
         <div class="lt-badges">
-          <span class="lt-badge">Closing: 9-12-2026 17:00</span>
-          <span class="lt-badge" id="ltStatsBadge">67 人</span>
           <span class="lt-badge sync" id="ltSyncStatus">雲端同步中...</span>
         </div>
       </div>
