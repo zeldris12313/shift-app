@@ -730,8 +730,8 @@
       position: sticky;
       left: 0;
       z-index: 15;
-      min-width: 155px;
-      max-width: 185px;
+      min-width: 96px;
+      max-width: 112px;
       text-align: left;
       padding: 3px 7px;
       background: #fff;
@@ -2434,7 +2434,7 @@
 
   
     // ================= 合併版：抽選大假表邏輯與自動帶入推算 =================
-    const LT_INITIAL_DATA = {"title": "Annual Leave 2026-27 (初版抽選大假表)", "closingDate": "9-12-2026 17:00", "sections": [{"id": "AS", "title": "Pharm", "headerRows": [{"label": "A series (First Pharm)", "prefix": "A", "blocked": [1, 13, 44]}, {"label": "S series (Second Pharm)", "prefix": "S", "blocked": []}], "members": [{"name": "Deng Ho Him", "ticks": [7, 19, 28, 42], "must": []}, {"name": "Ho Chun Man", "ticks": [14, 21, 24, 27, 41], "must": []}, {"name": "Ho Wing Him", "ticks": [29, 30, 42, 43], "must": []}, {"name": "Jiang Yizhen", "ticks": [7, 8, 24, 52], "must": []}, {"name": "Kei Hoi Wing", "ticks": [7, 31, 32, 52, 53], "must": []}, {"name": "Kwong Kwing Chung", "ticks": [19, 26, 27, 39, 53], "must": []}, {"name": "Lam Chi Tak", "ticks": [], "must": []}, {"name": "Lam Tsz Yin", "ticks": [21, 37, 38, 52], "must": []}, {"name": "Lee Hau Yin", "ticks": [26, 42, 43, 44], "must": [13]}, {"name": "Li Wai Chun", "ticks": [3, 22, 23, 50], "must": []}, {"name": "Luk Siu Hung", "ticks": [6, 9, 20, 27, 44], "must": []}, {"name": "Ng Ka Wing", "ticks": [6, 20, 40, 41], "must": []}, {"name": "So Tony", "ticks": [1, 14, 34, 51], "must": []}, {"name": "Tam Weng Heng", "ticks": [6, 32, 33, 40, 41], "must": []}, {"name": "Tou Wai Kio", "ticks": [29, 30, 33, 52, 53], "must": []}, {"name": "Wong Chun", "ticks": [13, 14, 49, 50], "must": []}, {"name": "Yeong Chung Yan", "ticks": [19, 48, 49, 52], "must": []}, {"name": "Yuen Ho Ching", "ticks": [10, 34, 35, 53], "must": []}]}, {"id": "SEN", "title": "Senior", "headerRows": [{"label": "B1 series", "prefix": "B", "blocked": [4, 10, 11]}], "members": [{"name": "Au Lai Ping", "ticks": [27, 28, 36, 53], "must": []}, {"name": "Chan Pui Shan", "ticks": [14, 15, 24, 49], "must": []}, {"name": "Ip Fong Fong", "ticks": [5, 19, 20, 26, 38, 50], "must": []}, {"name": "Lam Sze Wan", "ticks": [12, 13, 24, 41, 46], "must": []}, {"name": "Leung Po Kuen", "ticks": [22, 32, 44, 48, 51], "must": []}, {"name": "So Man Wai", "ticks": [7, 37, 50], "must": []}, {"name": "Tam Wai Kin", "ticks": [6, 30, 32, 40, 41], "must": []}, {"name": "Wong Ying Fai", "ticks": [46, 47], "must": []}]}, {"id": "CELL", "title": "Cell", "headerRows": [{"label": "B2 series", "prefix": "F", "blocked": []}], "members": [{"name": "Cheng Hiu Chui", "ticks": [13, 34, 35, 47], "must": []}, {"name": "Cheung Yuk Yee", "ticks": [3, 18, 35, 39, 44, 48], "must": []}, {"name": "Ching Chui Yee", "ticks": [14, 26, 29, 49], "must": []}, {"name": "Choi Wang Chung", "ticks": [10, 21, 35, 52, 53], "must": []}, {"name": "Fong Pik Lin", "ticks": [14, 29, 35], "must": []}, {"name": "Ip Ka Chun", "ticks": [17, 20, 35, 42, 51], "must": []}, {"name": "Lai Tsz", "ticks": [7, 30, 45], "must": []}, {"name": "Lau Yip Shing", "ticks": [3, 4, 11, 12], "must": []}, {"name": "Ngan Lai Shan", "ticks": [7, 31, 33, 34, 37], "must": []}, {"name": "Wu Yuen Ni", "ticks": [22, 32, 33], "must": []}, {"name": "Yeung Chi Shing", "ticks": [31, 42, 43, 45, 52], "must": []}, {"name": "Yip Ka Sin", "ticks": [8, 25, 39], "must": []}]}, {"id": "G2", "title": "2組", "headerRows": [{"label": "C series", "prefix": "C", "blocked": [40, 52]}, {"label": "D series", "prefix": "D", "blocked": []}, {"label": "E Series", "prefix": "E", "blocked": []}], "members": [{"name": "Chang Chung Man", "ticks": [7, 25, 26, 44, 45], "must": []}, {"name": "Che Wai Ip", "ticks": [4, 27, 35, 43], "must": []}, {"name": "Cheng Mun Yin", "ticks": [9, 20, 34, 35], "must": []}, {"name": "Ching Wing Han", "ticks": [6, 7, 25, 26, 44], "must": []}, {"name": "Chow Yuen Man", "ticks": [4, 33, 34, 35, 48], "must": []}, {"name": "Kwong Wai Nam", "ticks": [27, 28, 30, 36, 53], "must": []}, {"name": "So Wai Ling", "ticks": [5, 16, 17, 41, 42, 51], "must": []}, {"name": "Wong Ka Yan", "ticks": [13, 20, 33, 45], "must": []}, {"name": "Wong Shun Shing", "ticks": [26, 31, 46, 47], "must": []}]}, {"id": "G3", "title": "3組", "headerRows": [], "members": [{"name": "Chan Ka Him", "ticks": [23, 30, 37, 49], "must": []}, {"name": "Chan Ka Po", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Ka Wing", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Sin Man", "ticks": [7, 20, 31, 32, 47], "must": []}, {"name": "Chum Chiu Tung", "ticks": [14, 29, 35, 53], "must": []}, {"name": "Ku Ki Yiu", "ticks": [13, 21, 22, 43], "must": []}, {"name": "Kwong Wai Yuen", "ticks": [20, 25, 34, 49], "must": []}, {"name": "Lai Ming Yan", "ticks": [33, 48, 53], "must": []}, {"name": "Lee Chi Sik", "ticks": [15, 24, 41, 46], "must": []}, {"name": "Leung Wing Yee", "ticks": [12, 23, 41, 50], "must": []}, {"name": "Mak Ho Ka", "ticks": [45, 47, 48, 51, 52], "must": []}, {"name": "Mak Siu Hong", "ticks": [5, 22, 32, 44], "must": []}, {"name": "Ng Sze Hoi", "ticks": [31, 32, 40, 50], "must": []}, {"name": "Tam Yuen Kam", "ticks": [11, 12, 42, 49, 50], "must": []}, {"name": "Wong Kwan Ming", "ticks": [9, 36, 42, 43], "must": []}, {"name": "Yuen Mei I", "ticks": [2, 8, 11, 37, 49], "must": []}]}, {"id": "G4", "title": "4組", "headerRows": [], "members": [{"name": "Choi Ming Yeung", "ticks": [12, 24, 39], "must": []}, {"name": "Chu Tsun Kai", "ticks": [2, 3, 10, 38], "must": []}, {"name": "Law Chi Hong", "ticks": [10, 11, 37, 46], "must": []}, {"name": "Yeung Tsz Wing", "ticks": [24, 39, 47, 51], "must": []}]}]};
+    const LT_INITIAL_DATA = {"title": "Annual Leave 2026-27 (初版抽選大假表)", "closingDate": "9-12-2026 17:00", "sections": [{"id": "AS", "title": "Pharm", "headerRows": [{"label": "A series", "prefix": "A", "blocked": [1, 13, 44]}, {"label": "S series", "prefix": "S", "blocked": []}], "members": [{"name": "Deng Ho Him", "ticks": [7, 19, 28, 42], "must": []}, {"name": "Ho Chun Man", "ticks": [14, 21, 24, 27, 41], "must": []}, {"name": "Ho Wing Him", "ticks": [29, 30, 42, 43], "must": []}, {"name": "Jiang Yizhen", "ticks": [7, 8, 24, 52], "must": []}, {"name": "Kei Hoi Wing", "ticks": [7, 31, 32, 52, 53], "must": []}, {"name": "Kwong Kwing Chung", "ticks": [19, 26, 27, 39, 53], "must": []}, {"name": "Lam Chi Tak", "ticks": [], "must": []}, {"name": "Lam Tsz Yin", "ticks": [21, 37, 38, 52], "must": []}, {"name": "Lee Hau Yin", "ticks": [26, 42, 43, 44], "must": [13]}, {"name": "Li Wai Chun", "ticks": [3, 22, 23, 50], "must": []}, {"name": "Luk Siu Hung", "ticks": [6, 9, 20, 27, 44], "must": []}, {"name": "Ng Ka Wing", "ticks": [6, 20, 40, 41], "must": []}, {"name": "So Tony", "ticks": [1, 14, 34, 51], "must": []}, {"name": "Tam Weng Heng", "ticks": [6, 32, 33, 40, 41], "must": []}, {"name": "Tou Wai Kio", "ticks": [29, 30, 33, 52, 53], "must": []}, {"name": "Wong Chun", "ticks": [13, 14, 49, 50], "must": []}, {"name": "Yeong Chung Yan", "ticks": [19, 48, 49, 52], "must": []}, {"name": "Yuen Ho Ching", "ticks": [10, 34, 35, 53], "must": []}]}, {"id": "SEN", "title": "Senior", "headerRows": [{"label": "B1 series", "prefix": "B", "blocked": [4, 10, 11]}], "members": [{"name": "Au Lai Ping", "ticks": [27, 28, 36, 53], "must": []}, {"name": "Chan Pui Shan", "ticks": [14, 15, 24, 49], "must": []}, {"name": "Ip Fong Fong", "ticks": [5, 19, 20, 26, 38, 50], "must": []}, {"name": "Lam Sze Wan", "ticks": [12, 13, 24, 41, 46], "must": []}, {"name": "Leung Po Kuen", "ticks": [22, 32, 44, 48, 51], "must": []}, {"name": "So Man Wai", "ticks": [7, 37, 50], "must": []}, {"name": "Tam Wai Kin", "ticks": [6, 30, 32, 40, 41], "must": []}, {"name": "Wong Ying Fai", "ticks": [46, 47], "must": []}]}, {"id": "CELL", "title": "Cell", "headerRows": [{"label": "B2 series", "prefix": "F", "blocked": []}], "members": [{"name": "Cheng Hiu Chui", "ticks": [13, 34, 35, 47], "must": []}, {"name": "Cheung Yuk Yee", "ticks": [3, 18, 35, 39, 44, 48], "must": []}, {"name": "Ching Chui Yee", "ticks": [14, 26, 29, 49], "must": []}, {"name": "Choi Wang Chung", "ticks": [10, 21, 35, 52, 53], "must": []}, {"name": "Fong Pik Lin", "ticks": [14, 29, 35], "must": []}, {"name": "Ip Ka Chun", "ticks": [17, 20, 35, 42, 51], "must": []}, {"name": "Lai Tsz", "ticks": [7, 30, 45], "must": []}, {"name": "Lau Yip Shing", "ticks": [3, 4, 11, 12], "must": []}, {"name": "Ngan Lai Shan", "ticks": [7, 31, 33, 34, 37], "must": []}, {"name": "Wu Yuen Ni", "ticks": [22, 32, 33], "must": []}, {"name": "Yeung Chi Shing", "ticks": [31, 42, 43, 45, 52], "must": []}, {"name": "Yip Ka Sin", "ticks": [8, 25, 39], "must": []}]}, {"id": "G2", "title": "2組", "headerRows": [{"label": "C series", "prefix": "C", "blocked": [40, 52]}, {"label": "D series", "prefix": "D", "blocked": []}, {"label": "E Series", "prefix": "E", "blocked": []}], "members": [{"name": "Chang Chung Man", "ticks": [7, 25, 26, 44, 45], "must": []}, {"name": "Che Wai Ip", "ticks": [4, 27, 35, 43], "must": []}, {"name": "Cheng Mun Yin", "ticks": [9, 20, 34, 35], "must": []}, {"name": "Ching Wing Han", "ticks": [6, 7, 25, 26, 44], "must": []}, {"name": "Chow Yuen Man", "ticks": [4, 33, 34, 35, 48], "must": []}, {"name": "Kwong Wai Nam", "ticks": [27, 28, 30, 36, 53], "must": []}, {"name": "So Wai Ling", "ticks": [5, 16, 17, 41, 42, 51], "must": []}, {"name": "Wong Ka Yan", "ticks": [13, 20, 33, 45], "must": []}, {"name": "Wong Shun Shing", "ticks": [26, 31, 46, 47], "must": []}]}, {"id": "G3", "title": "3組", "headerRows": [], "members": [{"name": "Chan Ka Him", "ticks": [23, 30, 37, 49], "must": []}, {"name": "Chan Ka Po", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Ka Wing", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Sin Man", "ticks": [7, 20, 31, 32, 47], "must": []}, {"name": "Chum Chiu Tung", "ticks": [14, 29, 35, 53], "must": []}, {"name": "Ku Ki Yiu", "ticks": [13, 21, 22, 43], "must": []}, {"name": "Kwong Wai Yuen", "ticks": [20, 25, 34, 49], "must": []}, {"name": "Lai Ming Yan", "ticks": [33, 48, 53], "must": []}, {"name": "Lee Chi Sik", "ticks": [15, 24, 41, 46], "must": []}, {"name": "Leung Wing Yee", "ticks": [12, 23, 41, 50], "must": []}, {"name": "Mak Ho Ka", "ticks": [45, 47, 48, 51, 52], "must": []}, {"name": "Mak Siu Hong", "ticks": [5, 22, 32, 44], "must": []}, {"name": "Ng Sze Hoi", "ticks": [31, 32, 40, 50], "must": []}, {"name": "Tam Yuen Kam", "ticks": [11, 12, 42, 49, 50], "must": []}, {"name": "Wong Kwan Ming", "ticks": [9, 36, 42, 43], "must": []}, {"name": "Yuen Mei I", "ticks": [2, 8, 11, 37, 49], "must": []}]}, {"id": "G4", "title": "4組", "headerRows": [], "members": [{"name": "Choi Ming Yeung", "ticks": [12, 24, 39], "must": []}, {"name": "Chu Tsun Kai", "ticks": [2, 3, 10, 38], "must": []}, {"name": "Law Chi Hong", "ticks": [10, 11, 37, 46], "must": []}, {"name": "Yeung Tsz Wing", "ticks": [24, 39, 47, 51], "must": []}]}]};
     const LT_CACHE_KEY = "annual_leave_2026_27_merged_v3";
     const LT_DOC_REF = doc(db, "system_meta", "annual_leave_2026_27");
     const LT_SENIOR_SET = new Set([
@@ -2501,7 +2501,7 @@
           outSections.push({
             id: sec.id,
             title: titleMap[sec.id] || sec.title,
-            headerRows: sec.headerRows || [],
+            headerRows: (sec.headerRows || []).map(h => ({ ...h, label: String(h.label || "").replace(/\s*\([^)]*\)/g, "").trim() })),
             members
           });
         }
@@ -2533,6 +2533,14 @@
       el.classList.add("show");
       clearTimeout(window.__ltToastTimer);
       window.__ltToastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function ltShortName(name) {
+      const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+      if (parts.length <= 1) return parts[0] || "";
+      const surname = parts[0];
+      const initials = parts.slice(1).map(p => p.charAt(0).toUpperCase()).join("");
+      return surname + initials;
     }
 
     function ltEscapeHtml(str) {
@@ -2925,7 +2933,7 @@
         const sep = k.indexOf("::");
         const sid = k.slice(0, sep);
         const nm = k.slice(sep + 2);
-        chips.push(`<span class="lt-compare-chip" onclick="ltToggleSelectMember('${encodeURIComponent(sid)}','${encodeURIComponent(nm)}')">${ltEscapeHtml(nm)} ×</span>`);
+        chips.push(`<span class="lt-compare-chip" onclick="ltToggleSelectMember('${encodeURIComponent(sid)}','${encodeURIComponent(nm)}')">${ltEscapeHtml(ltShortName(nm))} ×</span>`);
       });
       chipsEl.innerHTML = chips.join("");
     }
@@ -3017,7 +3025,7 @@
           const k = ltMemberKey(sec.id, m.name);
           if (ltCompareOnly) {
             if (ltSelectedKeys.has(k)) matched.push({ m, memIdx });
-          } else if (!query || m.name.toLowerCase().includes(query)) {
+          } else if (!query || m.name.toLowerCase().includes(query) || ltShortName(m.name).toLowerCase().includes(query)) {
             matched.push({ m, memIdx });
           }
         });
@@ -3043,7 +3051,7 @@
 
           html += `<tr class="lt-member-row ${isSel ? 'selected-row' : ''}">`;
           html += `<td class="sticky-col" title="${ltEscapeHtml(m.name)}" onclick="ltToggleSelectMember('${encodeURIComponent(sec.id)}','${encodeURIComponent(m.name)}')">`;
-          html += `<div class="lt-name-inner"><input type="checkbox" class="lt-name-check" ${isSel ? 'checked' : ''} onclick="event.stopPropagation(); ltToggleSelectMember('${encodeURIComponent(sec.id)}','${encodeURIComponent(m.name)}')" /><span class="lt-name-text">${ltEscapeHtml(m.name)}</span></div></td>`;
+          html += `<div class="lt-name-inner"><input type="checkbox" class="lt-name-check" ${isSel ? 'checked' : ''} onclick="event.stopPropagation(); ltToggleSelectMember('${encodeURIComponent(sec.id)}','${encodeURIComponent(m.name)}')" /><span class="lt-name-text">${ltEscapeHtml(ltShortName(m.name))}</span></div></td>`;
 
           for (let w = 1; w <= 53; w++) {
             const isMust = mustSet.has(w);
