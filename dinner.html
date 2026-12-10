@@ -247,6 +247,81 @@
       box-shadow: 0 4px 20px rgba(0,0,0,0.15);
       text-align: left;
     }
+  
+    /* === 淺米色主題 + 頂部一橫行 4 按鈕 + 三獨立區塊框 === */
+    body {
+      background-color: #f4efe6 !important;
+    }
+    .container {
+      background-color: #faf6ee !important;
+      border: 1px solid #e7decb;
+    }
+    .top-nav-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .top-nav-row a {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px 3px;
+      border-radius: 7px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-decoration: none;
+      background: #fdfaf3;
+      color: #475569;
+      border: 1px solid #d9cfb9;
+      white-space: nowrap;
+    }
+    .top-nav-row a.nav-active {
+      background: #e67e22;
+      color: #ffffff;
+      border-color: #e67e22;
+    }
+    .dinner-section-box {
+      background: #fdfaf3;
+      border: 1.5px solid #e5dcc9;
+      border-radius: 11px;
+      padding: 10px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .dinner-section-box.box-filter {
+      border-color: #f3c892;
+    }
+    .dinner-section-box.box-members {
+      border-color: #cbd5e1;
+    }
+    .dinner-section-box.box-results {
+      border-color: #86efac;
+    }
+    .dinner-section-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #1f4e78;
+      margin: 0 0 8px 0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dinner-section-box .dimsum-card {
+      margin-bottom: 0;
+      background: #fffcf6;
+      border-color: #eedbb9;
+    }
+    .member-box {
+      background: #fffcf6 !important;
+      border-color: #e5dcc9 !important;
+    }
+    .match-card {
+      background: #fffcf6 !important;
+      border-color: #e5dcc9 !important;
+    }
+
   </style>
 </head>
 <body>
@@ -262,24 +337,19 @@
       📲 <b>手機安裝技巧：</b>在手機瀏覽器點擊下方「<b>分享</b>」圖示（或右上角設定），然後選擇「<b>加至主畫面 (Add to Home Screen)</b>」，即可當作獨立 App 隨時點開使用！
     </div>
 
-    <!-- 頁面切換按鈕 -->
-    <div style="display:flex; justify-content:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
-      <a href="index1.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🏠 主頁大月曆</a>
-      <a href="calc.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">📅 大假表與推算</a>
-      <a href="dinner.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#e67e22; color:white;">🍽️ 多人約食飯／撞假對照</a>
-      <a href="swap.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🔄 實體更表模擬與調更</a>
+    <!-- 頁面切換按鈕（一橫行 4 個按鈕） -->
+    <div class="top-nav-row">
+      <a href="index1.html">🏠 主頁月曆</a>
+      <a href="calc.html">📅 大假推算</a>
+      <a href="dinner.html" class="nav-active">🍽️ 約食飯</a>
+      <a href="swap.html">🔄 調更模擬</a>
     </div>
 
     <div class="page-title">多人輪班更期對照與推算系統</div>
 
-    <!-- 成員設定區 (前2位常開，其餘逐個折疊) -->
-    <div id="membersContainer"></div>
-
-    <!-- 下方：撞假 / 食飯交叉比對結果 -->
-    <div class="compare-section">
-      <div class="compare-title">📅 多人撞假 / 食飯時間交叉比對</div>
-      
-      <!-- 點心紙篩選面板 -->
+    <!-- 框 1：勾選條件 -->
+    <div class="dinner-section-box box-filter">
+      <div class="dinner-section-title">✅ 1. 勾選聚會條件</div>
       <div class="dimsum-card">
         <div class="dimsum-title">
           <span>📜 食飯點心紙（勾選當次聚會可接受之班次）：</span>
@@ -334,7 +404,17 @@
           <span style="font-size:0.75rem; color:#718096; margin-left:auto;" id="thresholdNotice"></span>
         </div>
       </div>
+    </div>
 
+    <!-- 框 2：參與同事設定 -->
+    <div class="dinner-section-box box-members">
+      <div class="dinner-section-title">👥 2. 參與同事設定</div>
+      <div id="membersContainer"></div>
+    </div>
+
+    <!-- 框 3：比對結果 -->
+    <div class="dinner-section-box box-results">
+      <div class="dinner-section-title">📅 3. 多人撞假 / 食飯比對結果</div>
       <div class="match-list" id="matchList"></div>
     </div>
 
