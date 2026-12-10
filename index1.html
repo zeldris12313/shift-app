@@ -1074,25 +1074,47 @@
     function setupSwipeGestures() {
       const wrapper = document.querySelector('.calendar-wrapper');
       const grid = document.getElementById('unifiedCalendarGrid');
-      
+      let touchstartY = 0;
+      let swipeAxis = null; // 'x' | 'y' | null
+
       wrapper.addEventListener('touchstart', e => {
-        touchstartX = e.changedTouches[0].screenX;
+        if (e.touches.length !== 1) return;
+        touchstartX = e.touches[0].clientX;
+        touchstartY = e.touches[0].clientY;
+        swipeAxis = null;
         grid.style.transition = 'none';
       }, {passive: true});
 
       wrapper.addEventListener('touchmove', e => {
-        const touchX = e.changedTouches[0].screenX;
-        const deltaX = touchX - touchstartX;
-        if (Math.abs(deltaX) < window.innerWidth) {
-          grid.style.transform = `translateX(${deltaX}px)`;
+        if (e.touches.length !== 1) return;
+        const deltaX = e.touches[0].clientX - touchstartX;
+        const deltaY = e.touches[0].clientY - touchstartY;
+
+        if (!swipeAxis) {
+          if (Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10) return;
+          // 只有明顯橫向滑動（橫向位移 > 縱向位移 1.4 倍）才鎖定切換月份
+          swipeAxis = (Math.abs(deltaX) > Math.abs(deltaY) * 1.4) ? 'x' : 'y';
         }
-      }, {passive: true});
+
+        if (swipeAxis === 'x') {
+          e.preventDefault();
+          if (Math.abs(deltaX) < window.innerWidth) {
+            grid.style.transform = `translateX(${deltaX}px)`;
+          }
+        }
+      }, {passive: false});
 
       wrapper.addEventListener('touchend', e => {
-        const touchendX = e.changedTouches[0].screenX;
-        const deltaX = touchendX - touchstartX;
-        
-        if (deltaX < -60) {
+        const wasX = (swipeAxis === 'x');
+        swipeAxis = null;
+        if (!wasX) {
+          grid.style.transition = 'transform 0.2s ease-out';
+          grid.style.transform = `translateX(0)`;
+          return;
+        }
+        const deltaX = e.changedTouches[0].clientX - touchstartX;
+
+        if (deltaX < -65) {
           grid.style.transition = 'transform 0.25s ease-out';
           grid.style.transform = `translateX(-100%)`;
           setTimeout(() => {
@@ -1101,7 +1123,7 @@
             grid.style.transition = 'none'; grid.style.transform = `translateX(100%)`;
             setTimeout(() => { grid.style.transition = 'transform 0.25s ease-out'; grid.style.transform = `translateX(0)`; }, 20);
           }, 250);
-        } else if (deltaX > 60) {
+        } else if (deltaX > 65) {
           grid.style.transition = 'transform 0.25s ease-out';
           grid.style.transform = `translateX(100%)`;
           setTimeout(() => {
@@ -1111,7 +1133,8 @@
             setTimeout(() => { grid.style.transition = 'transform 0.25s ease-out'; grid.style.transform = `translateX(0)`; }, 20);
           }, 250);
         } else {
-          grid.style.transition = 'transform 0.25s ease-out'; grid.style.transform = `translateX(0)`;
+          grid.style.transition = 'transform 0.25s ease-out';
+          grid.style.transform = `translateX(0)`;
         }
       }, {passive: true});
     }
@@ -1485,14 +1508,35 @@
       alert("🎉 該年更期已徹底重置清空！");
     };
 
+    let phChipsAutoScrolledOnce = false;
     function renderPhYearChips() {
-      const setY = new Set([todayObj.getFullYear()]);
-      for (const k of Object.keys(userPhUsage)) setY.add(parseInt(k.split('-')[0]));
+      const curY = todayObj.getFullYear();
+      const setY = new Set([2025, curY - 1, curY, curY + 1]);
+      for (const k of Object.keys(userPhUsage)) {
+        const py = parseInt(k.split('-')[0]);
+        if (!isNaN(py)) setY.add(py);
+      }
+      const sortedYears = Array.from(setY).sort((a, b) => a - b);
       let html = "";
-      Array.from(setY).sort((a,b)=>b-a).forEach(y => {
-        html += `<button class="btn-year-chip ${y===selectedSummaryYear?'active':''}" onclick="selectSummaryYear(${y})">${y} 年</button>`;
+      sortedYears.forEach(y => {
+        const isPast = y < curY;
+        const pastStyle = isPast && y !== selectedSummaryYear ? 'opacity:0.75;' : '';
+        html += `<button class="btn-year-chip ${y===selectedSummaryYear?'active':''}" data-ph-year="${y}" style="flex-shrink:0; ${pastStyle}" onclick="selectSummaryYear(${y})">${y} 年</button>`;
       });
-      document.getElementById("phYearChipsContainer").innerHTML = html;
+      // 右邊加留白，令「今年」貼齊左邊、「舊年份（如2025／上年）」自然藏喺左邊，滑動即可睇返
+      html += `<div style="flex:0 0 62%; pointer-events:none;"></div>`;
+      const container = document.getElementById("phYearChipsContainer");
+      container.innerHTML = html;
+
+      if (!phChipsAutoScrolledOnce) {
+        const curBtn = container.querySelector(`button[data-ph-year="${curY}"]`);
+        if (curBtn) {
+          requestAnimationFrame(() => {
+            container.scrollLeft = Math.max(0, curBtn.offsetLeft - container.offsetLeft);
+          });
+          phChipsAutoScrolledOnce = true;
+        }
+      }
     }
     window.selectSummaryYear = (y) => { selectedSummaryYear = y; renderPhYearChips(); updatePhStatistics(); };
 
