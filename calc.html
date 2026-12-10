@@ -730,8 +730,8 @@
       position: sticky;
       left: 0;
       z-index: 15;
-      min-width: 96px;
-      max-width: 112px;
+      min-width: 104px;
+      max-width: 120px;
       text-align: left;
       padding: 3px 7px;
       background: #fff;
@@ -2539,8 +2539,8 @@
       const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
       if (parts.length <= 1) return parts[0] || "";
       const surname = parts[0];
-      const initials = parts.slice(1).map(p => p.charAt(0).toUpperCase()).join("");
-      return surname + initials;
+      const initials = parts.slice(1).map(p => p.charAt(0).toUpperCase()).join(" ");
+      return surname + " " + initials;
     }
 
     function ltEscapeHtml(str) {
@@ -3031,7 +3031,7 @@
         });
         if ((query || ltCompareOnly) && matched.length === 0) return;
 
-        html += `<tr class="lt-sec-banner"><td colspan="55">${ltEscapeHtml(sec.title)}</td></tr>`;
+        html += `<tr class="lt-sec-banner"><td class="sticky-col">${ltEscapeHtml(sec.title)}</td><td colspan="54"></td></tr>`;
 
         (sec.headerRows || []).forEach((hdr, hdrIdx) => {
           html += `<tr class="lt-series-row"><td class="sticky-col">${ltEscapeHtml(hdr.label)}</td>`;
