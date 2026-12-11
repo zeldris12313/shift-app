@@ -1634,18 +1634,18 @@
         return;
       }
 
-      const phQuotaDays = (currentVal === 3) ? 17 : (currentVal === 5) ? 6 : 11.5;
+      const phQuotaDays = (currentVal === 3) ? 16.5 : (currentVal === 4) ? 11 : (currentVal === 5) ? 5.5 : (currentVal === 6) ? 0 : 11;
       const phQuotaHours = phQuotaDays * 8;
       const alQuotaHours = userHasTenYears ? 16 : 0; // 滿10年額外 2日 AL (16小時)
 
       if (tH <= phQuotaHours) {
         // 【階段一：PH 仲有剩，AL 完全不動】
         const remainPhH = phQuotaHours - tH;
-        let detailTxt = `${formatDaysAndHours(remainPhH)} PH`;
+        let detailTxt = (phQuotaHours === 0 && userHasTenYears) ? `2日 AL` : `${formatDaysAndHours(remainPhH)} PH`;
         let totalRemainH = remainPhH;
 
         if (userHasTenYears) {
-          detailTxt += ` ＋ 2日 AL`;
+          if (phQuotaHours > 0) detailTxt += ` ＋ 2日 AL`;
           totalRemainH += 16;
         }
 
@@ -2236,23 +2236,28 @@
           <div style="background: white; border: 1.5px solid #d8b4fe; border-left: 5px solid #8e44ad; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; font-size: 0.82rem; line-height: 1.9; color: #4a1d96;">
             <div style="font-weight: bold; font-size: 0.88rem; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
               <span>💡 假期額度指引（<span id="settingYearLabel">2026</span> 年）：</span>
-              <span style="font-size: 0.72rem; color: #7e22ce; font-weight: normal;">*大假三選一，選後鎖定其餘</span>
+              <span style="font-size: 0.72rem; color: #7e22ce; font-weight: normal;">*大假四選一，選後鎖定其餘</span>
             </div>
             
             <div style="display: flex; flex-direction: column; gap: 4px; color: #374151;">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                 <input type="checkbox" class="vac-count-checkbox" value="3" onchange="onVacCheckChange(this)">
-                <span><b>3 個大假</b>：該年享有 <b>17 日</b> PH。</span>
+                <span><b>3 個大假</b>：該年享有 <b>16.5 日</b> PH。</span>
               </label>
 
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                 <input type="checkbox" class="vac-count-checkbox" value="4" onchange="onVacCheckChange(this)">
-                <span><b>4 個大假</b>：該年只有 <b>11.5 日</b> PH。</span>
+                <span><b>4 個大假</b>：該年只有 <b>11 日</b> PH。</span>
               </label>
 
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                 <input type="checkbox" class="vac-count-checkbox" value="5" onchange="onVacCheckChange(this)">
-                <span><b>5 個大假</b>：該年只有 <b>6 日</b> PH。</span>
+                <span><b>5 個大假</b>：該年只有 <b>5.5 日</b> PH。</span>
+              </label>
+
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" class="vac-count-checkbox" value="6" onchange="onVacCheckChange(this)">
+                <span><b>6 個大假</b>：該年 <b>0 日</b> PH（只享有年資滿 10 年之額外 2 日 AL）。</span>
               </label>
 
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #6b21a8;">
