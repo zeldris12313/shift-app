@@ -653,8 +653,39 @@
       margin-right: 2px;
     }
     .lt-sw-tick { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .lt-sw-pending { background: #fef3c7; color: #b45309; border: 1px solid #f59e0b; }
     .lt-sw-must { background: #1d4ed8; color: #fff; }
     .lt-sw-block { background: #111827; color: #fff; }
+    .lt-brush-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed #fdba74;
+    }
+    .lt-brush-bar.show { display: flex; }
+    .lt-brush-btn {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lt-brush-btn.active {
+      background: #1f4e78;
+      color: #fff;
+      border-color: #1f4e78;
+    }
+    .lt-brush-btn.brush-pending.active {
+      background: #d97706;
+      color: #fff;
+      border-color: #b45309;
+    }
     .lt-compare-bar {
       display: none;
       flex-direction: column;
@@ -782,12 +813,17 @@
       background: #bbf7d0 !important;
       box-shadow: inset 0 0 0 1.5px #3b82f6;
     }
+    tr.lt-member-row.selected-row td.cell-pending {
+      background: #fde68a !important;
+      box-shadow: inset 0 0 0 1.5px #3b82f6;
+    }
     tr.lt-member-row.selected-row td.cell-must {
       background: #1d4ed8 !important;
     }
     tr.lt-member-row td.lt-week-cell { cursor: pointer; }
     tr.lt-member-row td.lt-week-cell:hover { outline: 2px solid #3b82f6; outline-offset: -2px; }
     tr.lt-member-row td.cell-tick { background: #dcfce7 !important; color: #166534; font-weight: 800; font-size: 0.84rem; }
+    tr.lt-member-row td.cell-pending { background: #fef3c7 !important; color: #b45309; font-weight: 800; font-size: 0.68rem; }
     tr.lt-member-row td.cell-must { background: #1d4ed8 !important; color: #fff; font-weight: 800; font-size: 0.68rem; }
     tr.lt-member-row td.active-sim-cell { outline: 2.5px solid #ea580c !important; outline-offset: -2px; }
     body.lt-edit-mode tr.lt-member-row td.lt-week-cell:hover { outline: 2px solid #f97316; outline-offset: -2px; }
@@ -917,6 +953,7 @@
     .lt-wk-title { font-weight: 800; font-size: 0.8rem; color: #1e3a8a; margin-bottom: 4px; }
     .lt-wk-chips { display: flex; flex-wrap: wrap; gap: 5px; }
     .lt-wk-chip { font-size: 0.76rem; padding: 3px 8px; border-radius: 999px; background: #dcfce7; color: #166534; font-weight: 600; }
+    .lt-wk-chip.pending { background: #fef3c7; color: #b45309; border: 1px solid #f59e0b; }
     .lt-wk-chip.must { background: #1d4ed8; color: #fff; }
     .lt-wk-blocked { font-size: 0.75rem; color: #b91c1c; background: #fee2e2; padding: 4px 8px; border-radius: 6px; margin-bottom: 8px; font-weight: 700; }
 
@@ -1761,7 +1798,7 @@
           : "";
         const mustTagHtml = c.isMust
           ? ` <span style="background:#1d4ed8; color:#fff; padding:1px 5px; border-radius:4px; font-size:0.68rem;">必放</span>`
-          : "";
+          : (c.isPending ? ` <span style="background:#fef3c7; color:#b45309; border:1px solid #f59e0b; padding:1px 5px; border-radius:4px; font-size:0.68rem;">待抽</span>` : "");
 
         const removeBtnHtml = c.isManual
           ? `<button type="button" onclick="event.stopPropagation(); removeManualColleagueSlot(${idx})" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:5px; padding:2px 7px; font-size:0.72rem; font-weight:bold; cursor:pointer; margin-right:6px;">🗑️ 移除</button>`
@@ -2434,7 +2471,7 @@
 
   
     // ================= 合併版：抽選大假表邏輯與自動帶入推算 =================
-    const LT_INITIAL_DATA = {"title": "Annual Leave 2026-27 (最終版大假表)", "closingDate": "18-12-2026 09:00", "sections": [{"id": "AS", "title": "Pharm", "headerRows": [{"label": "A series", "prefix": "A", "blocked": [1, 3, 6, 7, 8, 9, 10, 13, 14, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42, 43, 44, 48, 49, 50, 51, 52, 53]}, {"label": "S series", "prefix": "S", "blocked": [1, 6, 7, 14, 19, 20, 21, 24, 26, 27, 29, 30, 31, 32, 33, 34, 35, 40, 41, 42, 43, 44, 49, 50, 53]}], "members": [{"name": "Deng Ho Him", "ticks": [7, 19, 28], "must": []}, {"name": "Ho Chun Man", "ticks": [14, 21, 24], "must": []}, {"name": "Ho Wing Him", "ticks": [29, 30, 42, 43], "must": []}, {"name": "Jiang Yizhen", "ticks": [7, 8, 24], "must": []}, {"name": "Kei Hoi Wing", "ticks": [25, 31, 32, 52], "must": []}, {"name": "Kwong Kwing Chung", "ticks": [26, 27, 39], "must": []}, {"name": "Lam Chi Tak", "ticks": [31, 35], "must": []}, {"name": "Lam Tsz Yin", "ticks": [21, 37, 38, 52], "must": []}, {"name": "Lee Hau Yin", "ticks": [13, 26, 42, 43, 44], "must": []}, {"name": "Li Wai Chun", "ticks": [3, 22, 23, 50], "must": []}, {"name": "Luk Siu Hung", "ticks": [6, 9, 20, 27], "must": []}, {"name": "Ng Ka Wing", "ticks": [6, 20, 40, 41], "must": []}, {"name": "So Tony", "ticks": [1, 14, 34, 51], "must": []}, {"name": "Tam Weng Heng", "ticks": [32, 33, 40, 41], "must": []}, {"name": "Tou Wai Kio", "ticks": [29, 30, 33, 53], "must": []}, {"name": "Wong Chun", "ticks": [15, 49, 50], "must": []}, {"name": "Yeong Chung Yan", "ticks": [19, 48, 49, 52], "must": []}, {"name": "Yuen Ho Ching", "ticks": [10, 34, 35, 53], "must": []}]}, {"id": "SEN", "title": "Senior", "headerRows": [{"label": "B1 series", "prefix": "B", "blocked": [3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]}], "members": [{"name": "Au Lai Ping", "ticks": [27, 28, 36], "must": []}, {"name": "Chan Pui Shan", "ticks": [14, 15, 24, 49], "must": []}, {"name": "Ip Fong Fong", "ticks": [5, 19, 20, 26, 38, 50], "must": []}, {"name": "Lam Sze Wan", "ticks": [12, 13, 24, 41, 46], "must": []}, {"name": "Leung Po Kuen", "ticks": [22, 27, 44, 48, 51], "must": []}, {"name": "So Man Wai", "ticks": [7, 37, 50], "must": []}, {"name": "Tam Wai Kin", "ticks": [6, 30, 32, 40, 41], "must": []}, {"name": "Wong Ying Fai", "ticks": [46, 47], "must": []}]}, {"id": "CELL", "title": "Cell", "headerRows": [{"label": "B2 series", "prefix": "F", "blocked": [3, 4, 7, 10, 11, 12, 13, 14, 20, 22, 24, 26, 27, 29, 30, 31, 32, 33, 34, 35, 37, 39, 41, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52]}], "members": [{"name": "Cheng Hiu Chui", "ticks": [13, 34, 47], "must": []}, {"name": "Cheung Yuk Yee", "ticks": [3, 18, 39, 44, 48], "must": []}, {"name": "Ching Chui Yee", "ticks": [14, 26, 29, 49], "must": []}, {"name": "Choi Wang Chung", "ticks": [10, 21, 52, 53], "must": []}, {"name": "Fong Pik Lin", "ticks": [29, 53], "must": []}, {"name": "Ip Ka Chun", "ticks": [17, 20, 35, 42, 51], "must": []}, {"name": "Lai Tsz", "ticks": [7, 30, 45], "must": []}, {"name": "Lau Yip Shing", "ticks": [3, 4, 11, 12, 35], "must": []}, {"name": "Ngan Lai Shan", "ticks": [6, 31, 33, 34, 37], "must": []}, {"name": "Wu Yuen Ni", "ticks": [22, 32, 33], "must": []}, {"name": "Yeung Chi Shing", "ticks": [31, 42, 43, 45], "must": []}, {"name": "Yip Ka Sin", "ticks": [8, 25, 39, 52], "must": []}]}, {"id": "G2", "title": "2組", "headerRows": [{"label": "C series", "prefix": "C", "blocked": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]}, {"label": "D series", "prefix": "D", "blocked": [2, 4, 5, 7, 9, 10, 11, 12, 13, 14, 20, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]}, {"label": "E Series", "prefix": "E", "blocked": [7, 11, 12, 14, 20, 25, 26, 29, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52]}], "members": [{"name": "Chang Chung Man", "ticks": [7, 25, 26, 44, 45], "must": []}, {"name": "Che Wai Ip", "ticks": [4, 27, 43], "must": []}, {"name": "Cheng Mun Yin", "ticks": [9, 20, 34, 35], "must": []}, {"name": "Ching Wing Han", "ticks": [6, 7, 25, 26, 44], "must": []}, {"name": "Chow Yuen Man", "ticks": [4, 33, 34, 35, 48], "must": []}, {"name": "Kwong Wai Nam", "ticks": [27, 28, 30, 36], "must": []}, {"name": "So Wai Ling", "ticks": [5, 16, 17, 41, 42, 51], "must": []}, {"name": "Wong Ka Yan", "ticks": [20, 33, 45], "must": []}, {"name": "Wong Shun Shing", "ticks": [26, 31, 46, 47], "must": []}]}, {"id": "G3", "title": "3組", "headerRows": [], "members": [{"name": "Chan Ka Him", "ticks": [23, 30, 37, 49], "must": []}, {"name": "Chan Ka Po", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Ka Wing", "ticks": [14, 29, 38, 52], "must": []}, {"name": "Chan Sin Man", "ticks": [7, 31, 32, 40], "must": []}, {"name": "Chum Chiu Tung", "ticks": [14, 29, 35, 53], "must": []}, {"name": "Ku Ki Yiu", "ticks": [13, 21, 22, 43], "must": []}, {"name": "Kwong Wai Yuen", "ticks": [20, 25, 34, 49], "must": []}, {"name": "Lai Ming Yan", "ticks": [33, 48, 53], "must": []}, {"name": "Lee Chi Sik", "ticks": [15, 24, 41, 46], "must": []}, {"name": "Leung Wing Yee", "ticks": [12, 23, 41, 50], "must": []}, {"name": "Mak Ho Ka", "ticks": [45, 47, 48, 51], "must": []}, {"name": "Mak Siu Hong", "ticks": [5, 22, 32, 44], "must": []}, {"name": "Ng Sze Hoi", "ticks": [31, 32, 40, 50], "must": []}, {"name": "Tam Yuen Kam", "ticks": [11, 12, 42, 49, 50], "must": []}, {"name": "Wong Kwan Ming", "ticks": [9, 36, 42, 43], "must": []}, {"name": "Yuen Mei I", "ticks": [2, 8, 11, 37], "must": []}]}, {"id": "G4", "title": "4組", "headerRows": [], "members": [{"name": "Choi Ming Yeung", "ticks": [12, 24, 39], "must": []}, {"name": "Chu Tsun Kai", "ticks": [2, 3, 10, 38], "must": []}, {"name": "Law Chi Hong", "ticks": [10, 11, 37, 46], "must": []}, {"name": "Yeung Tsz Wing", "ticks": [13, 39, 47, 51], "must": []}]}]};
+    const LT_INITIAL_DATA = {"title": "Annual Leave 2026-27 (最終版大假表)", "closingDate": "18-12-2026 09:00", "sections": [{"id": "AS", "title": "Pharm", "headerRows": [{"label": "A series", "prefix": "A", "blocked": [1, 3, 6, 7, 8, 9, 10, 13, 14, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42, 43, 44, 48, 49, 50, 51, 52, 53]}, {"label": "S series", "prefix": "S", "blocked": [1, 6, 7, 14, 19, 20, 21, 24, 26, 27, 29, 30, 31, 32, 33, 34, 35, 40, 41, 42, 43, 44, 49, 50, 53]}], "members": [{"name": "Deng Ho Him", "ticks": [7, 19, 28], "pending": [], "must": []}, {"name": "Ho Chun Man", "ticks": [14, 21, 24], "pending": [], "must": []}, {"name": "Ho Wing Him", "ticks": [29, 30, 42, 43], "pending": [], "must": []}, {"name": "Jiang Yizhen", "ticks": [7, 8, 24], "pending": [], "must": []}, {"name": "Kei Hoi Wing", "ticks": [25, 31, 32, 52], "pending": [], "must": []}, {"name": "Kwong Kwing Chung", "ticks": [26, 27, 39], "pending": [], "must": []}, {"name": "Lam Chi Tak", "ticks": [31, 35], "pending": [], "must": []}, {"name": "Lam Tsz Yin", "ticks": [21, 37, 38, 52], "pending": [], "must": []}, {"name": "Lee Hau Yin", "ticks": [13, 26, 42, 43, 44], "pending": [], "must": []}, {"name": "Li Wai Chun", "ticks": [3, 22, 23, 50], "pending": [], "must": []}, {"name": "Luk Siu Hung", "ticks": [6, 9, 20, 27], "pending": [], "must": []}, {"name": "Ng Ka Wing", "ticks": [6, 20, 40, 41], "pending": [], "must": []}, {"name": "So Tony", "ticks": [1, 14, 34, 51], "pending": [], "must": []}, {"name": "Tam Weng Heng", "ticks": [32, 33, 40, 41], "pending": [], "must": []}, {"name": "Tou Wai Kio", "ticks": [29, 30, 33, 53], "pending": [], "must": []}, {"name": "Wong Chun", "ticks": [15, 49, 50], "pending": [], "must": []}, {"name": "Yeong Chung Yan", "ticks": [19, 48, 49, 52], "pending": [], "must": []}, {"name": "Yuen Ho Ching", "ticks": [10, 34, 35, 53], "pending": [], "must": []}]}, {"id": "SEN", "title": "Senior", "headerRows": [{"label": "B1 series", "prefix": "B", "blocked": [3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]}], "members": [{"name": "Au Lai Ping", "ticks": [27, 28, 36], "pending": [], "must": []}, {"name": "Chan Pui Shan", "ticks": [14, 15, 24, 49], "pending": [], "must": []}, {"name": "Ip Fong Fong", "ticks": [5, 19, 20, 26, 38, 50], "pending": [], "must": []}, {"name": "Lam Sze Wan", "ticks": [12, 13, 24, 41, 46], "pending": [], "must": []}, {"name": "Leung Po Kuen", "ticks": [22, 27, 44, 48, 51], "pending": [], "must": []}, {"name": "So Man Wai", "ticks": [7, 37, 50], "pending": [], "must": []}, {"name": "Tam Wai Kin", "ticks": [6, 30, 32, 40, 41], "pending": [], "must": []}, {"name": "Wong Ying Fai", "ticks": [46, 47], "pending": [], "must": []}]}, {"id": "CELL", "title": "Cell", "headerRows": [{"label": "B2 series", "prefix": "F", "blocked": [3, 4, 7, 10, 11, 12, 13, 14, 20, 22, 24, 26, 27, 29, 30, 31, 32, 33, 34, 35, 37, 39, 41, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52]}], "members": [{"name": "Cheng Hiu Chui", "ticks": [13, 34, 47], "pending": [], "must": []}, {"name": "Cheung Yuk Yee", "ticks": [3, 18, 39, 44, 48], "pending": [], "must": []}, {"name": "Ching Chui Yee", "ticks": [14, 26, 29, 49], "pending": [], "must": []}, {"name": "Choi Wang Chung", "ticks": [10, 21, 52, 53], "pending": [], "must": []}, {"name": "Fong Pik Lin", "ticks": [29, 53], "pending": [], "must": []}, {"name": "Ip Ka Chun", "ticks": [17, 20, 35, 42, 51], "pending": [], "must": []}, {"name": "Lai Tsz", "ticks": [7, 30, 45], "pending": [], "must": []}, {"name": "Lau Yip Shing", "ticks": [3, 4, 11, 12, 35], "pending": [], "must": []}, {"name": "Ngan Lai Shan", "ticks": [6, 31, 33, 34, 37], "pending": [], "must": []}, {"name": "Wu Yuen Ni", "ticks": [22, 32, 33], "pending": [], "must": []}, {"name": "Yeung Chi Shing", "ticks": [31, 42, 43, 45], "pending": [], "must": []}, {"name": "Yip Ka Sin", "ticks": [8, 25, 39, 52], "pending": [], "must": []}]}, {"id": "G2", "title": "2組", "headerRows": [{"label": "C series", "prefix": "C", "blocked": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]}, {"label": "D series", "prefix": "D", "blocked": [2, 4, 5, 7, 9, 10, 11, 12, 13, 14, 20, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]}, {"label": "E Series", "prefix": "E", "blocked": [7, 11, 12, 14, 20, 25, 26, 29, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52]}], "members": [{"name": "Chang Chung Man", "ticks": [7, 25, 26, 44, 45], "pending": [], "must": []}, {"name": "Che Wai Ip", "ticks": [4, 27, 43], "pending": [], "must": []}, {"name": "Cheng Mun Yin", "ticks": [9, 20, 34, 35], "pending": [], "must": []}, {"name": "Ching Wing Han", "ticks": [6, 7, 25, 26, 44], "pending": [], "must": []}, {"name": "Chow Yuen Man", "ticks": [4, 33, 34, 35, 48], "pending": [], "must": []}, {"name": "Kwong Wai Nam", "ticks": [27, 28, 30, 36], "pending": [], "must": []}, {"name": "So Wai Ling", "ticks": [5, 16, 17, 41, 42, 51], "pending": [], "must": []}, {"name": "Wong Ka Yan", "ticks": [20, 33, 45], "pending": [], "must": []}, {"name": "Wong Shun Shing", "ticks": [26, 31, 46, 47], "pending": [], "must": []}]}, {"id": "G3", "title": "3組", "headerRows": [], "members": [{"name": "Chan Ka Him", "ticks": [23, 30, 37, 49], "pending": [], "must": []}, {"name": "Chan Ka Po", "ticks": [14, 29, 38, 52], "pending": [], "must": []}, {"name": "Chan Ka Wing", "ticks": [14, 29, 38, 52], "pending": [], "must": []}, {"name": "Chan Sin Man", "ticks": [7, 31, 32, 40], "pending": [], "must": []}, {"name": "Chum Chiu Tung", "ticks": [14, 29, 35, 53], "pending": [], "must": []}, {"name": "Ku Ki Yiu", "ticks": [13, 21, 22, 43], "pending": [], "must": []}, {"name": "Kwong Wai Yuen", "ticks": [20, 25, 34, 49], "pending": [], "must": []}, {"name": "Lai Ming Yan", "ticks": [33, 48, 53], "pending": [], "must": []}, {"name": "Lee Chi Sik", "ticks": [15, 24, 41, 46], "pending": [], "must": []}, {"name": "Leung Wing Yee", "ticks": [12, 23, 41, 50], "pending": [], "must": []}, {"name": "Mak Ho Ka", "ticks": [45, 47, 48, 51], "pending": [], "must": []}, {"name": "Mak Siu Hong", "ticks": [5, 22, 32, 44], "pending": [], "must": []}, {"name": "Ng Sze Hoi", "ticks": [31, 32, 40, 50], "pending": [], "must": []}, {"name": "Tam Yuen Kam", "ticks": [11, 12, 42, 49, 50], "pending": [], "must": []}, {"name": "Wong Kwan Ming", "ticks": [9, 36, 42, 43], "pending": [], "must": []}, {"name": "Yuen Mei I", "ticks": [2, 8, 11, 37], "pending": [], "must": []}]}, {"id": "G4", "title": "4組", "headerRows": [], "members": [{"name": "Choi Ming Yeung", "ticks": [12, 24, 39], "pending": [], "must": []}, {"name": "Chu Tsun Kai", "ticks": [2, 3, 10, 38], "pending": [], "must": []}, {"name": "Law Chi Hong", "ticks": [10, 11, 37, 46], "pending": [], "must": []}, {"name": "Yeung Tsz Wing", "ticks": [13, 39, 47, 51], "pending": [], "must": []}]}]};
     const LT_CACHE_KEY = "annual_leave_2026_27_final_r2";
     const LT_DOC_REF = doc(db, "system_meta", "annual_leave_2026_27_final_r2");
     const LT_SENIOR_SET = new Set([
@@ -2452,6 +2489,7 @@
 
     let ltIsAdmin = false;
     let ltEditMode = false;
+    let ltEditBrush = "cycle"; // 'cycle' | 'tick' | 'pending' | 'must'
     let ltHasUnsaved = false;
     let ltCurrentFilter = "ALL";
     let ltSelectedKeys = new Set();
@@ -2481,7 +2519,7 @@
           const cellMembers = [];
           (sec.members || []).forEach((m) => {
             const normName = ltToTitleName(m.name);
-            const item = { name: normName, ticks: [...new Set(m.ticks || [])].sort((a,b)=>a-b), must: [...new Set(m.must || [])].sort((a,b)=>a-b) };
+            const item = { name: normName, ticks: [...new Set(m.ticks || [])].sort((a,b)=>a-b), pending: [...new Set(m.pending || [])].sort((a,b)=>a-b), must: [...new Set(m.must || [])].sort((a,b)=>a-b) };
             if (LT_SENIOR_SET.has(normName.toLowerCase())) senMembers.push(item);
             else cellMembers.push(item);
           });
@@ -2495,6 +2533,7 @@
           const members = (sec.members || []).map((m) => ({
             name: ltToTitleName(m.name),
             ticks: [...new Set(m.ticks || [])].sort((a,b)=>a-b),
+            pending: [...new Set(m.pending || [])].sort((a,b)=>a-b),
             must: [...new Set(m.must || [])].sort((a,b)=>a-b)
           }));
           members.sort((a, b) => a.name.localeCompare(b.name));
@@ -2599,6 +2638,8 @@
       if (!ltIsAdmin && ltEditMode) {
         ltEditMode = false;
         document.body.classList.remove("lt-edit-mode");
+        const brushBar = document.getElementById("ltBrushBar");
+        if (brushBar) brushBar.classList.remove("show");
       }
       if (user) ltSubscribeCloud();
       ltRenderTable();
@@ -2620,7 +2661,17 @@
       document.getElementById("ltBtnSave").style.display = ltEditMode ? "inline-block" : "none";
       document.getElementById("ltBtnDiscard").style.display = ltEditMode ? "inline-block" : "none";
       document.getElementById("ltBtnReset").style.display = ltEditMode ? "inline-block" : "none";
+      const brushBar = document.getElementById("ltBrushBar");
+      if (brushBar) brushBar.classList.toggle("show", ltEditMode);
       ltRenderTable();
+    };
+
+    window.ltSetEditBrush = (mode) => {
+      if (!ltIsAdmin || !ltEditMode) return;
+      ltEditBrush = mode;
+      document.querySelectorAll(".lt-brush-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.brush === mode);
+      });
     };
 
     window.ltSaveToCloud = async () => {
@@ -2768,21 +2819,35 @@
       const sec = ltWorkingData.sections[secIdx];
       const mem = sec.members[memIdx];
 
-      // 1. Admin Edit Mode -> cycle blank -> tick -> must -> blank
+      // 1. Admin Edit Mode -> brush shortcut or cycle blank -> tick -> pending -> must -> blank
       if (ltIsAdmin && ltEditMode) {
+        if (!Array.isArray(mem.pending)) mem.pending = [];
         const hasTick = mem.ticks.includes(weekNum);
+        const hasPending = mem.pending.includes(weekNum);
         const hasMust = mem.must.includes(weekNum);
         mem.ticks = mem.ticks.filter(w => w !== weekNum);
+        mem.pending = mem.pending.filter(w => w !== weekNum);
         mem.must = mem.must.filter(w => w !== weekNum);
-        if (!hasTick && !hasMust) { mem.ticks.push(weekNum); mem.ticks.sort((a,b)=>a-b); }
-        else if (hasTick && !hasMust) { mem.must.push(weekNum); mem.must.sort((a,b)=>a-b); }
+
+        if (ltEditBrush === "tick") {
+          if (!hasTick) { mem.ticks.push(weekNum); mem.ticks.sort((a,b)=>a-b); }
+        } else if (ltEditBrush === "pending") {
+          if (!hasPending) { mem.pending.push(weekNum); mem.pending.sort((a,b)=>a-b); }
+        } else if (ltEditBrush === "must") {
+          if (!hasMust) { mem.must.push(weekNum); mem.must.sort((a,b)=>a-b); }
+        } else {
+          // cycle: blank -> tick -> pending -> must -> blank
+          if (!hasTick && !hasPending && !hasMust) { mem.ticks.push(weekNum); mem.ticks.sort((a,b)=>a-b); }
+          else if (hasTick) { mem.pending.push(weekNum); mem.pending.sort((a,b)=>a-b); }
+          else if (hasPending) { mem.must.push(weekNum); mem.must.sort((a,b)=>a-b); }
+        }
         ltMarkUnsaved(true);
         ltRenderTable();
         return;
       }
 
-      // 2. Normal Mode -> Check if ticked; if not, warn first
-      const isTicked = mem.ticks.includes(weekNum) || mem.must.includes(weekNum);
+      // 2. Normal Mode -> Check if ticked/pending/must; if not, warn first
+      const isTicked = mem.ticks.includes(weekNum) || (mem.pending || []).includes(weekNum) || mem.must.includes(weekNum);
       if (!isTicked) {
         const ok = confirm(`這是非被選擇了大假的日子。\n\n確定仍要以「${mem.name}（${sec.title}）」的 Week ${weekNum} 進行大假推算嗎？`);
         if (!ok) return;
@@ -2846,8 +2911,9 @@
           // Skip self if same week & same person
           if (sec.id === ctx.secId && m.name === ctx.name && targetW === ctx.week) return;
           const isMust = m.must.includes(targetW);
+          const isPending = (m.pending || []).includes(targetW);
           const isTick = m.ticks.includes(targetW);
-          if (!isMust && !isTick) return;
+          if (!isMust && !isPending && !isTick) return;
 
           const rosterKey = LT_SEC_TO_ROSTER[sec.id] || "group3";
           const entry = {
@@ -2866,7 +2932,8 @@
             expanded: sec.id === ctx.secId, // Own group expanded by default; other groups collapsed
             groupBadge: sec.title,
             isOwnGroup: sec.id === ctx.secId,
-            isMust
+            isMust,
+            isPending
           };
           entry.simYear = targetInfo.monday.getFullYear();
           entry.simMonth = targetInfo.monday.getMonth() + 1;
@@ -2968,13 +3035,18 @@
         const picked = [];
         sec.members.forEach((m) => {
           const isMust = m.must.includes(weekNum);
+          const isPending = (m.pending || []).includes(weekNum);
           const isTick = m.ticks.includes(weekNum);
-          if (isMust || isTick) picked.push({ name: m.name, must: isMust });
+          if (isMust || isPending || isTick) picked.push({ name: m.name, must: isMust, pending: isPending });
         });
         if (picked.length > 0) {
           totalPicked += picked.length;
           const chips = picked
-            .map((p) => `<span class="lt-wk-chip ${p.must ? "must" : ""}">${ltEscapeHtml(p.name)}${p.must ? "（必放）" : ""}</span>`)
+            .map((p) => {
+              const cls = p.must ? "must" : (p.pending ? "pending" : "");
+              const suffix = p.must ? "（必放）" : (p.pending ? "（待抽）" : "");
+              return `<span class="lt-wk-chip ${cls}">${ltEscapeHtml(p.name)}${suffix}</span>`;
+            })
             .join("");
           html += `<div class="lt-wk-blk"><div class="lt-wk-title">${ltEscapeHtml(sec.title)}（${picked.length} 人）</div><div class="lt-wk-chips">${chips}</div></div>`;
         }
@@ -3008,7 +3080,7 @@
       let totalSlots = 0;
       ltWorkingData.sections.forEach((sec) => {
         totalMembers += sec.members.length;
-        sec.members.forEach((m) => { totalSlots += new Set([...m.ticks, ...m.must]).size; });
+        sec.members.forEach((m) => { totalSlots += new Set([...m.ticks, ...(m.pending || []), ...m.must]).size; });
       });
       const statsEl = document.getElementById("ltStatsBadge");
       if (statsEl) statsEl.textContent = `${totalMembers} 人 · ${totalSlots} 週次`;
@@ -3046,6 +3118,7 @@
           const k = ltMemberKey(sec.id, m.name);
           const isSel = ltSelectedKeys.has(k);
           const tickSet = new Set(m.ticks);
+          const pendingSet = new Set(m.pending || []);
           const mustSet = new Set(m.must);
           let rowCount = 0;
 
@@ -3055,11 +3128,13 @@
 
           for (let w = 1; w <= 53; w++) {
             const isMust = mustSet.has(w);
-            const isTick = !isMust && tickSet.has(w);
+            const isPending = !isMust && pendingSet.has(w);
+            const isTick = !isMust && !isPending && tickSet.has(w);
             const isActiveSim = ltActiveSimCell && ltActiveSimCell.secId === sec.id && ltActiveSimCell.name === m.name && ltActiveSimCell.week === w;
             let cls = "lt-week-cell";
             let txt = "";
             if (isMust) { cls += " cell-must"; txt = "必放"; rowCount++; }
+            else if (isPending) { cls += " cell-pending"; txt = "待抽"; rowCount++; }
             else if (isTick) { cls += " cell-tick"; txt = "✓"; rowCount++; }
             if (isActiveSim) cls += " active-sim-cell";
             html += `<td class="${cls}" onclick="ltOnCellClick(${secIdx},${memIdx},${w})">${txt}</td>`;
@@ -3238,8 +3313,15 @@
           <button class="lt-btn lt-btn-danger" id="ltBtnReset" style="display:none;" onclick="ltResetToInitial()">🔄 重設為最終版 PDF</button>
           <span class="lt-unsaved" id="ltUnsavedDot">有未儲存修改</span>
         </div>
+        <div class="lt-brush-bar" id="ltBrushBar">
+          <span style="font-size:0.73rem; font-weight:700; color:#9a3412;">點格標記模式：</span>
+          <button type="button" class="lt-brush-btn active" data-brush="cycle" onclick="ltSetEditBrush('cycle')">🔁 循環切換</button>
+          <button type="button" class="lt-brush-btn" data-brush="tick" onclick="ltSetEditBrush('tick')">✅ 單點 ✓</button>
+          <button type="button" class="lt-brush-btn brush-pending" data-brush="pending" onclick="ltSetEditBrush('pending')">🟠 單點 待抽</button>
+          <button type="button" class="lt-brush-btn" data-brush="must" onclick="ltSetEditBrush('must')">🔵 單點 必放</button>
+        </div>
         <div class="lt-admin-hint">
-          管理員專用：開啟編輯模式後，點格仔切換 <b>空白 → ✓ → 必放 → 空白</b>；點表頭切換 <b>正常 ↔ 封</b>。結束編輯模式後，點擊任意週格仔即可在下方展開大假入位推算。
+          管理員專用：開啟編輯模式後，可選上方快捷模式或點格仔循環切換 <b>空白 → ✓ → 待抽 → 必放 → 空白</b>；點表頭切換 <b>正常 ↔ 封</b>。改完記得按「💾 儲存並同步全體」。
         </div>
       </div>
 
@@ -3260,6 +3342,7 @@
         </div>
         <div class="lt-legend">
           <span><span class="lt-swatch lt-sw-tick">✓</span>已選</span>
+          <span><span class="lt-swatch lt-sw-pending">待抽</span>二輪待抽</span>
           <span><span class="lt-swatch lt-sw-must">必放</span>優先必放</span>
           <span><span class="lt-swatch lt-sw-block">封</span>無名額</span>
           <span style="color:#1f4e78; font-weight:700;">💡 點擊任一格即展開下方推算</span>
