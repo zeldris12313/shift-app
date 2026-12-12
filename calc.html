@@ -1271,7 +1271,7 @@
         monday,
         sunday,
         monStr: `${monday.getFullYear()}-${String(monday.getMonth()+1).padStart(2,'0')}-${String(monday.getDate()).padStart(2,'0')}`,
-        label: `${year} 年 Week ${weekNum} (${monday.getMonth()+1}/${monday.getDate()} - ${sunday.getMonth()+1}/${sunday.getDate()})`
+        label: `${year} 年 Week ${weekNum} (${monday.getDate()}/${monday.getMonth()+1}/${monday.getFullYear()} - ${sunday.getDate()}/${sunday.getMonth()+1}/${sunday.getFullYear()})`
       };
     }
 
@@ -1682,28 +1682,7 @@
       alert(`🏖️ 已將 ${lYear} 年 Week ${lWeek} 正式導入主月曆為整週大假！\n主月曆及下方模擬月曆已同步更新。`);
     };
 
-    async function checkPublicAnnouncement(username) {
-      if (username && username.toLowerCase() === ADMIN_USERNAME.toLowerCase()) {
-        const adminBox = document.getElementById("adminAnnouncementBox");
-        if (adminBox) adminBox.style.display = "block";
-      }
-
-      try {
-        const noticeSnap = await getDoc(doc(db, "system_configs", "latest_announcement"));
-        if (noticeSnap.exists()) {
-          const data = noticeSnap.data();
-          if (data && data.enabled) {
-            currentAnnouncementId = data.versionId;
-            const lastReadId = localStorage.getItem("last_read_announcement_id");
-            if (lastReadId !== currentAnnouncementId) {
-              document.getElementById("popNoticeTitle").innerText = data.title || "最新公告";
-              document.getElementById("popNoticeContent").innerText = data.content || "";
-              document.getElementById("announcementModal").style.display = "flex";
-            }
-          }
-        }
-      } catch (e) {}
-    }
+    async function checkPublicAnnouncement(username) { /* 所有公告已統一只於主頁月曆 (index1.html) 登入後彈出 */ }
 
     window.dismissAnnouncement = () => {
       if (currentAnnouncementId) localStorage.setItem("last_read_announcement_id", currentAnnouncementId);
@@ -1735,7 +1714,7 @@
       if (simulatedVacationWeeks.size > 0) {
         simBadge = ` <span style="color:#15803d; margin-left:6px;">| 🌿 假設大假中 (${simulatedVacationWeeks.size}週) <button type="button" onclick="clearSimulatedVacations()" style="background:#e2e8f0; border:none; border-radius:4px; padding:1px 6px; font-size:0.7rem; cursor:pointer; font-weight:bold; color:#334155;">清除假設</button></span>`;
       }
-      document.getElementById("myWeekTip").innerHTML = `📅 相當於：${info.year} 年 Week ${info.weekNum} (${info.monday.getMonth()+1}/${info.monday.getDate()} - ${info.sunday.getMonth()+1}/${info.sunday.getDate()})${simBadge}`;
+      document.getElementById("myWeekTip").innerHTML = `📅 相當於：Week ${info.weekNum} (${info.monday.getDate()}/${info.monday.getMonth()+1}/${info.monday.getFullYear()} - ${info.sunday.getDate()}/${info.sunday.getMonth()+1}/${info.sunday.getFullYear()})${simBadge}`;
     }
 
     window.onMyLeaveDateChange = (val) => {
@@ -2032,7 +2011,7 @@
         if (tip) {
           const abs = getAbsIndexFromYearWeek(c.targetYear, c.targetWeek);
           const info = getWeekInfoFromAbsIndex(abs);
-          tip.innerText = `📅 ${info.year} W${info.weekNum} (${info.monday.getMonth()+1}/${info.monday.getDate()} - ${info.sunday.getMonth()+1}/${info.sunday.getDate()})`;
+          tip.innerText = `📅 W${info.weekNum} (${info.monday.getDate()}/${info.monday.getMonth()+1}/${info.monday.getFullYear()} - ${info.sunday.getDate()}/${info.sunday.getMonth()+1}/${info.sunday.getFullYear()})`;
         }
       });
 
@@ -2419,7 +2398,7 @@
       startMon.setDate(ANCHOR_DATE.getDate() + startAbs * 7);
       const endSun = new Date(ANCHOR_DATE);
       endSun.setDate(ANCHOR_DATE.getDate() + (startAbs + weeks - 1) * 7 + 6);
-      const fmt = (d) => `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+      const fmt = (d) => `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
       return `W1: ${fmt(startMon)} ～ W${weeks}: ${fmt(endSun)}`;
     }
 
@@ -3089,8 +3068,9 @@
       const safeW = Math.min(weekNum, getWeeksInYear(baseYear));
       const abs = getAbsIndexFromYearWeek(baseYear, safeW);
       const info = getWeekInfoFromAbsIndex(abs);
-      const dateStr = `${info.monday.getMonth()+1}/${info.monday.getDate()} – ${info.sunday.getMonth()+1}/${info.sunday.getDate()}`;
-      titleEl.textContent = `📅 ${baseYear}年 Week ${weekNum}（${dateStr}）`;
+      const fmtDMY = (d) => `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
+      const dateStr = `${fmtDMY(info.monday)} – ${fmtDMY(info.sunday)}`;
+      titleEl.textContent = `📅 Week ${weekNum}（${dateStr}）`;
 
       let html = "";
       let totalPicked = 0;

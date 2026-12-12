@@ -648,21 +648,25 @@
     let currentNoticeId = "";
     let activeModalDefaultShift = "";
     
-    // 檢查最新公告 (支援分帳號記錄已讀狀態)
+    // 檢查最新公告（僅限已登入後於主頁月曆彈出，以最新一則為準且僅未讀時顯示）
     async function checkPublicAnnouncement() {
+      if (!currentUser) return;
       try {
+        // 清理舊版訪客／殘留公告快取鍵
+        try {
+          localStorage.removeItem("last_ack_announcement_guest");
+          localStorage.removeItem("last_read_announcement_id");
+        } catch (e) {}
+
         const snap = await getDoc(doc(db, "system_meta", "announcement"));
         if (!snap.exists()) return;
         const data = snap.data();
-        if (!data || !data.content) return;
+        if (!data || !data.content || !String(data.content).trim()) return;
 
         currentNoticeId = String(data.updatedAt || data.content);
-        
-        // 區分不同帳號的已讀記錄 (未登入則用訪客 key)
-        const userKey = currentUser ? currentUser.uid : "guest";
-        const lastAckId = localStorage.getItem("last_ack_announcement_" + userKey);
+        const lastAckId = localStorage.getItem("last_ack_announcement_" + currentUser.uid);
 
-        // 若該帳號未讀過此版本，即刻彈窗提示
+        // 只以最新一則為準：未看過才彈窗
         if (lastAckId !== currentNoticeId) {
           document.getElementById("announcementBody").innerText = data.content;
           document.getElementById("announcementDate").innerText = data.dateStr ? `發布日期：${data.dateStr}` : "";
@@ -672,12 +676,10 @@
         console.warn("讀取公告失敗:", err);
       }
     }
-    checkPublicAnnouncement();
 
     window.ackAnnouncement = () => {
-      if (currentNoticeId) {
-        const userKey = currentUser ? currentUser.uid : "guest";
-        localStorage.setItem("last_ack_announcement_" + userKey, currentNoticeId);
+      if (currentNoticeId && currentUser) {
+        localStorage.setItem("last_ack_announcement_" + currentUser.uid, currentNoticeId);
       }
       document.getElementById("announcementModal").style.display = "none";
     };
@@ -700,12 +702,21 @@
         if (adminBox) {
           adminBox.style.display = isAdmin ? "block" : "none";
           if (isAdmin) {
-            // 自動填入現有公告方便修改
+            // 保持輸入框空白以便輸入新公告，並顯示目前線上最新一則狀態
+            const inputEl = document.getElementById("adminNoticeInput");
+            if (inputEl) inputEl.value = "";
             getDoc(doc(db, "system_meta", "announcement")).then(snap => {
-              if (snap.exists()) {
-                document.getElementById("adminNoticeInput").value = snap.data().content || "";
+              const prevEl = document.getElementById("adminNoticeCurrentPreview");
+              if (!prevEl) return;
+              if (snap.exists() && snap.data() && snap.data().content) {
+                const d = snap.data();
+                prevEl.textContent = `目前最新公告（${d.dateStr || ""}）：${d.content}`;
+                prevEl.style.display = "block";
+              } else {
+                prevEl.textContent = "目前沒有線上公告";
+                prevEl.style.display = "block";
               }
-            });
+            }).catch(() => {});
           }
         }
         // 強制重設至今日真實年月日
@@ -732,6 +743,8 @@
         checkPublicAnnouncement();
       } else {
         currentUser = null;
+        const annModal = document.getElementById("announcementModal");
+        if (annModal) annModal.style.display = "none";
         document.getElementById("authPanel").style.display = "block";
         document.getElementById("appPanel").style.display = "none";
       }
@@ -2005,10 +2018,10 @@
         alert("請輸入公告內容！");
         return;
       }
-      if (!confirm("確定要向全體同事發布這則更新公告嗎？\n發布後同事下次打開 App 將自動彈窗顯示。")) return;
+      if (!confirm("確定要發布這則最新公告嗎？\n發布後會覆蓋舊公告，只有未看過的同事登入主頁月曆時會彈窗顯示。")) return;
 
       const now = new Date();
-      const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      const dateStr = `${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
       const newId = "notice_" + Date.now();
 
       await setDoc(doc(db, "system_meta", "announcement"), {
@@ -2016,11 +2029,40 @@
         dateStr: dateStr,
         updatedAt: newId
       });
+      // 順便清走舊版分頁公告文件，避免殘留
+      try {
+        await setDoc(doc(db, "system_configs", "latest_announcement"), { enabled: false, content: "", versionId: "" });
+      } catch (e) {}
 
-            // 管理員自己也標記為已讀 (對齊分帳號 Key)
-      const userKey = currentUser ? currentUser.uid : "guest";
-      localStorage.setItem("last_ack_announcement_" + userKey, newId);
-      alert("🎉 公告已成功發布！所有同事下次開 App 時均會收到彈窗提示。");
+      if (currentUser) {
+        localStorage.setItem("last_ack_announcement_" + currentUser.uid, newId);
+      }
+      document.getElementById("adminNoticeInput").value = "";
+      const prevEl = document.getElementById("adminNoticeCurrentPreview");
+      if (prevEl) {
+        prevEl.textContent = `目前最新公告（${dateStr}）：${content}`;
+        prevEl.style.display = "block";
+      }
+      alert("🎉 最新公告已發布並覆蓋舊公告！未看過的同事登入主頁月曆時會自動看到。");
+    };
+
+    window.clearAnnouncement = async () => {
+      if (!confirm("確定要清除現有公告嗎？清除後同事登入時將不會再彈出任何公告。")) return;
+      await setDoc(doc(db, "system_meta", "announcement"), {
+        content: "",
+        dateStr: "",
+        updatedAt: ""
+      });
+      try {
+        await setDoc(doc(db, "system_configs", "latest_announcement"), { enabled: false, content: "", versionId: "" });
+      } catch (e) {}
+      document.getElementById("adminNoticeInput").value = "";
+      const prevEl = document.getElementById("adminNoticeCurrentPreview");
+      if (prevEl) {
+        prevEl.textContent = "目前沒有線上公告";
+        prevEl.style.display = "block";
+      }
+      alert("✅ 已清除線上公告！");
     };
     // 帳戶修改
     window.openChangeAccountModal = () => { document.getElementById("accountModal").style.display="flex"; };
@@ -2320,9 +2362,13 @@
         <div style="font-size: 0.75rem; color: #78350f; margin-bottom: 8px;">
           在此發布新事項後，所有同事下一次打開 App 時均會自動彈出提示。
         </div>
-        <textarea id="adminNoticeInput" rows="4" style="width: 100%; border: 1.5px solid #d97706; border-radius: 6px; padding: 8px; font-size: 0.85rem; outline: none; box-sizing: border-box;" placeholder="輸入要向同事公告的更新內容..."></textarea>
-        <div style="display: flex; justify-content: flex-end; margin-top: 8px;">
-          <button onclick="publishAnnouncement()" style="background: #d97706; color: white; border: none; padding: 7px 16px; border-radius: 6px; font-weight: bold; font-size: 0.82rem; cursor: pointer;">
+        <div id="adminNoticeCurrentPreview" style="display:none; font-size: 0.74rem; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; white-space: pre-wrap;"></div>
+        <textarea id="adminNoticeInput" rows="4" style="width: 100%; border: 1.5px solid #d97706; border-radius: 6px; padding: 8px; font-size: 0.85rem; outline: none; box-sizing: border-box;" placeholder="輸入最新公告內容（發布後會覆蓋舊公告，只會於主頁月曆登入後彈出一次）..."></textarea>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+          <button type="button" onclick="clearAnnouncement()" style="background: #e2e8f0; color: #475569; border: none; padding: 7px 12px; border-radius: 6px; font-weight: bold; font-size: 0.8rem; cursor: pointer;">
+            🗑️ 清除公告
+          </button>
+          <button type="button" onclick="publishAnnouncement()" style="background: #d97706; color: white; border: none; padding: 7px 16px; border-radius: 6px; font-weight: bold; font-size: 0.82rem; cursor: pointer;">
             🚀 立即發布新公告
           </button>
         </div>
