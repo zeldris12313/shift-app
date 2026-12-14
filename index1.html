@@ -1178,31 +1178,31 @@
       }
       const payload = { exportedAt: new Date().toISOString(), days: 60, roster: days };
       const jsonText = JSON.stringify(payload, null, 2);
-      // iPhone Safari 唔會直接下載 JSON，改用分享檔案；唔得就複製文字
+      // 一撳先複製成份更表文字，唔用檔案分享（iPhone 分享只傳到檔名）
+      let copied = false;
       try {
-        const file = new File([jsonText], "my-roster.json", { type: "application/json" });
-        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: "my-roster.json" });
-          return;
-        }
+        await navigator.clipboard.writeText(jsonText);
+        copied = true;
       } catch (e) {
-        if (e && e.name === "AbortError") return; // 用戶自己取消分享
-      }
-      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-      if (isIOS) {
+        // 後備方法：用隱藏文字框複製
         try {
-          await navigator.clipboard.writeText(jsonText);
-          alert("✅ 已複製更表，貼俾翔陽就得");
-          return;
-        } catch (e) { /* 複製失敗就跌落下面下載 */ }
+          const ta = document.createElement("textarea");
+          ta.value = jsonText;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, ta.value.length);
+          copied = document.execCommand("copy");
+          ta.remove();
+        } catch (e2) { copied = false; }
       }
-      const blob = new Blob([jsonText], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "my-roster.json";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      alert("✅ 已匯出未來60日更表 (my-roster.json)");
+      if (copied) {
+        alert("✅ 已複製成份更表，返去貼俾翔陽就得");
+      } else {
+        alert("⚠️ 複製唔到，請再撳一次「匯出更表」試吓");
+      }
     };
 
     function renderUnifiedCalendar() {
