@@ -1157,7 +1157,7 @@
     }
 
     // ------------- 管理員專屬：匯出自己未來60日更表 (JSON) -------------
-    window.exportMyRoster = () => {
+    window.exportMyRoster = async () => {
       if (!currentUser) return;
       const userEmail = (currentUser.email || "").toLowerCase();
       if (!userEmail.includes("zeldris12313")) return; // 非管理員直接中止
@@ -1177,7 +1177,26 @@
         days.push({ date: dk, shift: shift, type: type, overridden: !!custShift });
       }
       const payload = { exportedAt: new Date().toISOString(), days: 60, roster: days };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const jsonText = JSON.stringify(payload, null, 2);
+      // iPhone Safari 唔會直接下載 JSON，改用分享檔案；唔得就複製文字
+      try {
+        const file = new File([jsonText], "my-roster.json", { type: "application/json" });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "my-roster.json" });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === "AbortError") return; // 用戶自己取消分享
+      }
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+      if (isIOS) {
+        try {
+          await navigator.clipboard.writeText(jsonText);
+          alert("✅ 已複製更表，貼俾翔陽就得");
+          return;
+        } catch (e) { /* 複製失敗就跌落下面下載 */ }
+      }
+      const blob = new Blob([jsonText], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "my-roster.json";
