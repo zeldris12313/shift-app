@@ -700,6 +700,7 @@
         
         const adminExportBox = document.getElementById("adminExportBox");
         if (adminExportBox) adminExportBox.style.display = isAdmin ? "block" : "none";
+        if (isAdmin && window.__rosterAutoSync) window.__rosterAutoSync();
         const adminBox = document.getElementById("adminAnnouncementBox");
         if (adminBox) {
           adminBox.style.display = isAdmin ? "block" : "none";
@@ -1156,11 +1157,14 @@
       }, {passive: true});
     }
 
-    // ------------- 管理員專屬：匯出自己未來60日更表 (JSON) -------------
-    window.exportMyRoster = async () => {
-      if (!currentUser) return;
-      const userEmail = (currentUser.email || "").toLowerCase();
-      if (!userEmail.includes("zeldris12313")) return; // 非管理員直接中止
+    // ------------- 管理員專屬：匯出／自動同步自己未來60日更表 -------------
+    const ROSTER_SYNC_REPO = "zeldris12313/mak-roster-private";
+    const ROSTER_SYNC_KEY = "mak_roster_sync_token";
+    const ROSTER_SYNC_HASH = "mak_roster_last_hash";
+    function isRosterAdmin() {
+      return !!currentUser && (currentUser.email || "").toLowerCase().includes("zeldris12313");
+    }
+    function buildMyRosterPayload() {
       const days = [];
       const start = new Date(); start.setHours(0,0,0,0);
       for (let i = 0; i < 60; i++) {
@@ -1168,7 +1172,7 @@
         const dk = `${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-${String(cur.getDate()).padStart(2,'0')}`;
         const absWeek = getAbsoluteWeekIndex(cur);
         const st = getWeekShiftState(absWeek);
-        const idx = (cur.getDay() + 6) % 7; // 星期一=0
+        const idx = (cur.getDay() + 6) % 7;
         const defShift = (st.shifts && st.shifts[idx]) || "";
         const custShift = userShiftOverrides[dk] || "";
         const shift = custShift || defShift;
@@ -1176,34 +1180,66 @@
         const type = !shift || shift === "待入位" ? "unknown" : (offCodes.includes(shift) ? "off" : "work");
         days.push({ date: dk, shift: shift, type: type, overridden: !!custShift });
       }
-      const payload = { exportedAt: new Date().toISOString(), days: 60, roster: days };
-      const jsonText = JSON.stringify(payload, null, 2);
-      // 一撳先複製成份更表文字，唔用檔案分享（iPhone 分享只傳到檔名）
-      let copied = false;
+      return { exportedAt: new Date().toISOString(), days: 60, roster: days };
+    }
+    async function rosterHash(text) {
       try {
-        await navigator.clipboard.writeText(jsonText);
-        copied = true;
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      } catch (e) { return String(text.length) + ":" + text.slice(0, 64); }
+    }
+    async function copyRosterFallback(jsonText) {
+      try { await navigator.clipboard.writeText(jsonText); return true; } catch (e) {}
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = jsonText; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        const ok = document.execCommand("copy"); ta.remove(); return ok;
+      } catch (e) { return false; }
+    }
+    async function pushRosterToPrivateRepo(token, jsonText) {
+      const api = `https://api.github.com/repos/${ROSTER_SYNC_REPO}/contents/my-roster.json`;
+      const headers = { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" };
+      let sha = null;
+      const getRes = await fetch(api, { headers });
+      if (getRes.ok) { const cur = await getRes.json(); sha = cur.sha || null; }
+      else if (getRes.status !== 404) throw new Error("get " + getRes.status);
+      const body = { message: "Sync Mak roster", content: btoa(unescape(encodeURIComponent(jsonText))) };
+      if (sha) body.sha = sha;
+      const putRes = await fetch(api, { method: "PUT", headers, body: JSON.stringify(body) });
+      if (!putRes.ok) throw new Error("put " + putRes.status);
+    }
+    async function syncMyRoster(manual) {
+      if (!isRosterAdmin()) return;
+      const payload = buildMyRosterPayload();
+      const jsonText = JSON.stringify(payload, null, 2);
+      const hash = await rosterHash(JSON.stringify(payload.roster));
+      let token = localStorage.getItem(ROSTER_SYNC_KEY) || "";
+      if (!token) {
+        if (!manual) return;
+        token = (prompt("第一次自動同步：請貼上只限 mak-roster-private 私人倉庫嘅 GitHub 鎖匙（只會存喺呢部電話，唔好傳俾任何人）。\n取消就會改為複製更表文字。") || "").trim();
+        if (!token) {
+          const copied = await copyRosterFallback(jsonText);
+          alert(copied ? "✅ 已複製成份更表，返去貼俾翔陽就得" : "⚠️ 複製唔到，請再撳一次試吓");
+          return;
+        }
+        localStorage.setItem(ROSTER_SYNC_KEY, token);
+      }
+      if (!manual && localStorage.getItem(ROSTER_SYNC_HASH) === hash) return;
+      try {
+        await pushRosterToPrivateRepo(token, jsonText);
+        localStorage.setItem(ROSTER_SYNC_HASH, hash);
+        if (manual) alert("✅ 更表已自動同步，唔使再貼俾翔陽啦");
       } catch (e) {
-        // 後備方法：用隱藏文字框複製
-        try {
-          const ta = document.createElement("textarea");
-          ta.value = jsonText;
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.focus();
-          ta.select();
-          ta.setSelectionRange(0, ta.value.length);
-          copied = document.execCommand("copy");
-          ta.remove();
-        } catch (e2) { copied = false; }
+        if (manual) {
+          const copied = await copyRosterFallback(jsonText);
+          alert("⚠️ 自動同步唔到（鎖匙可能過期或者未揀啱倉庫）。" + (copied ? "已改為複製成份更表，可以貼俾翔陽。" : "請檢查鎖匙再試。"));
+        }
       }
-      if (copied) {
-        alert("✅ 已複製成份更表，返去貼俾翔陽就得");
-      } else {
-        alert("⚠️ 複製唔到，請再撳一次「匯出更表」試吓");
-      }
-    };
+    }
+    window.exportMyRoster = () => syncMyRoster(true);
+    window.__rosterAutoSync = () => { setTimeout(() => syncMyRoster(false), 1500); };
 
     function renderUnifiedCalendar() {
       const datePicker = document.getElementById("headerDatePicker");
