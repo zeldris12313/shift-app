@@ -2,140 +2,331 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PHARMACY DUTY ROTA 實體更表推算與調更</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#f4efe6">
+  <title>實體更表模擬與調更 - 個人一體化更期系統</title>
+  <link rel="manifest" href="manifest.json">
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <style>
-    :root {
-      --primary: #2c3e50;
-      --accent: #2980b9;
-      --highlight: #e67e22;
-      --bg: #f6f3ee;
-      --card-bg: #fdfbf7;
-      --border-color: #dcd3c9;
-    }
     * { box-sizing: border-box; }
+    html, body {
+      overscroll-behavior-x: none;
+    }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background: var(--bg);
-      color: #333;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f4efe6;
       margin: 0;
-      padding: 10px;
+      padding: 10px 8px 36px;
+      color: #1e293b;
     }
     .container {
-      max-width: 900px;
+      max-width: 980px;
       margin: 0 auto;
-      background: var(--card-bg);
+      background: #faf6ee;
       padding: 12px;
-      border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      border-radius: 12px;
+      border: 1px solid #e7decb;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
     }
-    .btn {
-      cursor: pointer;
-      border: none;
-      border-radius: 4px;
-      padding: 6px 12px;
-      font-size: 0.82rem;
-      font-weight: bold;
-      transition: opacity 0.2s;
-    }
-    .btn:active { opacity: 0.8; }
-    .btn-primary { background: var(--accent); color: white; }
-    .btn-warning { background: #d35400; color: white; }
-    .btn-purple { background: #8e44ad; color: white; }
 
+    /* 頂部四格一橫行導覽列 */
+    .top-nav-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      background: #f5efe4;
+      padding: 5px;
+      border-radius: 10px;
+      border: 1px solid #e5dcc9;
+      margin-bottom: 10px;
+    }
+    .top-nav-row a {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px 3px;
+      border-radius: 7px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-decoration: none;
+      background: #fdfaf3;
+      color: #475569;
+      border: 1px solid #d9cfb9;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+    .top-nav-row a.nav-active {
+      background: #e67e22;
+      color: #fff;
+      border-color: #e67e22;
+    }
+
+    /* 控制按鈕 */
+    .btn {
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.8rem;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: #1f4e78; color: #fff; }
+    .btn-warning { background: #e67e22; color: #fff; }
+    .btn-purple { background: #6b46c1; color: #fff; }
+    .btn-teal { background: #0f766e; color: #fff; }
+    .btn-amber { background: #d97706; color: #fff; }
+    .btn-ghost { background: #e2e8f0; color: #334155; }
+    .btn-danger { background: #dc2626; color: #fff; }
+
+    /* 卡片區塊 */
+    .card-box {
+      background: #fdfaf3;
+      border: 1px solid #e5dcc9;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    }
+    .admin-box {
+      display: none;
+      background: #fff7ed;
+      border: 1.5px solid #fdba74;
+      border-radius: 10px;
+      padding: 9px 11px;
+      margin-bottom: 10px;
+    }
+    .admin-box.visible { display: block; }
+
+    /* 實體 ROTA 表格 */
     .rota-wrapper {
+      border: 2px solid #334155;
+      background: #fff;
       overflow-x: auto;
-      border: 1.5px solid #2c3e50;
-      background: #ffffff;
-      margin-top: 6px;
-      position: relative;
+      margin-top: 8px;
+      border-radius: 6px;
+      -webkit-overflow-scrolling: touch;
     }
     .rota-header-title {
       text-align: center;
-      font-weight: 900;
-      font-size: 1.15rem;
-      letter-spacing: 1px;
-      padding-top: 8px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.8px;
+      padding: 7px 0 2px;
       margin: 0;
-      color: #000;
+      color: #0f172a;
+      font-family: "Times New Roman", Times, serif;
     }
     .rota-header-sub {
       text-align: center;
-      font-weight: bold;
-      font-size: 0.95rem;
+      font-weight: 700;
+      font-size: 0.85rem;
       padding-bottom: 6px;
-      margin: 0;
-      color: #333;
+      border-bottom: 2px solid #334155;
+      color: #1e293b;
+      font-family: "Times New Roman", Times, serif;
     }
     .rota-table {
       width: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
-      font-size: 0.82rem;
-      text-align: center;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      min-width: 560px;
     }
     .rota-table th, .rota-table td {
-      border-right: 1px solid #7f8c8d;
-      border-bottom: 1px solid #7f8c8d;
-      padding: 5px 3px;
-      white-space: nowrap;
-      background-clip: padding-box;
+      border: 1px solid #475569;
+      text-align: center;
+      padding: 5px 4px;
+      height: 30px;
     }
     .rota-table th {
-      background: #ede6dc;
-      color: #000;
-      font-weight: bold;
-      font-size: 0.8rem;
-      border-top: 1px solid #7f8c8d;
+      background: #e9e4d8;
+      font-weight: 800;
+      color: #1e293b;
+      font-size: 0.74rem;
     }
     .name-col {
-      width: 90px;
-      min-width: 85px;
-      max-width: 95px;
-      text-align: left;
-      padding-left: 6px !important;
-      font-weight: bold;
+      text-align: left !important;
+      font-weight: 700;
+      padding-left: 7px !important;
+      padding-right: 6px !important;
+      min-width: 126px;
+      background: #fdfbf6;
+      color: #0f172a;
       position: sticky;
       left: 0;
-      background: #f7f3ec !important;
-      z-index: 5;
-      box-shadow: 2px 0 4px rgba(0,0,0,0.1);
-      border-left: 1px solid #7f8c8d;
+      z-index: 2;
+      border-right: 2px solid #334155 !important;
     }
     th.name-col {
-      z-index: 6;
-      background: #e5ded3 !important;
+      background: #e2dcd0;
+      z-index: 3;
     }
     .name-input {
-      width: 100%;
-      border: 1px solid #cbd5e1;
-      border-radius: 3px;
-      padding: 2px 4px;
-      font-size: 0.8rem;
-      font-weight: bold;
+      width: 112px;
+      padding: 3px 5px;
+      font-size: 0.76rem;
+      border: 1px solid #3b82f6;
+      border-radius: 4px;
+      font-weight: 700;
       background: #fff;
+      color: #0f172a;
     }
+
+    /* 更期顏色 */
+    .shift-w { color: #dc2626; font-weight: 800; }
+    .shift-p { color: #2563eb; font-weight: 700; }
+    .shift-n { color: #7c3aed; font-weight: 800; }
     .col-highlight {
       background-color: #fef9c3 !important;
-      border-left: 2.5px solid #eab308 !important;
-      border-right: 2.5px solid #eab308 !important;
+      border-left: 2px solid #d97706 !important;
+      border-right: 2px solid #d97706 !important;
     }
-    th.col-highlight {
-      background-color: #fef08a !important;
-      border-top: 2.5px solid #eab308 !important;
+    .my-row-highlight td:not(.name-col) {
+      background-color: #fffbeb;
     }
-    .shift-w { color: #e74c3c; font-weight: bold; }
-    .shift-p { color: #2980b9; font-weight: bold; }
-    .shift-n { color: #8e44ad; font-weight: bold; }
-    .my-row-highlight {
-      background: #e0f2fe;
+    .my-row-highlight td.name-col {
+      background-color: #fef3c7 !important;
+      color: #92400e !important;
     }
+
+    /* 大假／離位人員提示色（保留原本行次滾動，只變色標示已不在原位） */
+    tr.al-away-row td.name-col {
+      background-color: #ede9fe !important;
+      color: #5b21b6 !important;
+      box-shadow: inset 3px 0 0 #7c3aed;
+    }
+    tr.al-away-row td:not(.name-col) {
+      background-color: #faf5ff;
+      color: #6b7280;
+    }
+    tr.al-pending-row td.name-col {
+      background-color: #fef3c7 !important;
+      color: #92400e !important;
+      box-shadow: inset 3px 0 0 #d97706;
+    }
+    .al-tag {
+      display: inline-block;
+      font-size: 0.63rem;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 999px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .al-tag-confirmed {
+      background: #7c3aed;
+      color: #fff;
+    }
+    .al-tag-pending {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px dashed #d97706;
+    }
+    .al-name-strike {
+      text-decoration: line-through;
+      opacity: 0.85;
+    }
+
+    .al-summary-box {
+      margin-top: 9px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      font-size: 0.76rem;
+      color: #4c1d95;
+      line-height: 1.5;
+    }
+
+    /* 彈窗 Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      z-index: 9990;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fdfaf3;
+      border: 1px solid #e5dcc9;
+      border-radius: 13px;
+      width: 100%;
+      max-width: 460px;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+    .ocr-row-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 6px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      margin-bottom: 5px;
+    }
+    .ocr-row-idx {
+      width: 22px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 0.74rem;
+      color: #475569;
+      flex-shrink: 0;
+    }
+    .ocr-row-item input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .ocr-move-btn {
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      border-radius: 5px;
+      padding: 3px 7px;
+      font-size: 0.72rem;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .toast-bar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      z-index: 9999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .toast-bar.show { opacity: 1; }
   </style>
 
-  <!-- Firebase SDK -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+    import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -149,10 +340,18 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
+    let auth;
+    try {
+      auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+    } catch (e) {
+      auth = getAuth(app);
+    }
     const db = getFirestore(app);
+    const ADMIN_USERNAME = "zeldris12313";
 
-    // 完整 6 個組別的班次資料 (包含修正後的 2組 標準數據)
+    // =========================================================
+    // 1. 完整 6 個組別班次模板 + 管理員固定基準週（14/12/2026 起）
+    // =========================================================
     const ROSTERS = {
       group2: {
         name: "2組 (12行)",
@@ -250,7 +449,6 @@
     };
 
     const ANCHOR_DATE = new Date(2026, 0, 5); // 2026-01-05 Monday
-
     function getAbsoluteWeekIndex(dateObj) {
       const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
       const day = d.getDay();
@@ -259,191 +457,441 @@
       monday.setDate(d.getDate() + diffToMon);
       return Math.round((monday.getTime() - ANCHOR_DATE.getTime()) / (7 * 24 * 60 * 60 * 1000));
     }
-
     function getMondayOfWeek(absIndex) {
       const monday = new Date(ANCHOR_DATE);
       monday.setDate(ANCHOR_DATE.getDate() + absIndex * 7);
       return monday;
     }
 
-    // 狀態存儲
-    let currentUser = null;
-    let isLocked = true;
-    let selectedGroup = "group3";
-    let baseAbsWeek = getAbsoluteWeekIndex(new Date()); 
-    let currentViewAbsWeek = baseAbsWeek;
-    let myBaseRow = 14;
-    const MY_LABEL = "自己";
-    let colleagueNames = [];
-    let groupColleaguesMap = {}; // 記憶各組名單
+    const DEFAULT_BASE_ABS = getAbsoluteWeekIndex(new Date(2026, 11, 14)); // 49 (14/12/2026 - 20/12/2026)
 
-    let highlightDayIdx = null;
-
-    // 更新行數下拉選單
-    function updateRowSelectOptions() {
-      const total = ROSTERS[selectedGroup].totalRows;
-      const sel = document.getElementById("mySelfRow");
-      if (!sel) return;
-      sel.innerHTML = "";
-      if (myBaseRow > total) myBaseRow = total;
-      for (let r = 1; r <= total; r++) {
-        sel.innerHTML += `<option value="${r}" ${r === myBaseRow ? 'selected' : ''}>第 ${r} 行</option>`;
+    // 管理員預設固定週（14/12/2026 - 20/12/2026）各組真實人員順序
+    const DEFAULT_ADMIN_ANCHORS = {
+      absWeek: DEFAULT_BASE_ABS,
+      onLeave: ["Deng Ho Him", "So Tony", "Chan Ka Wing", "Choi Wang Chung", "Chan Ka Po", "Wong Kwan Ming"],
+      groups: {
+        groupPharm: [
+          "Ho Wing Him", "Li Wai Chun", "Lam Chi Tak", "Kwong Kwing Chung",
+          "Tam Weng Heng", "Lam Tsz Yin", "Tou Wai Kio", "Yeong Chung Yan",
+          "Jiang Yizhen", "Ho Chun Man", "Lee Hau Yin", "Kei Hoi Wing",
+          "Wong Chun", "Ng Ka Wing"
+        ],
+        groupSenior: [
+          "Leung Po Kuen", "Chan Pui Shan", "So Man Wai",
+          "Lam Sze Wan", "Tam Wai Kin", "Au Lai Ping"
+        ],
+        groupCell: [
+          "Fong Pik Lin", "Wu Yuen Ni", "Ngan Lai Shan",
+          "Ip Ka Chun", "Lee Chi Sik", "Chang Chung Man"
+        ],
+        group3: [
+          "Yuen Mei I", "Mak Ho Ka", "Ching Chui Yee", "Ku Ki Yiu",
+          "Tam Yuen Kam", "Leung Wing Yee", "Kwong Wai Yuen", "Chan Ka Him",
+          "Lai Ming Yan", "Wong Shun Shing", "Chum Chiu Tung", "Ng Sze Hoi",
+          "Mak Siu Hong", "Chan Sin Man"
+        ],
+        group2: [
+          "Kwong Wai Nam", "Chow Yuen Man", "Cheng Mun Yin", "So Wai Ling",
+          "Lai Tsz", "Cheung Yuk Yee", "Che Wai Ip", "Wong Ka Yan",
+          "Yeung Chi Shing", "Yip Ka Sin", "Cheng Hiu Chui", "Lau Yip Shing"
+        ],
+        group4: [
+          "Choi Ming Yeung", "Ching Wing Han", "Law Chi Hong",
+          "Yeung Tsz Wing", "Chu Tsun Kai"
+        ]
       }
+    };
+
+    // 全體 67 位標準人名庫（供影相 OCR 模糊配對及大假表對照）
+    const KNOWN_COLLEAGUES = [
+      "Deng Ho Him", "Yuen Ho Ching", "Ho Chun Man", "Ho Wing Him", "Jiang Yizhen",
+      "Kei Hoi Wing", "Kwong Kwing Chung", "Lam Chi Tak", "Lam Tsz Yin", "Lee Hau Yin",
+      "Li Wai Chun", "Luk Siu Hung", "Ng Ka Wing", "So Tony", "Tam Weng Heng",
+      "Tou Wai Kio", "Wong Chun", "Yeong Chung Yan",
+      "Au Lai Ping", "Chan Pui Shan", "Ip Fong Fong", "Lam Sze Wan", "Leung Po Kuen",
+      "So Man Wai", "Tam Wai Kin", "Wong Ying Fai",
+      "Cheng Hiu Chui", "Cheung Yuk Yee", "Ching Chui Yee", "Choi Wang Chung", "Fong Pik Lin",
+      "Ip Ka Chun", "Lai Tsz", "Lau Yip Shing", "Ngan Lai Shan", "Wu Yuen Ni",
+      "Yeung Chi Shing", "Yip Ka Sin",
+      "Chang Chung Man", "Che Wai Ip", "Cheng Mun Yin", "Ching Wing Han", "Chow Yuen Man",
+      "Kwong Wai Nam", "So Wai Ling", "Wong Ka Yan", "Wong Shun Shing",
+      "Chan Ka Him", "Chan Ka Po", "Chan Ka Wing", "Chan Sin Man", "Chum Chiu Tung",
+      "Ku Ki Yiu", "Kwong Wai Yuen", "Lai Ming Yan", "Lee Chi Sik", "Leung Wing Yee",
+      "Mak Ho Ka", "Mak Siu Hong", "Ng Sze Hoi", "Tam Yuen Kam", "Wong Kwan Ming", "Yuen Mei I",
+      "Choi Ming Yeung", "Chu Tsun Kai", "Law Chi Hong", "Yeung Tsz Wing"
+    ];
+
+    // 常見簡稱／縮寫對照表（方便同事手打簡稱或 OCR 辨識時一樣連到大假表）
+    const SHORT_ALIAS_MAP = {
+      ckm: "Chan Ka Him", lmy: "Lai Ming Yan", wss: "Wong Shun Shing", cct: "Chum Chiu Tung",
+      nsh: "Ng Sze Hoi", mak: "Mak Siu Hong", csm: "Chan Sin Man", ymi: "Yuen Mei I",
+      mhk: "Mak Ho Ka", ccy: "Ching Chui Yee", ku: "Ku Ki Yiu", kky: "Ku Ki Yiu",
+      ty: "Tam Yuen Kam", tyk: "Tam Yuen Kam", lwy: "Leung Wing Yee", kwy: "Kwong Wai Yuen",
+      ckh: "Chan Ka Him", ckp: "Chan Ka Po", ckw: "Chan Ka Wing", wkm: "Wong Kwan Ming",
+      lcs: "Lee Chi Sik", kwn: "Kwong Wai Nam", cym: "Chow Yuen Man", cmy: "Cheng Mun Yin",
+      swl: "So Wai Ling", lt: "Lai Tsz", cyy: "Cheung Yuk Yee", cwi: "Che Wai Ip",
+      wky: "Wong Ka Yan", ycs: "Yeung Chi Shing", yks: "Yip Ka Sin", chc: "Cheng Hiu Chui",
+      lys: "Lau Yip Shing", ccm: "Chang Chung Man", cwh: "Ching Wing Han", lch: "Law Chi Hong",
+      ytw: "Yeung Tsz Wing", ctk: "Chu Tsun Kai", fpl: "Fong Pik Lin", wyn: "Wu Yuen Ni",
+      nls: "Ngan Lai Shan", ikc: "Ip Ka Chun", cwc: "Choi Wang Chung", lpk: "Leung Po Kuen",
+      cps: "Chan Pui Shan", smw: "So Man Wai", lsw: "Lam Sze Wan", twk: "Tam Wai Kin",
+      alp: "Au Lai Ping", iff: "Ip Fong Fong", wyf: "Wong Ying Fai",
+      dhh: "Deng Ho Him", yhc: "Yuen Ho Ching", hcm: "Ho Chun Man", hwh: "Ho Wing Him",
+      jyz: "Jiang Yizhen", khw: "Kei Hoi Wing", kkc: "Kwong Kwing Chung", lct: "Lam Chi Tak",
+      lty: "Lam Tsz Yin", lhy: "Lee Hau Yin", lwc: "Li Wai Chun", lsh: "Luk Siu Hung",
+      nkw: "Ng Ka Wing", st: "So Tony", twh: "Tam Weng Heng", wc: "Wong Chun", ycy: "Yeong Chung Yan"
+    };
+
+    // =========================================================
+    // 2. 大假表資料與週次對照（同 calc.html / index1.html 完全一致）
+    // =========================================================
+    const YEAR_WEEKS_CACHE_KEY = "year_weeks_config_v1";
+    let yearWeeksConfig = { "2026": 52, "2027": 53, "2028": 52, "2029": 52, "2030": 52 };
+    try {
+      const cyw = JSON.parse(localStorage.getItem(YEAR_WEEKS_CACHE_KEY) || "null");
+      if (cyw && typeof cyw === "object") yearWeeksConfig = { ...yearWeeksConfig, ...cyw };
+    } catch (e) {}
+
+    function getWeeksInYear(y) {
+      return parseInt(yearWeeksConfig[String(y)], 10) === 53 ? 53 : 52;
     }
 
-    function initDefaultData() {
-      const total = ROSTERS[selectedGroup].totalRows;
-      if (groupColleaguesMap[selectedGroup] && groupColleaguesMap[selectedGroup].length === total) {
-        colleagueNames = [...groupColleaguesMap[selectedGroup]];
+    function getYearWeekFromAbsIndex(absIndex) {
+      let year = 2026;
+      let startAbs = -1;
+      if (absIndex >= startAbs) {
+        while (absIndex >= startAbs + getWeeksInYear(year)) {
+          startAbs += getWeeksInYear(year);
+          year++;
+        }
       } else {
-        colleagueNames = Array(total).fill("");
-        for (let i = 0; i < total; i++) {
-          if (i === myBaseRow - 1) {
-            colleagueNames[i] = MY_LABEL;
-          } else {
-            colleagueNames[i] = String.fromCharCode(65 + i);
+        while (absIndex < startAbs) {
+          year--;
+          startAbs -= getWeeksInYear(year);
+        }
+      }
+      return { year, weekNum: (absIndex - startAbs) + 1 };
+    }
+
+    let leaveTableData = null;
+    const LT_CACHE_KEY = "annual_leave_2026_27_final_r2";
+    try {
+      const ltRaw = localStorage.getItem(LT_CACHE_KEY);
+      if (ltRaw) leaveTableData = JSON.parse(ltRaw);
+    } catch (e) {}
+
+    // 把人名標準化（支援全名、Chan K P 簡稱、Ymi 等縮寫）
+    function resolveCanonicalName(rawName) {
+      const raw = String(rawName || "").trim();
+      if (!raw) return "";
+      const low = raw.toLowerCase().replace(/\s+/g, " ");
+      if (SHORT_ALIAS_MAP[low]) return SHORT_ALIAS_MAP[low];
+
+      // Exact full name
+      const exact = KNOWN_COLLEAGUES.find(n => n.toLowerCase() === low);
+      if (exact) return exact;
+
+      // Match "Surname X Y" (e.g. "Yuen M I")
+      const parts = low.split(" ");
+      if (parts.length >= 2) {
+        const sur = parts[0];
+        const inits = parts.slice(1).map(p => p[0]).join("");
+        const hit = KNOWN_COLLEAGUES.find(n => {
+          const np = n.toLowerCase().split(" ");
+          return np[0] === sur && np.slice(1).map(p => p[0]).join("") === inits;
+        });
+        if (hit) return hit;
+      }
+      return "";
+    }
+
+    // 查詢某位同事喺指定 absWeek 的大假狀態：'confirmed' | 'pending' | null
+    function getLeaveStatusForPerson(name, absWeek, checkpointOnLeave) {
+      const canon = resolveCanonicalName(name);
+      const lowName = String(name || "").trim().toLowerCase();
+
+      // 1. 先檢查相片/手動標記的當週 ON-LEAVE 名單
+      if (Array.isArray(checkpointOnLeave) && checkpointOnLeave.length > 0) {
+        const hitOnLeave = checkpointOnLeave.some(ol => {
+          const olCanon = resolveCanonicalName(ol);
+          return (canon && olCanon && canon === olCanon) || ol.toLowerCase() === lowName;
+        });
+        if (hitOnLeave) return { status: "confirmed", source: "ON-LEAVE" };
+      }
+
+      // 2. 查雲端／本地大假表（2027 年 W1–W53）
+      if (leaveTableData && Array.isArray(leaveTableData.sections)) {
+        const yw = getYearWeekFromAbsIndex(absWeek);
+        if (yw.year === 2027 && canon) {
+          for (const sec of leaveTableData.sections) {
+            for (const m of (sec.members || [])) {
+              if (m.name.toLowerCase() === canon.toLowerCase()) {
+                if ((m.must || []).includes(yw.weekNum)) return { status: "confirmed", source: `W${yw.weekNum} 必放` };
+                if ((m.ticks || []).includes(yw.weekNum)) return { status: "confirmed", source: `W${yw.weekNum} 大假` };
+                if ((m.pending || []).includes(yw.weekNum)) return { status: "pending", source: `W${yw.weekNum} 待抽` };
+              }
+            }
           }
         }
-        groupColleaguesMap[selectedGroup] = [...colleagueNames];
       }
+      return null;
+    }
+
+    // =========================================================
+    // 3. 狀態存儲與「分段週期 Checkpoints」（後調不影響前週）
+    // =========================================================
+    let currentUser = null;
+    let isAdmin = false;
+    let isLocked = true;
+    let selectedGroup = "group3";
+    let currentViewAbsWeek = getAbsoluteWeekIndex(new Date());
+    let highlightDayIdx = null;
+    let mySelfCanonicalName = ""; // 自己係邊位同事（會用📍標示）
+    let adminAnchors = JSON.parse(JSON.stringify(DEFAULT_ADMIN_ANCHORS));
+
+    // groupCheckpoints[grp] = [ { absWeek: 49, names: [...], onLeave: [...], source: 'admin'|'ocr'|'manual' }, ... ]
+    let groupCheckpoints = {};
+
+    function showToast(msg) {
+      const el = document.getElementById("swapToast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__swapToastT);
+      window.__swapToastT = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function ensureGroupCheckpoints(grp) {
+      const total = ROSTERS[grp].totalRows;
+      if (!Array.isArray(groupCheckpoints[grp]) || groupCheckpoints[grp].length === 0) {
+        const defNames = (adminAnchors.groups && adminAnchors.groups[grp]) ? adminAnchors.groups[grp] : Array.from({ length: total }, (_, i) => String.fromCharCode(65 + i));
+        groupCheckpoints[grp] = [{
+          absWeek: adminAnchors.absWeek ?? DEFAULT_BASE_ABS,
+          names: [...defNames],
+          onLeave: [...(adminAnchors.onLeave || [])],
+          source: "admin"
+        }];
+      }
+      groupCheckpoints[grp].sort((a, b) => a.absWeek - b.absWeek);
+    }
+
+    // 找出適用於 viewAbs 的最近 Checkpoint（absWeek <= viewAbs 中最大者；若全大於 viewAbs 則取最早一個）
+    function getActiveCheckpoint(grp, viewAbs) {
+      ensureGroupCheckpoints(grp);
+      const list = groupCheckpoints[grp];
+      let chosen = list[0];
+      for (const cp of list) {
+        if (cp.absWeek <= viewAbs) chosen = cp;
+      }
+      return chosen;
+    }
+
+    // 儲存／覆寫指定 absWeek 的 Checkpoint（唔會影響較早週次的 Checkpoints！）
+    function upsertCheckpoint(grp, absWeek, names, onLeave, source) {
+      ensureGroupCheckpoints(grp);
+      const list = groupCheckpoints[grp];
+      const idx = list.findIndex(cp => cp.absWeek === absWeek);
+      const entry = {
+        absWeek,
+        names: [...names],
+        onLeave: [...(onLeave || [])],
+        source: source || "manual"
+      };
+      if (idx !== -1) list[idx] = entry;
+      else list.push(entry);
+      list.sort((a, b) => a.absWeek - b.absWeek);
+    }
+
+    function formatDateDMY(dt) {
+      return `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}`;
+    }
+
+    function getWeekRangeLabel(absWeek) {
+      const mon = getMondayOfWeek(absWeek);
+      const sun = new Date(mon);
+      sun.setDate(sun.getDate() + 6);
+      return `${formatDateDMY(mon)} - ${formatDateDMY(sun)}`;
     }
 
     async function autoSaveData() {
-      if (colleagueNames && colleagueNames.length === ROSTERS[selectedGroup].totalRows) {
-        groupColleaguesMap[selectedGroup] = [...colleagueNames];
-      }
-
-      const dataToSave = {
+      const payload = {
         isLocked,
         selectedGroup,
-        baseAbsWeek,
-        myBaseRow,
-        colleagueNames,
-        groupColleaguesMap
+        mySelfCanonicalName,
+        groupCheckpoints
       };
-      localStorage.setItem("swap_rota_data", JSON.stringify(dataToSave));
+      try {
+        localStorage.setItem("swap_rota_data_v2", JSON.stringify(payload));
+      } catch (e) {}
 
       if (currentUser) {
         try {
-          await setDoc(doc(db, "users", currentUser.uid, "swap_config", "main"), dataToSave);
+          await setDoc(doc(db, "users", currentUser.uid, "swap_config", "main"), payload);
         } catch (e) {
-          console.error("雲端自動儲存出錯:", e);
+          console.warn("雲端儲存失敗:", e);
         }
       }
     }
 
-    async function loadSavedData() {
-      const local = localStorage.getItem("swap_rota_data");
-      if (local) {
-        try {
-          const parsed = JSON.parse(local);
-          isLocked = parsed.isLocked ?? true;
-          selectedGroup = parsed.selectedGroup || "group3";
-          baseAbsWeek = (parsed.baseAbsWeek !== undefined) ? parsed.baseAbsWeek : getAbsoluteWeekIndex(new Date());
-          myBaseRow = parsed.myBaseRow || 14;
-          if (parsed.groupColleaguesMap) groupColleaguesMap = parsed.groupColleaguesMap;
-          if (Array.isArray(parsed.colleagueNames)) colleagueNames = parsed.colleagueNames;
-        } catch(e){}
-      }
+    async function loadAllData() {
+      // 1. 讀手機緩存
+      try {
+        const localV2 = localStorage.getItem("swap_rota_data_v2");
+        if (localV2) {
+          const p = JSON.parse(localV2);
+          isLocked = p.isLocked ?? true;
+          selectedGroup = p.selectedGroup || "group3";
+          mySelfCanonicalName = p.mySelfCanonicalName || "";
+          if (p.groupCheckpoints) groupCheckpoints = p.groupCheckpoints;
+        }
+      } catch (e) {}
 
-      if (currentUser) {
-        try {
-          const snap = await getDoc(doc(db, "users", currentUser.uid, "swap_config", "main"));
-          if (snap.exists()) {
-            const d = snap.data();
-            isLocked = d.isLocked ?? isLocked;
-            selectedGroup = d.selectedGroup || selectedGroup;
-            baseAbsWeek = (d.baseAbsWeek !== undefined) ? d.baseAbsWeek : baseAbsWeek;
-            myBaseRow = d.myBaseRow || myBaseRow;
-            if (d.groupColleaguesMap) groupColleaguesMap = d.groupColleaguesMap;
-            if (Array.isArray(d.colleagueNames)) colleagueNames = d.colleagueNames;
-          }
-        } catch(e){}
-      }
+      // 2. 讀雲端設定（管理員基準週 + 大假表 + 週數設定 + 個人設定）
+      try {
+        const [adminSnap, ltSnap, ywcSnap, userSnap] = await Promise.all([
+          getDoc(doc(db, "system_meta", "swap_admin_anchors")).catch(() => null),
+          getDoc(doc(db, "system_meta", LT_CACHE_KEY)).catch(() => null),
+          getDoc(doc(db, "system_meta", "year_weeks_config")).catch(() => null),
+          currentUser ? getDoc(doc(db, "users", currentUser.uid, "swap_config", "main")).catch(() => null) : Promise.resolve(null)
+        ]);
+
+        if (adminSnap && adminSnap.exists() && adminSnap.data()?.groups) {
+          adminAnchors = adminSnap.data();
+          // 更新各組還沒有個人自訂時之預設基準
+          Object.keys(ROSTERS).forEach(g => {
+            if (groupCheckpoints[g] && groupCheckpoints[g].length === 1 && groupCheckpoints[g][0].source === "admin" && adminAnchors.groups[g]) {
+              groupCheckpoints[g][0] = {
+                absWeek: adminAnchors.absWeek ?? DEFAULT_BASE_ABS,
+                names: [...adminAnchors.groups[g]],
+                onLeave: [...(adminAnchors.onLeave || [])],
+                source: "admin"
+              };
+            }
+          });
+        }
+        if (ltSnap && ltSnap.exists() && Array.isArray(ltSnap.data()?.sections)) {
+          leaveTableData = ltSnap.data();
+          try { localStorage.setItem(LT_CACHE_KEY, JSON.stringify(leaveTableData)); } catch (e) {}
+        }
+        if (ywcSnap && ywcSnap.exists() && ywcSnap.data()?.config) {
+          yearWeeksConfig = { ...yearWeeksConfig, ...ywcSnap.data().config };
+          try { localStorage.setItem(YEAR_WEEKS_CACHE_KEY, JSON.stringify(yearWeeksConfig)); } catch (e) {}
+        }
+        if (userSnap && userSnap.exists()) {
+          const d = userSnap.data();
+          isLocked = d.isLocked ?? isLocked;
+          selectedGroup = d.selectedGroup || selectedGroup;
+          mySelfCanonicalName = d.mySelfCanonicalName ?? mySelfCanonicalName;
+          if (d.groupCheckpoints) groupCheckpoints = d.groupCheckpoints;
+        }
+      } catch (e) {}
 
       const grpSel = document.getElementById("groupSelect");
       if (grpSel) grpSel.value = selectedGroup;
-
-      updateRowSelectOptions();
-      const total = ROSTERS[selectedGroup].totalRows;
-
-      if (!groupColleaguesMap[selectedGroup] || groupColleaguesMap[selectedGroup].length !== total) {
-        initDefaultData();
-      } else {
-        colleagueNames = [...groupColleaguesMap[selectedGroup]];
-      }
-
-      // 載入時預設跳到今日真實週
-      currentViewAbsWeek = getAbsoluteWeekIndex(new Date());
-      const now = new Date();
-      const day = now.getDay();
-      highlightDayIdx = (day === 0) ? 6 : day - 1;
-
+      populateMySelfSelect();
       renderUI();
     }
 
+    function populateMySelfSelect() {
+      const sel = document.getElementById("mySelfSelect");
+      if (!sel) return;
+      const cp = getActiveCheckpoint(selectedGroup, currentViewAbsWeek);
+      const opts = ['<option value="">-- 不標示 --</option>'];
+      cp.names.forEach(nm => {
+        const canon = resolveCanonicalName(nm) || nm;
+        const selected = (mySelfCanonicalName && canon.toLowerCase() === mySelfCanonicalName.toLowerCase()) ? "selected" : "";
+        opts.push(`<option value="${canon}" ${selected}>${nm}</option>`);
+      });
+      sel.innerHTML = opts.join("");
+    }
+
+    // =========================================================
+    // 4. 渲染主介面（含大假離位變色 ＋ 分段基準提示）
+    // =========================================================
     function renderUI() {
       const lockBtn = document.getElementById("toggleLockBtn");
       const lockNotice = document.getElementById("lockNotice");
       if (isLocked) {
-        lockBtn.innerHTML = "🔒 已鎖定名單 (點擊解鎖)";
+        lockBtn.innerHTML = "🔒 已鎖定名單（點擊手動微調）";
         lockBtn.className = "btn btn-primary";
-        lockNotice.innerText = "✅ 人名已鎖死：左右翻週時，同事名單會自動跟隨輪班週期順序滾動！";
-        lockNotice.style.color = "#27ae60";
+        lockNotice.innerText = "✅ 名單已鎖定：翻週時依目前基準順著滾動，並自動比對大假表標示離位同事。";
+        lockNotice.style.color = "#15803d";
       } else {
-        lockBtn.innerHTML = "🔓 已解鎖編輯 (點擊鎖定)";
+        lockBtn.innerHTML = "🔓 手動微調中（點擊儲存並鎖定）";
         lockBtn.className = "btn btn-warning";
-        lockNotice.innerText = "⚠️ 人名已解鎖：可自由修改名單。在此模式下翻週人名不會自動滾動。";
-        lockNotice.style.color = "#d35400";
+        lockNotice.innerText = "⚠️ 正在微調本週順序：改完按鎖定會將新順序套用於本週及之後（不影響之前週次）。";
+        lockNotice.style.color = "#b45309";
       }
 
-      const weekDiff = currentViewAbsWeek - baseAbsWeek;
+      const cp = getActiveCheckpoint(selectedGroup, currentViewAbsWeek);
+      const weekDiff = currentViewAbsWeek - cp.absWeek;
       const currentMon = getMondayOfWeek(currentViewAbsWeek);
-
-      const monStr = formatDateShort(currentMon);
       const sunDate = new Date(currentMon);
       sunDate.setDate(sunDate.getDate() + 6);
-      const sunStr = formatDateShort(sunDate);
 
-      document.getElementById("rotaDateTitle").innerText = `${monStr} - ${sunStr}`;
+      const yw = getYearWeekFromAbsIndex(currentViewAbsWeek);
+      const wkBadge = (yw.year >= 2027) ? `（${yw.year}年 W${yw.weekNum}）` : "";
+      document.getElementById("rotaDateTitle").innerText = `${formatDateDMY(currentMon)} - ${formatDateDMY(sunDate)} ${wkBadge}`;
+
+      // 顯示目前使用的 Checkpoint 基準提示
+      const cpInfoEl = document.getElementById("checkpointInfoBar");
+      if (cpInfoEl) {
+        const srcLabel = cp.source === "admin" ? "管理員固定基準" : (cp.source === "ocr" ? "影相辨識基準" : "手動調整基準");
+        const hasCustom = groupCheckpoints[selectedGroup].length > 1 && cp.absWeek !== (adminAnchors.absWeek ?? DEFAULT_BASE_ABS);
+        cpInfoEl.innerHTML = `📌 目前推算基準：<b>${getWeekRangeLabel(cp.absWeek)}</b>（${srcLabel}）` +
+          (hasCustom ? ` <button type="button" onclick="deleteActiveCheckpoint()" style="margin-left:6px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-size:0.7rem;font-weight:700;cursor:pointer;">撤銷此基準</button>` : "");
+      }
 
       for (let d = 0; d < 7; d++) {
         const curD = new Date(currentMon);
         curD.setDate(curD.getDate() + d);
         const dateSpan = document.getElementById(`dayHeaderDate_${d}`);
-        if (dateSpan) dateSpan.innerText = formatDateShort(curD);
+        if (dateSpan) dateSpan.innerText = `${String(curD.getDate()).padStart(2, "0")}/${String(curD.getMonth() + 1).padStart(2, "0")}`;
 
         const thElem = document.getElementById(`thDay_${d}`);
-        if (highlightDayIdx === d) {
-          thElem.classList.add("col-highlight");
-        } else {
-          thElem.classList.remove("col-highlight");
-        }
+        if (thElem) thElem.classList.toggle("col-highlight", highlightDayIdx === d);
       }
 
       const totalRows = ROSTERS[selectedGroup].totalRows;
       const tbody = document.getElementById("rotaTableBody");
       tbody.innerHTML = "";
 
+      const checkpointOnLeave = (currentViewAbsWeek === cp.absWeek) ? (cp.onLeave || []) : [];
+      const awayNotes = [];
+
       for (let rowIdx = 0; rowIdx < totalRows; rowIdx++) {
         let effectiveName = "";
-
         if (isLocked) {
-          const targetIdx = (rowIdx - (weekDiff % totalRows) + totalRows) % totalRows;
-          effectiveName = colleagueNames[targetIdx] || `第 ${rowIdx + 1} 行同事`;
+          const targetIdx = ((rowIdx - (weekDiff % totalRows)) + totalRows) % totalRows;
+          effectiveName = cp.names[targetIdx] || `第 ${rowIdx + 1} 行`;
         } else {
-          effectiveName = colleagueNames[rowIdx] || "";
+          effectiveName = cp.names[rowIdx] || "";
         }
 
-        const isMyRow = (effectiveName === MY_LABEL);
-        const trClass = isMyRow ? "my-row-highlight" : "";
+        const canon = resolveCanonicalName(effectiveName) || effectiveName;
+        const isMyRow = Boolean(mySelfCanonicalName && canon.toLowerCase() === mySelfCanonicalName.toLowerCase());
+        const leaveInfo = getLeaveStatusForPerson(effectiveName, currentViewAbsWeek, checkpointOnLeave);
+
+        let trClass = "";
+        if (leaveInfo?.status === "confirmed") {
+          trClass = "al-away-row";
+          awayNotes.push(`${effectiveName}（${leaveInfo.source}）`);
+        } else if (leaveInfo?.status === "pending") {
+          trClass = "al-pending-row";
+          awayNotes.push(`${effectiveName}（${leaveInfo.source}）`);
+        } else if (isMyRow) {
+          trClass = "my-row-highlight";
+        }
 
         let rowHtml = `<tr class="${trClass}">`;
-
         if (isLocked) {
-          rowHtml += `<td class="name-col">${effectiveName} ${isMyRow ? '📍' : ''}</td>`;
+          let tagHtml = "";
+          if (leaveInfo?.status === "confirmed") tagHtml = `<span class="al-tag al-tag-confirmed">🏖️ AL</span>`;
+          else if (leaveInfo?.status === "pending") tagHtml = `<span class="al-tag al-tag-pending">待抽</span>`;
+          const nameSpanCls = (leaveInfo?.status === "confirmed") ? "al-name-strike" : "";
+          rowHtml += `<td class="name-col"><span class="${nameSpanCls}">${effectiveName}</span>${isMyRow ? " 📍" : ""}${tagHtml}</td>`;
         } else {
-          rowHtml += `<td class="name-col"><input class="name-input" type="text" value="${effectiveName}" onchange="updateName(${rowIdx}, this.value)"></td>`;
+          rowHtml += `<td class="name-col"><input class="name-input" type="text" value="${effectiveName}" onchange="updateEditingName(${rowIdx}, this.value)"></td>`;
         }
 
         const shiftRow = ROSTERS[selectedGroup].data[rowIdx];
@@ -451,202 +899,553 @@
           const shift = shiftRow[d];
           let shiftClass = "";
           if (shift === "W") shiftClass = "shift-w";
-          else if (shift.startsWith("1-") || shift.startsWith("2-") || shift.startsWith("3-") || shift.startsWith("4-") || shift.startsWith("5-")) shiftClass = "shift-p";
+          else if (/^[1-5]-/.test(shift)) shiftClass = "shift-p";
           else if (shift && shift.startsWith("N")) shiftClass = "shift-n";
 
           const isHighCol = (highlightDayIdx === d) ? "col-highlight" : "";
           rowHtml += `<td class="${isHighCol} ${shiftClass}">${shift}</td>`;
         }
-
         rowHtml += `</tr>`;
         tbody.innerHTML += rowHtml;
       }
+
+      // 更新大假表偵測摘要
+      const alBox = document.getElementById("alSummaryBox");
+      if (alBox) {
+        const extraOnLeave = checkpointOnLeave.filter(ol => {
+          const oc = resolveCanonicalName(ol) || ol;
+          return !awayNotes.some(a => a.toLowerCase().includes(oc.toLowerCase()));
+        });
+        const allItems = [...awayNotes, ...extraOnLeave.map(x => `${x}（ON-LEAVE）`)];
+        if (allItems.length > 0) {
+          alBox.innerHTML = `🏖️ <b>本週大假／離位偵測（已變色標示，推算仍照常順延）：</b><br>${allItems.join("、")}`;
+          alBox.style.display = "block";
+        } else {
+          alBox.innerHTML = `✅ 本組本週暫無大假離位紀錄（可按「下一週 ▶」即時連動查看未來大假表）。`;
+          alBox.style.display = "block";
+        }
+      }
     }
 
-    function formatDateShort(dt) {
-      const d = String(dt.getDate()).padStart(2, '0');
-      const m = String(dt.getMonth() + 1).padStart(2, '0');
-      const y = dt.getFullYear();
-      return `${d}-${m}-${y}`;
-    }
+    // 暫存解鎖編輯中名單（鎖定時才會成為 currentViewAbsWeek 的新 Checkpoint）
+    let editingBufferNames = null;
 
     window.onGroupChange = (grp) => {
-      if (colleagueNames && colleagueNames.length === ROSTERS[selectedGroup].totalRows) {
-        groupColleaguesMap[selectedGroup] = [...colleagueNames];
+      if (!isLocked) {
+        isLocked = true;
+        editingBufferNames = null;
       }
-
       selectedGroup = grp;
-      updateRowSelectOptions();
+      populateMySelfSelect();
+      autoSaveData();
+      renderUI();
+    };
 
-      const total = ROSTERS[selectedGroup].totalRows;
-      if (groupColleaguesMap[selectedGroup] && groupColleaguesMap[selectedGroup].length === total) {
-        colleagueNames = [...groupColleaguesMap[selectedGroup]];
-      } else {
-        initDefaultData();
-      }
-
+    window.onMySelfChange = (val) => {
+      mySelfCanonicalName = val || "";
       autoSaveData();
       renderUI();
     };
 
     window.toggleLock = () => {
-      isLocked = !isLocked;
       if (isLocked) {
-        baseAbsWeek = currentViewAbsWeek;
+        // 進入編輯模式：以當前檢視週呈現出來的順序作為編輯起點
+        const cp = getActiveCheckpoint(selectedGroup, currentViewAbsWeek);
+        const totalRows = ROSTERS[selectedGroup].totalRows;
+        const weekDiff = currentViewAbsWeek - cp.absWeek;
+        editingBufferNames = [];
+        for (let r = 0; r < totalRows; r++) {
+          const targetIdx = ((r - (weekDiff % totalRows)) + totalRows) % totalRows;
+          editingBufferNames.push(cp.names[targetIdx] || "");
+        }
+        // 暫時存成編輯態
+        isLocked = false;
+        // 暫時以 currentViewAbsWeek 顯示 editingBufferNames
+        const prevRender = () => {
+          const tbody = document.getElementById("rotaTableBody");
+          if (!tbody) return;
+        };
+        // 直接喺 currentViewAbsWeek 寫入暫存 checkpoint 或等鎖定時提交
+        upsertCheckpoint(selectedGroup, currentViewAbsWeek, editingBufferNames, cp.onLeave, "manual");
+        renderUI();
+      } else {
+        isLocked = true;
+        editingBufferNames = null;
+        autoSaveData();
+        renderUI();
+        showToast("✅ 已儲存本週順序並鎖定（不影響此週之前的推算）");
       }
-      autoSaveData();
-      renderUI();
     };
 
-    window.updateName = (rowIdx, val) => {
-      colleagueNames[rowIdx] = val.trim();
+    window.updateEditingName = (rowIdx, val) => {
+      const cp = getActiveCheckpoint(selectedGroup, currentViewAbsWeek);
+      cp.names[rowIdx] = val.trim();
       autoSaveData();
+    };
+
+    window.deleteActiveCheckpoint = () => {
+      const cp = getActiveCheckpoint(selectedGroup, currentViewAbsWeek);
+      if (!confirm(`確定要撤銷「${getWeekRangeLabel(cp.absWeek)}」的自訂基準，恢復沿用之前的推算嗎？`)) return;
+      groupCheckpoints[selectedGroup] = groupCheckpoints[selectedGroup].filter(x => x.absWeek !== cp.absWeek);
+      autoSaveData();
+      renderUI();
+      showToast("已撤銷自訂基準");
     };
 
     window.prevWeek = () => {
+      if (!isLocked) { showToast("請先鎖定名單再翻週"); return; }
       currentViewAbsWeek--;
       highlightDayIdx = null;
       renderUI();
     };
-
     window.nextWeek = () => {
+      if (!isLocked) { showToast("請先鎖定名單再翻週"); return; }
       currentViewAbsWeek++;
       highlightDayIdx = null;
       renderUI();
     };
-
     window.resetThisWeek = () => {
+      if (!isLocked) { showToast("請先鎖定名單"); return; }
       currentViewAbsWeek = getAbsoluteWeekIndex(new Date());
       const now = new Date();
       const day = now.getDay();
       highlightDayIdx = (day === 0) ? 6 : day - 1;
       renderUI();
     };
-
+    window.jumpToBaseWeek = () => {
+      if (!isLocked) { showToast("請先鎖定名單"); return; }
+      currentViewAbsWeek = adminAnchors.absWeek ?? DEFAULT_BASE_ABS;
+      highlightDayIdx = null;
+      renderUI();
+    };
     window.onJumpDateChange = (val) => {
-      if (!val) return;
-      const parts = val.split('-');
+      if (!val || !isLocked) return;
+      const parts = val.split("-");
       const targetDate = new Date(parts[0], parts[1] - 1, parts[2]);
-
       const day = targetDate.getDay();
       highlightDayIdx = (day === 0) ? 6 : day - 1;
-
       currentViewAbsWeek = getAbsoluteWeekIndex(targetDate);
       renderUI();
-
-      document.getElementById("rotaTableWrapper").scrollIntoView({ behavior: 'smooth' });
+      document.getElementById("rotaTableWrapper").scrollIntoView({ behavior: "smooth" });
     };
 
-    window.updateMyInfo = () => {
-      myBaseRow = parseInt(document.getElementById("mySelfRow").value);
-      baseAbsWeek = currentViewAbsWeek; // 直接錨定在目前所看的這週
+    // =========================================================
+    // 5. 管理員專用：固定該週名單並同步全體
+    // =========================================================
+    window.adminSaveCurrentWeekAsAnchor = async () => {
+      if (!isAdmin) return;
+      const rangeStr = getWeekRangeLabel(currentViewAbsWeek);
+      if (!confirm(`確定將目前「${ROSTERS[selectedGroup].name}」於「${rangeStr}」的人物順序同步為全體固定基準嗎？`)) return;
 
-      const total = ROSTERS[selectedGroup].totalRows;
-      if (!colleagueNames || colleagueNames.length !== total) {
-        initDefaultData();
-      } else {
-        colleagueNames = colleagueNames.map((name, i) => (name === MY_LABEL ? String.fromCharCode(65 + i) : name));
-        colleagueNames[myBaseRow - 1] = MY_LABEL;
+      const cp = getActiveCheckpoint(selectedGroup, currentViewAbsWeek);
+      const totalRows = ROSTERS[selectedGroup].totalRows;
+      const weekDiff = currentViewAbsWeek - cp.absWeek;
+      const currentOrder = [];
+      for (let r = 0; r < totalRows; r++) {
+        const targetIdx = ((r - (weekDiff % totalRows)) + totalRows) % totalRows;
+        currentOrder.push(cp.names[targetIdx] || "");
       }
 
-      autoSaveData();
-      renderUI();
-      alert("✅ 已更新！目前週「自己」已成功固定於第 " + myBaseRow + " 行。");
+      if (!adminAnchors.groups) adminAnchors.groups = {};
+      adminAnchors.absWeek = currentViewAbsWeek;
+      adminAnchors.groups[selectedGroup] = currentOrder;
+
+      try {
+        await setDoc(doc(db, "system_meta", "swap_admin_anchors"), {
+          ...adminAnchors,
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser ? currentUser.email : "admin"
+        });
+        upsertCheckpoint(selectedGroup, currentViewAbsWeek, currentOrder, cp.onLeave, "admin");
+        autoSaveData();
+        renderUI();
+        showToast("✅ 已同步為全體固定基準！");
+      } catch (e) {
+        alert("同步失敗：" + e.message);
+      }
     };
+
+    // =========================================================
+    // 6. 影相／上傳圖片自動 OCR 排序（純記憶體處理，絕不存圖）
+    // =========================================================
+    let ocrDraftNames = [];
+    let ocrDraftOnLeave = [];
+    let ocrTargetAbsWeek = currentViewAbsWeek;
+
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function fuzzyMatchColleague(rawLine) {
+      const cleaned = rawLine.replace(/[^A-Za-z\s]/g, " ").replace(/\s+/g, " ").trim();
+      if (cleaned.length < 4) return null;
+      const low = cleaned.toLowerCase();
+
+      // Ignore table headers/labels
+      if (/^(name|date|mon|tue|wed|thu|fri|sat|sun|pharmacy|duty|rota|on leave|onleave|suspended|intern|clerk|trainee|wong kei|leung yu kwong)/.test(low)) {
+        return null;
+      }
+
+      let bestName = null;
+      let bestScore = 0;
+      for (const cand of KNOWN_COLLEAGUES) {
+        const cLow = cand.toLowerCase();
+        if (low === cLow || low.includes(cLow) || cLow.includes(low)) {
+          return cand;
+        }
+        const dist = levenshtein(low, cLow);
+        const maxLen = Math.max(low.length, cLow.length);
+        const sim = 1 - dist / maxLen;
+        if (sim > bestScore) {
+          bestScore = sim;
+          bestName = cand;
+        }
+      }
+      return bestScore >= 0.56 ? bestName : null;
+    }
+
+    window.openPhotoDetectFlow = () => {
+      const currentRange = getWeekRangeLabel(currentViewAbsWeek);
+      const ok = confirm(
+        `📷 影相／上傳更表自動排人名（圖片絕不儲存）\n\n` +
+        `⚠️ 請先確認你準備拍攝或上傳嘅更表屬於目前畫面顯示的週次：\n` +
+        `👉 【 ${currentRange} 】\n\n` +
+        `如屬於其他週次，請按「取消」，先用「◀ 上一週／下一週 ▶」或「快速跳至指定日子」切換至該週再上傳（或於預覽窗手動更改目標週次）。`
+      );
+      if (!ok) return;
+      const inp = document.getElementById("rotaPhotoInput");
+      if (inp) {
+        inp.value = "";
+        inp.click();
+      }
+    };
+
+    window.handleRotaPhotoSelected = async (fileList) => {
+      if (!fileList || !fileList[0]) return;
+      const file = fileList[0];
+
+      if (typeof Tesseract === "undefined") {
+        alert("OCR 辨識引擎仍在載入中（需少量網絡首次下載），請稍等數秒再試。");
+        return;
+      }
+
+      ocrTargetAbsWeek = currentViewAbsWeek;
+      const modal = document.getElementById("ocrPreviewModal");
+      const statusEl = document.getElementById("ocrStatusMsg");
+      const listEl = document.getElementById("ocrPreviewList");
+      const dateInput = document.getElementById("ocrTargetWeekDate");
+
+      const mon = getMondayOfWeek(ocrTargetAbsWeek);
+      dateInput.value = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, "0")}-${String(mon.getDate()).padStart(2, "0")}`;
+      statusEl.textContent = "⏳ 正在於手機記憶體中裁切人名欄並辨識（圖片不會儲存）...";
+      listEl.innerHTML = "";
+      modal.classList.add("open");
+
+      let objUrl = null;
+      let canvas = null;
+      try {
+        objUrl = URL.createObjectURL(file);
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = objUrl;
+        });
+
+        // 只裁切左邊 28%（人名欄）並放大提高對比，完全避開右邊更期數字
+        const cropW = Math.min(Math.round(img.width * 0.28), img.width);
+        const scale = cropW < 500 ? 2 : 1;
+        canvas = document.createElement("canvas");
+        canvas.width = cropW * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.filter = "grayscale(100%) contrast(155%)";
+        ctx.drawImage(img, 0, 0, cropW, img.height, 0, 0, canvas.width, canvas.height);
+
+        // 即時釋放原圖 URL
+        URL.revokeObjectURL(objUrl);
+        objUrl = null;
+
+        const result = await Tesseract.recognize(canvas, "eng", {
+          logger: (m) => {
+            if (m.status === "recognizing text" && typeof m.progress === "number") {
+              statusEl.textContent = `⏳ 正在辨識人名順序：${Math.round(m.progress * 100)}%（不存圖）`;
+            }
+          }
+        });
+
+        // 釋放 canvas 記憶體
+        canvas.width = 0;
+        canvas.height = 0;
+        canvas = null;
+
+        const lines = (result?.data?.lines || []).map(l => (l.text || "").trim()).filter(Boolean);
+        const detected = [];
+        for (const line of lines) {
+          const matched = fuzzyMatchColleague(line);
+          if (matched && !detected.includes(matched)) {
+            detected.push(matched);
+          }
+        }
+
+        // 依目前組別應有行數填充／截斷，若辨識不足則保留現有順序補齊方便微調
+        const totalRows = ROSTERS[selectedGroup].totalRows;
+        const curCp = getActiveCheckpoint(selectedGroup, ocrTargetAbsWeek);
+        const weekDiff = ocrTargetAbsWeek - curCp.absWeek;
+        const fallbackOrder = [];
+        for (let r = 0; r < totalRows; r++) {
+          const idx = ((r - (weekDiff % totalRows)) + totalRows) % totalRows;
+          fallbackOrder.push(curCp.names[idx] || "");
+        }
+
+        ocrDraftNames = [];
+        for (let i = 0; i < totalRows; i++) {
+          ocrDraftNames.push(detected[i] || fallbackOrder[i] || "");
+        }
+        // 若偵測到多過 totalRows（例如連底部 ON-LEAVE 一齊掃到），餘下放到待確認 ON-LEAVE
+        ocrDraftOnLeave = detected.slice(totalRows);
+
+        statusEl.textContent = `✅ 辨識到 ${Math.min(detected.length, totalRows)} / ${totalRows} 位順序（圖片已從記憶體清除）。請核對順序及目標週次：`;
+        renderOcrPreviewList();
+      } catch (err) {
+        statusEl.textContent = "❌ 圖片辨識失敗，請確認光線清晰再試或手動微調。";
+        console.error(err);
+      } finally {
+        if (objUrl) URL.revokeObjectURL(objUrl);
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
+      }
+    };
+
+    function renderOcrPreviewList() {
+      const listEl = document.getElementById("ocrPreviewList");
+      if (!listEl) return;
+      let html = "";
+      ocrDraftNames.forEach((nm, idx) => {
+        const isOl = ocrDraftOnLeave.includes(nm);
+        html += `
+          <div class="ocr-row-item">
+            <span class="ocr-row-idx">${idx + 1}</span>
+            <input type="text" value="${nm}" onchange="ocrUpdateDraftName(${idx}, this.value)" />
+            <button type="button" class="ocr-move-btn" onclick="ocrMoveRow(${idx}, -1)">▲</button>
+            <button type="button" class="ocr-move-btn" onclick="ocrMoveRow(${idx}, 1)">▼</button>
+            <label style="font-size:0.68rem;display:flex;align-items:center;gap:2px;white-space:nowrap;cursor:pointer;">
+              <input type="checkbox" ${isOl ? "checked" : ""} onchange="ocrToggleOnLeave(${idx}, this.checked)" />AL
+            </label>
+          </div>
+        `;
+      });
+      listEl.innerHTML = html;
+    }
+
+    window.ocrUpdateDraftName = (idx, val) => { ocrDraftNames[idx] = val.trim(); };
+    window.ocrMoveRow = (idx, dir) => {
+      const target = idx + dir;
+      if (target < 0 || target >= ocrDraftNames.length) return;
+      const tmp = ocrDraftNames[idx];
+      ocrDraftNames[idx] = ocrDraftNames[target];
+      ocrDraftNames[target] = tmp;
+      renderOcrPreviewList();
+    };
+    window.ocrToggleOnLeave = (idx, checked) => {
+      const nm = ocrDraftNames[idx];
+      if (!nm) return;
+      if (checked && !ocrDraftOnLeave.includes(nm)) ocrDraftOnLeave.push(nm);
+      if (!checked) ocrDraftOnLeave = ocrDraftOnLeave.filter(x => x !== nm);
+    };
+
+    window.applyOcrDraftToRota = () => {
+      const dateVal = document.getElementById("ocrTargetWeekDate").value;
+      if (dateVal) {
+        const p = dateVal.split("-").map(Number);
+        ocrTargetAbsWeek = getAbsoluteWeekIndex(new Date(p[0], p[1] - 1, p[2]));
+      }
+      upsertCheckpoint(selectedGroup, ocrTargetAbsWeek, ocrDraftNames, ocrDraftOnLeave, "ocr");
+      currentViewAbsWeek = ocrTargetAbsWeek;
+      isLocked = true;
+      autoSaveData();
+      populateMySelfSelect();
+      renderUI();
+      closeOcrModal();
+      showToast(`✅ 已套用至 ${getWeekRangeLabel(ocrTargetAbsWeek)}（不影響該週前的推算）`);
+    };
+
+    window.closeOcrModal = () => {
+      document.getElementById("ocrPreviewModal").classList.remove("open");
+      ocrDraftNames = [];
+      ocrDraftOnLeave = [];
+    };
+
+    // =========================================================
+    // 7. 啟動與 Auth 監聽（支援手機緩存秒開，唔會踢走已登入同事）
+    // =========================================================
+    (function instantBootSwap() {
+      currentViewAbsWeek = getAbsoluteWeekIndex(new Date());
+      const now = new Date();
+      const day = now.getDay();
+      highlightDayIdx = (day === 0) ? 6 : day - 1;
+      try {
+        const localV2 = localStorage.getItem("swap_rota_data_v2");
+        if (localV2) {
+          const p = JSON.parse(localV2);
+          isLocked = p.isLocked ?? true;
+          selectedGroup = p.selectedGroup || "group3";
+          mySelfCanonicalName = p.mySelfCanonicalName || "";
+          if (p.groupCheckpoints) groupCheckpoints = p.groupCheckpoints;
+        }
+      } catch (e) {}
+      const grpSel = document.getElementById("groupSelect");
+      if (grpSel) grpSel.value = selectedGroup;
+      populateMySelfSelect();
+      renderUI();
+    })();
 
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
-      await loadSavedData();
+      const email = (user && user.email ? user.email : "").toLowerCase();
+      isAdmin = email.includes(ADMIN_USERNAME.toLowerCase());
+      const adminBox = document.getElementById("adminAnchorBox");
+      if (adminBox) adminBox.classList.toggle("visible", isAdmin);
+      await loadAllData();
     });
   </script>
-  <link rel="manifest" href="manifest.json">
 </head>
 <body>
-
   <div class="container">
-    <div style="text-align:center; margin-bottom:10px;">
-      <button onclick="location.reload(true)" style="background:#34495e; color:white; border:none; padding:6px 16px; border-radius:6px; font-size:0.8rem; cursor:pointer; font-weight:bold;">🔄 重新整理 (Refresh)</button>
+    <div style="text-align:center; margin-bottom:8px;">
+      <button onclick="location.reload()" style="background:#34495e; color:#fff; border:none; padding:5px 15px; border-radius:6px; font-size:0.78rem; cursor:pointer; font-weight:700;">🔄 重新整理 (Refresh)</button>
     </div>
 
-    <!-- 頁面切換按鈕 -->
-    <div style="display:flex; justify-content:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
-      <a href="index1.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🏠 主頁大月曆</a>
-      <a href="calc.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">📅 大假推算</a>
-      <a href="dinner.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#f8f9fa; color:#555; border:1px solid #ccc;">🍽️ 多人約食飯／撞假對照</a>
-      <a href="swap.html" style="padding:6px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold; text-decoration:none; background:#e67e22; color:white;">🔄 實體更表模擬與調更</a>
+    <!-- 頂部 4 個頁面一橫行 -->
+    <div class="top-nav-row">
+      <a href="index1.html">🏠 主頁月曆</a>
+      <a href="calc.html">📅 大假推算</a>
+      <a href="dinner.html">🍽️ 約食飯</a>
+      <a href="swap.html" class="nav-active">🔄 調更模擬</a>
     </div>
 
-    <!-- 頂部設定卡片 -->
-    <div style="background:#ffffff; border:1.5px solid #3182ce; border-radius:10px; padding:12px; margin-bottom:12px; box-shadow:0 3px 8px rgba(49,130,206,0.12);">
-      <div style="font-weight:bold; color:#2b6cb0; font-size:0.92rem; margin-bottom:8px; display:flex; align-items:center; gap:5px;">
-        ⚙️ 基準定位與跳日設定
+    <!-- 管理員專用：固定基準週面板（僅 zeldris12313 可見） -->
+    <div class="admin-box" id="adminAnchorBox">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <span style="font-size:0.8rem; font-weight:800; color:#9a3412;">🛠️ 管理員：固定一週人員基準（全體同事預設自動載入）</span>
+        <button type="button" class="btn btn-amber" onclick="adminSaveCurrentWeekAsAnchor()">💾 同步此週為全體基準</button>
+      </div>
+      <div style="font-size:0.72rem; color:#7c2d12; margin-top:4px;">
+        已預設載入 <b>14/12/2026 - 20/12/2026</b> 全部 6 組順序；日後可切換至新週微調後按同步覆寫基準。
+      </div>
+    </div>
+
+    <!-- 基準定位與跳日設定卡片 -->
+    <div class="card-box">
+      <div style="font-weight:800; color:#1f4e78; font-size:0.9rem; margin-bottom:7px;">
+        ⚙️ 組別、定位與大假連動設定
       </div>
 
-      <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; background:#ebf8ff; padding:8px; border-radius:6px; border:1px solid #bee3f8;">
+      <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; background:#f5efe4; padding:8px; border-radius:8px; border:1px solid #e5dcc9;">
         <div style="display:flex; align-items:center; gap:4px;">
-          <span style="font-size:0.82rem; font-weight:bold; color:#2c5282;">組別：</span>
-          <select id="groupSelect" onchange="onGroupChange(this.value)" style="padding:4px 6px; font-weight:bold; border:1px solid #90cdf4; border-radius:5px; background:#fff; font-size:0.82rem;">
-            <option value="group2">2組 (12行)</option>
+          <span style="font-size:0.8rem; font-weight:700; color:#334155;">組別：</span>
+          <select id="groupSelect" onchange="onGroupChange(this.value)" style="padding:4px 6px; font-weight:700; border:1px solid #cbd5e1; border-radius:6px; background:#fff; font-size:0.8rem;">
             <option value="group3" selected>3組 (14行)</option>
+            <option value="group2">2組 (12行)</option>
             <option value="group4">4組 (5行)</option>
-            <option value="groupCell">Cell組 (6行)</option>
             <option value="groupPharm">Pharm組 (14行)</option>
             <option value="groupSenior">Senior組 (6行)</option>
+            <option value="groupCell">Cell組 (6行)</option>
           </select>
         </div>
 
         <div style="display:flex; align-items:center; gap:4px;">
-          <span style="font-size:0.82rem; font-weight:bold; color:#2c5282;">目前週「自己」處於：</span>
-          <select id="mySelfRow" style="padding:4px 6px; font-weight:bold; border:1px solid #90cdf4; border-radius:5px; background:#fff; font-size:0.82rem;"></select>
+          <span style="font-size:0.8rem; font-weight:700; color:#334155;">📍 標示自己：</span>
+          <select id="mySelfSelect" onchange="onMySelfChange(this.value)" style="padding:4px 6px; font-weight:700; border:1px solid #cbd5e1; border-radius:6px; background:#fff; font-size:0.8rem;"></select>
         </div>
-
-        <button class="btn" onclick="updateMyInfo()" style="background:#3182ce; color:white; padding:5px 12px; border-radius:5px; font-size:0.82rem;">儲存設定</button>
       </div>
 
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-        <span style="font-size:0.82rem; font-weight:bold; color:#2d3748;">🎯 快速跳至指定日子 (以直框顯示)：</span>
-        <input type="date" id="jumpDatePicker" onchange="onJumpDateChange(this.value)" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.82rem; background:#fff;">
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <span style="font-size:0.8rem; font-weight:700; color:#334155;">🎯 跳至指定日子：</span>
+          <input type="date" id="jumpDatePicker" onchange="onJumpDateChange(this.value)" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem; background:#fff;">
+        </div>
+        <button type="button" class="btn btn-teal" onclick="openPhotoDetectFlow()">📷 影相／上傳更表自動排人名</button>
+        <input type="file" id="rotaPhotoInput" accept="image/*" style="display:none;" onchange="handleRotaPhotoSelected(this.files)">
       </div>
+
+      <div id="checkpointInfoBar" style="margin-top:7px; font-size:0.74rem; color:#475569; background:#f8fafc; padding:5px 8px; border-radius:6px; border:1px solid #e2e8f0;"></div>
     </div>
 
     <!-- 更表操作列 -->
-    <div style="display:flex; flex-direction:column; align-items:center; gap:6px; margin:10px 0;">
-      <div>
-        <button id="toggleLockBtn" class="btn btn-primary" onclick="toggleLock()" style="padding:6px 16px; font-size:0.85rem; box-shadow:0 2px 5px rgba(0,0,0,0.1);">🔒 已鎖定名單</button>
+    <div style="display:flex; flex-direction:column; align-items:center; gap:6px; margin:8px 0;">
+      <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center;">
+        <button id="toggleLockBtn" class="btn btn-primary" onclick="toggleLock()">🔒 已鎖定名單</button>
       </div>
-      <div id="lockNotice" style="font-size:0.75rem; font-weight:bold; text-align:center;"></div>
+      <div id="lockNotice" style="font-size:0.74rem; font-weight:700; text-align:center;"></div>
 
-      <div style="display:flex; justify-content:center; align-items:center; gap:8px;">
-        <button class="btn btn-purple" onclick="prevWeek()" style="padding:6px 14px; font-size:0.85rem;">◀ 上一週</button>
-        <button class="btn btn-purple" onclick="resetThisWeek()" style="padding:6px 16px; font-size:0.85rem;">📅 本週</button>
-        <button class="btn btn-purple" onclick="nextWeek()" style="padding:6px 14px; font-size:0.85rem;">下一週 ▶</button>
+      <div style="display:flex; justify-content:center; align-items:center; gap:7px; flex-wrap:wrap;">
+        <button class="btn btn-purple" onclick="prevWeek()">◀ 上一週</button>
+        <button class="btn btn-purple" onclick="resetThisWeek()">📅 本週</button>
+        <button class="btn btn-ghost" onclick="jumpToBaseWeek()" style="font-size:0.74rem;">📌 回基準週</button>
+        <button class="btn btn-purple" onclick="nextWeek()">下一週 ▶</button>
       </div>
     </div>
 
     <!-- 紙本 ROTA 表格區 -->
     <div class="rota-wrapper" id="rotaTableWrapper">
       <h2 class="rota-header-title">PHARMACY DUTY ROTA</h2>
-      <div class="rota-header-sub" id="rotaDateTitle">05 OCT 2026 - 11 OCT 2026</div>
+      <div class="rota-header-sub" id="rotaDateTitle">14/12/2026 - 20/12/2026</div>
 
       <table class="rota-table">
         <thead>
           <tr>
             <th class="name-col">NAME/DATE</th>
-            <th id="thDay_0">MON<br><span id="dayHeaderDate_0" style="font-size:0.7rem; font-weight:normal;"></span></th>
-            <th id="thDay_1">TUE<br><span id="dayHeaderDate_1" style="font-size:0.7rem; font-weight:normal;"></span></th>
-            <th id="thDay_2">WED<br><span id="dayHeaderDate_2" style="font-size:0.7rem; font-weight:normal;"></span></th>
-            <th id="thDay_3">THU<br><span id="dayHeaderDate_3" style="font-size:0.7rem; font-weight:normal;"></span></th>
-            <th id="thDay_4">FRI<br><span id="dayHeaderDate_4" style="font-size:0.7rem; font-weight:normal;"></span></th>
-            <th id="thDay_5">SAT<br><span id="dayHeaderDate_5" style="font-size:0.7rem; font-weight:normal;"></span></th>
-            <th id="thDay_6">SUN<br><span id="dayHeaderDate_6" style="font-size:0.7rem; font-weight:normal;"></span></th>
+            <th id="thDay_0">MON<br><span id="dayHeaderDate_0" style="font-size:0.68rem; font-weight:normal;"></span></th>
+            <th id="thDay_1">TUE<br><span id="dayHeaderDate_1" style="font-size:0.68rem; font-weight:normal;"></span></th>
+            <th id="thDay_2">WED<br><span id="dayHeaderDate_2" style="font-size:0.68rem; font-weight:normal;"></span></th>
+            <th id="thDay_3">THU<br><span id="dayHeaderDate_3" style="font-size:0.68rem; font-weight:normal;"></span></th>
+            <th id="thDay_4">FRI<br><span id="dayHeaderDate_4" style="font-size:0.68rem; font-weight:normal;"></span></th>
+            <th id="thDay_5">SAT<br><span id="dayHeaderDate_5" style="font-size:0.68rem; font-weight:normal;"></span></th>
+            <th id="thDay_6">SUN<br><span id="dayHeaderDate_6" style="font-size:0.68rem; font-weight:normal;"></span></th>
           </tr>
         </thead>
         <tbody id="rotaTableBody"></tbody>
       </table>
     </div>
 
+    <!-- 大假表／離位偵測摘要 -->
+    <div id="alSummaryBox" class="al-summary-box"></div>
   </div>
 
+  <!-- 影相 OCR 預覽與微調視窗 -->
+  <div class="modal-backdrop" id="ocrPreviewModal" onclick="if(event.target===this) closeOcrModal()">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e5dcc9; padding-bottom:8px; margin-bottom:8px;">
+        <h3 style="margin:0; font-size:0.96rem; color:#1f4e78;">📷 更表人名辨識預覽（圖片不存檔）</h3>
+        <button type="button" class="btn btn-ghost" style="padding:4px 8px;" onclick="closeOcrModal()">關閉</button>
+      </div>
+      <div style="background:#fff7ed; border:1px solid #fdba74; border-radius:7px; padding:7px 9px; font-size:0.75rem; color:#9a3412; margin-bottom:8px;">
+        ⚠️ 請確認以下名單屬於該週（套用後只影響此週及之後，<b>不會影響此週前的推算</b>）：
+        <div style="margin-top:5px; display:flex; align-items:center; gap:6px;">
+          <b>目標週期（該週任一日）：</b>
+          <input type="date" id="ocrTargetWeekDate" style="padding:3px 6px; border:1px solid #d97706; border-radius:5px; font-size:0.78rem; background:#fff;" />
+        </div>
+      </div>
+      <div id="ocrStatusMsg" style="font-size:0.78rem; font-weight:700; color:#1e3a8a; margin-bottom:8px;"></div>
+      <div id="ocrPreviewList"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+        <button type="button" class="btn btn-ghost" onclick="closeOcrModal()">取消</button>
+        <button type="button" class="btn btn-primary" onclick="applyOcrDraftToRota()">✅ 確認套用此週排序</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-bar" id="swapToast"></div>
 
   <script>
     if ("serviceWorker" in navigator) {
