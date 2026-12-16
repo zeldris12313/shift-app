@@ -3222,14 +3222,7 @@
           ltRenderTable();
         }
       } catch (e) {}
-      setTimeout(() => {
-        if (sp && sp.style.display !== "none") {
-          sp.style.display = "none";
-          const app = document.getElementById("appPanel");
-          const ap = document.getElementById("authPanel");
-          if (app && app.style.display === "none" && ap) ap.style.display = "block";
-        }
-      }, 3500);
+
     })();
     onAuthStateChanged(auth, (u) => {
       const sp = document.getElementById("bootSplash");

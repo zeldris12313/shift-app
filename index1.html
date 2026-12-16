@@ -689,64 +689,7 @@
       if (sp) sp.style.display = "none";
     }
 
-    // ⚡ 手機本地緩存秒開：未等 Firebase 連網前先即時渲染上次已登入的更期與月曆，避免弱網白畫面
-    (function instantBootFromPhoneCache() {
-      try {
-        const lastUid = localStorage.getItem("last_logged_in_uid");
-        const lastInitial = localStorage.getItem("last_logged_in_initial") || "U";
-        const cached = lastUid ? localStorage.getItem("user_cache_" + lastUid) : null;
-        if (!lastUid || !cached) return;
-        const cData = JSON.parse(cached);
-        userPhUsage = cData.userPhUsage || {};
-        userShiftOverrides = cData.userShiftOverrides || {};
-        userDayNotes = cData.userDayNotes || {};
-        userRecurringNotes = cData.userRecurringNotes || [];
-        timelineAnchors = cData.timelineAnchors || [{ absWeek: todayAbsWeek, group: 'group3', startRow: 14 }];
-        vacationWeeks = new Set(cData.vacationWeeks || []);
-        weekOverrides = cData.weekOverrides || {};
-        clearedYears = new Set(cData.clearedYears || []);
-        userColleagueDebts = cData.userColleagueDebts || {};
-        userDebtLogs = cData.userDebtLogs || {};
 
-        const pi = document.getElementById("profileIcon");
-        if (pi) pi.innerText = lastInitial;
-        const ap = document.getElementById("authPanel");
-        const app = document.getElementById("appPanel");
-        if (ap) ap.style.display = "none";
-        if (app) app.style.display = "block";
-        hideBootSplash();
-
-        const now = new Date();
-        viewCalYear = now.getFullYear();
-        viewCalMonth = now.getMonth() + 1;
-        const todayISO = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-        const anchorDateInput = document.getElementById("anchorDateInput");
-        if (anchorDateInput) anchorDateInput.value = todayISO;
-        initOverrideShiftSelect();
-        updateQuickRowSelect("group3");
-        const qSel = document.getElementById("quickRowSelect");
-        if (qSel) qSel.value = "14";
-        onAnchorGroupChange("group3");
-        const aSel = document.getElementById("anchorRowSelect");
-        if (aSel) aSel.value = "14";
-        buildMonthScroller();
-        renderDebtsSummary();
-        renderPhYearChips();
-        renderUnifiedCalendar();
-        setupSwipeGestures();
-      } catch (e) {}
-    })();
-
-    // 若弱網令 Firebase Auth 遲遲未回應且無本地緩存，3.5 秒後自動顯示登入頁避免卡死白屏
-    setTimeout(() => {
-      const sp = document.getElementById("bootSplash");
-      if (sp && sp.style.display !== "none") {
-        hideBootSplash();
-        const app = document.getElementById("appPanel");
-        const ap = document.getElementById("authPanel");
-        if (app && app.style.display === "none" && ap) ap.style.display = "block";
-      }
-    }, 3500);
 
     onAuthStateChanged(auth, async (user) => {
       hideBootSplash();
@@ -2227,6 +2170,66 @@
         alert("儲存失敗：" + e.message);
       }
     };
+
+  
+    // ⚡ 手機本地緩存秒開（必須放於所有函式與變數宣告之後，確保完整渲染月曆、PH 與借還鐘）
+    (function instantBootFromPhoneCache() {
+      try {
+        let lastUid = localStorage.getItem("last_logged_in_uid");
+        if (!lastUid) {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith("user_cache_")) {
+              lastUid = k.slice("user_cache_".length);
+              break;
+            }
+          }
+        }
+        const lastInitial = localStorage.getItem("last_logged_in_initial") || "U";
+        const cached = lastUid ? localStorage.getItem("user_cache_" + lastUid) : null;
+        if (!lastUid || !cached) return;
+        const cData = JSON.parse(cached);
+        userPhUsage = cData.userPhUsage || {};
+        userShiftOverrides = cData.userShiftOverrides || {};
+        userDayNotes = cData.userDayNotes || {};
+        userRecurringNotes = cData.userRecurringNotes || [];
+        timelineAnchors = cData.timelineAnchors || [{ absWeek: todayAbsWeek, group: 'group3', startRow: 14 }];
+        vacationWeeks = new Set(cData.vacationWeeks || []);
+        weekOverrides = cData.weekOverrides || {};
+        clearedYears = new Set(cData.clearedYears || []);
+        userColleagueDebts = cData.userColleagueDebts || {};
+        userDebtLogs = cData.userDebtLogs || {};
+
+        const pi = document.getElementById("profileIcon");
+        if (pi) pi.innerText = lastInitial;
+        const ap = document.getElementById("authPanel");
+        const app = document.getElementById("appPanel");
+        if (ap) ap.style.display = "none";
+        if (app) app.style.display = "block";
+        hideBootSplash();
+
+        const now = new Date();
+        viewCalYear = now.getFullYear();
+        viewCalMonth = now.getMonth() + 1;
+        const todayISO = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        const anchorDateInput = document.getElementById("anchorDateInput");
+        if (anchorDateInput) anchorDateInput.value = todayISO;
+        initOverrideShiftSelect();
+        window.updateQuickRowSelect("group3");
+        const qSel = document.getElementById("quickRowSelect");
+        if (qSel) qSel.value = "14";
+        window.onAnchorGroupChange("group3");
+        const aSel = document.getElementById("anchorRowSelect");
+        if (aSel) aSel.value = "14";
+        buildMonthScroller();
+        renderDebtsSummary();
+        renderPhYearChips();
+        renderUnifiedCalendar();
+        setupSwipeGestures();
+      } catch (e) {
+        console.warn("instantBoot error:", e);
+      }
+    })();
 
   </script>
 </head>
