@@ -684,23 +684,90 @@
       document.getElementById("announcementModal").style.display = "none";
     };
     
+    function hideBootSplash() {
+      const sp = document.getElementById("bootSplash");
+      if (sp) sp.style.display = "none";
+    }
+
+    // ⚡ 手機本地緩存秒開：未等 Firebase 連網前先即時渲染上次已登入的更期與月曆，避免弱網白畫面
+    (function instantBootFromPhoneCache() {
+      try {
+        const lastUid = localStorage.getItem("last_logged_in_uid");
+        const lastInitial = localStorage.getItem("last_logged_in_initial") || "U";
+        const cached = lastUid ? localStorage.getItem("user_cache_" + lastUid) : null;
+        if (!lastUid || !cached) return;
+        const cData = JSON.parse(cached);
+        userPhUsage = cData.userPhUsage || {};
+        userShiftOverrides = cData.userShiftOverrides || {};
+        userDayNotes = cData.userDayNotes || {};
+        userRecurringNotes = cData.userRecurringNotes || [];
+        timelineAnchors = cData.timelineAnchors || [{ absWeek: todayAbsWeek, group: 'group3', startRow: 14 }];
+        vacationWeeks = new Set(cData.vacationWeeks || []);
+        weekOverrides = cData.weekOverrides || {};
+        clearedYears = new Set(cData.clearedYears || []);
+        userColleagueDebts = cData.userColleagueDebts || {};
+        userDebtLogs = cData.userDebtLogs || {};
+
+        const pi = document.getElementById("profileIcon");
+        if (pi) pi.innerText = lastInitial;
+        const ap = document.getElementById("authPanel");
+        const app = document.getElementById("appPanel");
+        if (ap) ap.style.display = "none";
+        if (app) app.style.display = "block";
+        hideBootSplash();
+
+        const now = new Date();
+        viewCalYear = now.getFullYear();
+        viewCalMonth = now.getMonth() + 1;
+        const todayISO = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        const anchorDateInput = document.getElementById("anchorDateInput");
+        if (anchorDateInput) anchorDateInput.value = todayISO;
+        initOverrideShiftSelect();
+        updateQuickRowSelect("group3");
+        const qSel = document.getElementById("quickRowSelect");
+        if (qSel) qSel.value = "14";
+        onAnchorGroupChange("group3");
+        const aSel = document.getElementById("anchorRowSelect");
+        if (aSel) aSel.value = "14";
+        buildMonthScroller();
+        renderDebtsSummary();
+        renderPhYearChips();
+        renderUnifiedCalendar();
+        setupSwipeGestures();
+      } catch (e) {}
+    })();
+
+    // 若弱網令 Firebase Auth 遲遲未回應且無本地緩存，3.5 秒後自動顯示登入頁避免卡死白屏
+    setTimeout(() => {
+      const sp = document.getElementById("bootSplash");
+      if (sp && sp.style.display !== "none") {
+        hideBootSplash();
+        const app = document.getElementById("appPanel");
+        const ap = document.getElementById("authPanel");
+        if (app && app.style.display === "none" && ap) ap.style.display = "block";
+      }
+    }, 3500);
+
     onAuthStateChanged(auth, async (user) => {
+      hideBootSplash();
       if (user) {
         currentUser = user;
         const initial = user.email ? user.email.charAt(0).toUpperCase() : "U";
+        try {
+          localStorage.setItem("last_logged_in_uid", user.uid);
+          localStorage.setItem("last_logged_in_initial", initial);
+        } catch (e) {}
         document.getElementById("profileIcon").innerText = initial;
         document.getElementById("authPanel").style.display = "none";
         document.getElementById("appPanel").style.display = "block";
-                await loadUserData();
+        // 背景非阻塞同步：先立即渲染本地緩存，唔會因弱網卡住整個介面
+        loadUserData();
                         // 判斷是否為管理員 (此處填入你的登入帳號名稱或 Email)
         const userEmail = (user.email || "").toLowerCase();
         // 假設你的管理員帳號名稱為 peter888 或特定 email
         // 專屬管理員帳號判定：只有 zeldris12313 登入時才顯示公告發布面板
         const isAdmin = userEmail.includes("zeldris12313");
         
-        const adminExportBox = document.getElementById("adminExportBox");
-        if (adminExportBox) adminExportBox.style.display = isAdmin ? "block" : "none";
-        if (isAdmin && window.__rosterAutoSync) window.__rosterAutoSync();
         const adminBox = document.getElementById("adminAnnouncementBox");
         if (adminBox) {
           adminBox.style.display = isAdmin ? "block" : "none";
@@ -746,8 +813,6 @@
         checkPublicAnnouncement();
       } else {
         currentUser = null;
-        const adminExportBox = document.getElementById("adminExportBox");
-        if (adminExportBox) adminExportBox.style.display = "none";
         const annModal = document.getElementById("announcementModal");
         if (annModal) annModal.style.display = "none";
         document.getElementById("authPanel").style.display = "block";
@@ -860,7 +925,7 @@
       try { await signInWithPopup(auth, googleProvider); } 
       catch (e) { document.getElementById("authMsg").innerText = "Google登入失敗: " + e.message; }
     };
-        window.userLogout = () => signOut(auth);
+        window.userLogout = () => { try { localStorage.removeItem("last_logged_in_uid"); localStorage.removeItem("last_logged_in_initial"); } catch (e) {} return signOut(auth); };
 
     // ------------- Firebase 資料讀寫 -------------
     // ------------- Firebase 資料讀寫 (支援 LocalStorage 離線秒開快取) -------------
@@ -1156,90 +1221,6 @@
         }
       }, {passive: true});
     }
-
-    // ------------- 管理員專屬：匯出／自動同步自己未來60日更表 -------------
-    const ROSTER_SYNC_REPO = "zeldris12313/mak-roster-private";
-    const ROSTER_SYNC_KEY = "mak_roster_sync_token";
-    const ROSTER_SYNC_HASH = "mak_roster_last_hash";
-    function isRosterAdmin() {
-      return !!currentUser && (currentUser.email || "").toLowerCase().includes("zeldris12313");
-    }
-    function buildMyRosterPayload() {
-      const days = [];
-      const start = new Date(); start.setHours(0,0,0,0);
-      for (let i = 0; i < 60; i++) {
-        const cur = new Date(start); cur.setDate(cur.getDate() + i);
-        const dk = `${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-${String(cur.getDate()).padStart(2,'0')}`;
-        const absWeek = getAbsoluteWeekIndex(cur);
-        const st = getWeekShiftState(absWeek);
-        const idx = (cur.getDay() + 6) % 7;
-        const defShift = (st.shifts && st.shifts[idx]) || "";
-        const custShift = userShiftOverrides[dk] || "";
-        const shift = custShift || defShift;
-        const offCodes = ["W", "R", "AL", "大假"];
-        const type = !shift || shift === "待入位" ? "unknown" : (offCodes.includes(shift) ? "off" : "work");
-        days.push({ date: dk, shift: shift, type: type, overridden: !!custShift });
-      }
-      return { exportedAt: new Date().toISOString(), days: 60, roster: days };
-    }
-    async function rosterHash(text) {
-      try {
-        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-      } catch (e) { return String(text.length) + ":" + text.slice(0, 64); }
-    }
-    async function copyRosterFallback(jsonText) {
-      try { await navigator.clipboard.writeText(jsonText); return true; } catch (e) {}
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = jsonText; ta.style.position = "fixed"; ta.style.opacity = "0";
-        document.body.appendChild(ta); ta.focus(); ta.select();
-        ta.setSelectionRange(0, ta.value.length);
-        const ok = document.execCommand("copy"); ta.remove(); return ok;
-      } catch (e) { return false; }
-    }
-    async function pushRosterToPrivateRepo(token, jsonText) {
-      const api = `https://api.github.com/repos/${ROSTER_SYNC_REPO}/contents/my-roster.json`;
-      const headers = { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" };
-      let sha = null;
-      const getRes = await fetch(api, { headers });
-      if (getRes.ok) { const cur = await getRes.json(); sha = cur.sha || null; }
-      else if (getRes.status !== 404) throw new Error("get " + getRes.status);
-      const body = { message: "Sync Mak roster", content: btoa(unescape(encodeURIComponent(jsonText))) };
-      if (sha) body.sha = sha;
-      const putRes = await fetch(api, { method: "PUT", headers, body: JSON.stringify(body) });
-      if (!putRes.ok) throw new Error("put " + putRes.status);
-    }
-    async function syncMyRoster(manual) {
-      if (!isRosterAdmin()) return;
-      const payload = buildMyRosterPayload();
-      const jsonText = JSON.stringify(payload, null, 2);
-      const hash = await rosterHash(JSON.stringify(payload.roster));
-      let token = localStorage.getItem(ROSTER_SYNC_KEY) || "";
-      if (!token) {
-        if (!manual) return;
-        token = (prompt("第一次自動同步：請貼上只限 mak-roster-private 私人倉庫嘅 GitHub 鎖匙（只會存喺呢部電話，唔好傳俾任何人）。\n取消就會改為複製更表文字。") || "").trim();
-        if (!token) {
-          const copied = await copyRosterFallback(jsonText);
-          alert(copied ? "✅ 已複製成份更表，返去貼俾翔陽就得" : "⚠️ 複製唔到，請再撳一次試吓");
-          return;
-        }
-        localStorage.setItem(ROSTER_SYNC_KEY, token);
-      }
-      if (!manual && localStorage.getItem(ROSTER_SYNC_HASH) === hash) return;
-      try {
-        await pushRosterToPrivateRepo(token, jsonText);
-        localStorage.setItem(ROSTER_SYNC_HASH, hash);
-        if (manual) alert("✅ 更表已自動同步，唔使再貼俾翔陽啦");
-      } catch (e) {
-        if (manual) {
-          const copied = await copyRosterFallback(jsonText);
-          alert("⚠️ 自動同步唔到（鎖匙可能過期或者未揀啱倉庫）。" + (copied ? "已改為複製成份更表，可以貼俾翔陽。" : "請檢查鎖匙再試。"));
-        }
-      }
-    }
-    window.exportMyRoster = () => syncMyRoster(true);
-    window.__rosterAutoSync = () => { setTimeout(() => syncMyRoster(false), 1500); };
 
     function renderUnifiedCalendar() {
       const datePicker = document.getElementById("headerDatePicker");
@@ -2252,6 +2233,11 @@
 <body>
 
   <!-- 登入面板 (還原為圖2經典樣式) -->
+  <div id="bootSplash" style="position:fixed;inset:0;background:#f4efe6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:99999;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1f4e78;">
+    <div style="font-size:2rem;">📅</div>
+    <div style="font-weight:800;font-size:1rem;">個人一體化更期系統</div>
+    <div style="font-size:0.8rem;color:#64748b;">正在讀取手機緩存...</div>
+  </div>
   <div class="auth-container" id="authPanel" style="display:none;">
     <input type="text" id="authUsername" placeholder="帳戶名稱 (例如: peter888)">
     <input type="password" id="authPassword" placeholder="密碼 (最少6位)">
@@ -2288,10 +2274,6 @@
         <!-- 醒目日期選擇器 -->
         <div class="month-title">
           <input type="date" id="headerDatePicker" onchange="jumpToSpecificDate(this.value)">
-        </div>
-        <!-- 管理員專屬：匯出更表 (預設隱藏，管理員登入才顯示，同事不會見到) -->
-        <div id="adminExportBox" style="display:none;">
-          <button class="btn-today" style="padding:4px 6px; font-size:0.72rem; white-space:nowrap;" onclick="exportMyRoster()" title="匯出我未來60日更表">📤 匯出更表</button>
         </div>
         <!-- 中間：重新整理按鈕 -->
         <div>
@@ -2734,5 +2716,13 @@
   }, false);
 })();
 </script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

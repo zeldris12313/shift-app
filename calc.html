@@ -3208,6 +3208,34 @@
     };
 
     ltLoadCache();
+    // ⚡ 手機本地緩存秒開（大假表與推算）：弱網／離線亦立即顯示大假表，唔會白畫面
+    (function calcInstantBootFromCache() {
+      const sp = document.getElementById("bootSplash");
+      try {
+        const lastUid = localStorage.getItem("last_logged_in_uid");
+        if (lastUid) {
+          const ap = document.getElementById("authPanel");
+          const app = document.getElementById("appPanel");
+          if (ap) ap.style.display = "none";
+          if (app) app.style.display = "block";
+          if (sp) sp.style.display = "none";
+          ltRenderTable();
+        }
+      } catch (e) {}
+      setTimeout(() => {
+        if (sp && sp.style.display !== "none") {
+          sp.style.display = "none";
+          const app = document.getElementById("appPanel");
+          const ap = document.getElementById("authPanel");
+          if (app && app.style.display === "none" && ap) ap.style.display = "block";
+        }
+      }, 3500);
+    })();
+    onAuthStateChanged(auth, (u) => {
+      const sp = document.getElementById("bootSplash");
+      if (sp) sp.style.display = "none";
+    });
+
 
     // === 單軸滑動鎖定（上下時唔會左右郁，左右時唔會上下郁，附慣性滑動） ===
     (function setupTableAxisLock() {
@@ -3298,6 +3326,11 @@
 <body>
 
   <!-- 1. 登入面板 -->
+  <div id="bootSplash" style="position:fixed;inset:0;background:#f4efe6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:99999;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1f4e78;">
+    <div style="font-size:2rem;">📋</div>
+    <div style="font-weight:800;font-size:1rem;">大假表與推算</div>
+    <div style="font-size:0.8rem;color:#64748b;">正在讀取手機緩存...</div>
+  </div>
   <div class="auth-container" id="authPanel" style="display:none;">
     <input type="text" id="authUsername" placeholder="帳戶名稱 (例如: peter888)">
     <input type="password" id="authPassword" placeholder="密碼 (最少6位)">
@@ -3583,5 +3616,12 @@
     </div>
   </div>
   <div class="lt-toast" id="ltToast"></div>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
