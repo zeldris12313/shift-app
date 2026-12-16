@@ -33,6 +33,9 @@
       --pill-ph: #ab47bc;
     }
     * { box-sizing: border-box; font-family: "Google Sans", Roboto, Arial, sans-serif; }
+    html, body {
+      overscroll-behavior-x: none;
+    }
     body { margin: 0; padding: 0; background-color: var(--gc-bg); color: var(--gc-text); overflow-x: hidden; }
     
     /* 頂部導航與工具列 - 極限壓縮版 */
@@ -208,7 +211,7 @@
   <!-- Firebase SDK -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, updateEmail, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+    import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, updateEmail, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -222,7 +225,12 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
+    let auth;
+    try {
+      auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+    } catch (e) {
+      auth = getAuth(app);
+    }
     const db = getFirestore(app);
     const googleProvider = new GoogleAuthProvider();
 
@@ -703,6 +711,8 @@
         document.getElementById("profileIcon").innerText = initial;
         document.getElementById("authPanel").style.display = "none";
         document.getElementById("appPanel").style.display = "block";
+        const ob = document.getElementById("offlineAuthBanner");
+        if (ob) ob.style.display = "none";
         // 背景非阻塞同步：先立即渲染本地緩存，唔會因弱網卡住整個介面
         loadUserData();
                         // 判斷是否為管理員 (此處填入你的登入帳號名稱或 Email)
@@ -758,8 +768,24 @@
         currentUser = null;
         const annModal = document.getElementById("announcementModal");
         if (annModal) annModal.style.display = "none";
-        document.getElementById("authPanel").style.display = "block";
-        document.getElementById("appPanel").style.display = "none";
+        let hasPhoneCache = false;
+        try {
+          const lastUid = localStorage.getItem("last_logged_in_uid");
+          if (lastUid && localStorage.getItem("user_cache_" + lastUid)) {
+            hasPhoneCache = true;
+          }
+        } catch (e) {}
+
+        if (hasPhoneCache) {
+          // 保留手機緩存畫面，絕對唔會喺同事滑動或弱網時突然彈走去登入頁
+          document.getElementById("authPanel").style.display = "none";
+          document.getElementById("appPanel").style.display = "block";
+          const ob = document.getElementById("offlineAuthBanner");
+          if (ob) ob.style.display = "flex";
+        } else {
+          document.getElementById("authPanel").style.display = "block";
+          document.getElementById("appPanel").style.display = "none";
+        }
       }
     });
 
@@ -868,6 +894,7 @@
       try { await signInWithPopup(auth, googleProvider); } 
       catch (e) { document.getElementById("authMsg").innerText = "Google登入失敗: " + e.message; }
     };
+        window.openReloginPanel = () => { document.getElementById("appPanel").style.display = "none"; document.getElementById("authPanel").style.display = "block"; };
         window.userLogout = () => { try { localStorage.removeItem("last_logged_in_uid"); localStorage.removeItem("last_logged_in_initial"); } catch (e) {} return signOut(auth); };
 
     // ------------- Firebase 資料讀寫 -------------
@@ -2271,6 +2298,11 @@
 
   <!-- 主介面 -->
   <div id="appPanel" style="display:none;">
+  <div id="offlineAuthBanner" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:8px; padding:7px 10px; margin-bottom:8px; font-size:0.78rem; font-weight:700; align-items:center; justify-content:space-between; gap:8px;">
+    <span>📡 目前以手機緩存顯示（登入狀態已離線／逾時）</span>
+    <button type="button" onclick="openReloginPanel()" style="background:#d97706; color:#fff; border:none; border-radius:6px; padding:4px 9px; font-size:0.74rem; font-weight:700; cursor:pointer; white-space:nowrap;">重新登入</button>
+  </div>
+
     <!-- 頂部欄 -->
     <div class="top-header">
       <div class="top-row">

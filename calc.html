@@ -23,6 +23,7 @@
       --pill-leave: #e53935;
     }
     * { box-sizing: border-box; }
+    html, body { overscroll-behavior-x: none; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       margin: 0;
@@ -995,6 +996,9 @@
       updateEmail,
       signInWithPopup,
       GoogleAuthProvider,
+      initializeAuth,
+      indexedDBLocalPersistence,
+      browserLocalPersistence,
       onAuthStateChanged,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
@@ -1018,7 +1022,7 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
+    let auth; try { auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] }); } catch (e) { auth = getAuth(app); }
     const db = getFirestore(app);
     const googleProvider = new GoogleAuthProvider();
 
@@ -1339,8 +1343,11 @@
         currentUser = user;
         const uname = user.email ? user.email.replace("@shift.local", "") : "使用者";
         document.getElementById("userLabel").innerText = uname;
+        try { localStorage.setItem("last_logged_in_uid", user.uid); } catch (e) {}
         document.getElementById("authPanel").style.display = "none";
         document.getElementById("appPanel").style.display = "block";
+        const ob = document.getElementById("offlineAuthBanner");
+        if (ob) ob.style.display = "none";
         const isAdmin = (user.email || "").toLowerCase().includes(ADMIN_USERNAME.toLowerCase());
         const adminWeekBtn = document.getElementById("adminWeekConfigBtn");
         if (adminWeekBtn) adminWeekBtn.style.display = isAdmin ? "inline-block" : "none";
@@ -1351,8 +1358,17 @@
         window.calculateAll();
       } else {
         currentUser = null;
-        document.getElementById("authPanel").style.display = "block";
-        document.getElementById("appPanel").style.display = "none";
+        let hasCache = false;
+        try { hasCache = !!localStorage.getItem("last_logged_in_uid"); } catch (e) {}
+        if (hasCache) {
+          document.getElementById("authPanel").style.display = "none";
+          document.getElementById("appPanel").style.display = "block";
+          const ob = document.getElementById("offlineAuthBanner");
+          if (ob) ob.style.display = "flex";
+        } else {
+          document.getElementById("authPanel").style.display = "block";
+          document.getElementById("appPanel").style.display = "none";
+        }
       }
     });
 
@@ -1503,7 +1519,8 @@
       }
     };
 
-    window.userLogout = () => signOut(auth);
+    window.openReloginPanel = () => { document.getElementById("appPanel").style.display = "none"; document.getElementById("authPanel").style.display = "block"; };
+    window.userLogout = () => { try { localStorage.removeItem("last_logged_in_uid"); localStorage.removeItem("last_logged_in_initial"); } catch (e) {} return signOut(auth); };
 
     window.openChangeAccountModal = () => {
       const curUname = document.getElementById("userLabel").innerText || "";
@@ -3354,6 +3371,7 @@
 
   <!-- 2. 主面板 -->
   <div class="container" id="appPanel" style="display:none;">
+    <div id="offlineAuthBanner" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:8px; padding:7px 10px; margin-bottom:8px; font-size:0.78rem; font-weight:700; align-items:center; justify-content:space-between; gap:8px;"><span>📡 目前以手機緩存顯示（登入狀態已離線／逾時）</span><button type="button" onclick="openReloginPanel()" style="background:#d97706; color:#fff; border:none; border-radius:6px; padding:4px 9px; font-size:0.74rem; font-weight:700; cursor:pointer; white-space:nowrap;">重新登入</button></div>
 
     <!-- 重新整理按鈕 -->
     <div style="text-align:center; margin-bottom:10px;">
