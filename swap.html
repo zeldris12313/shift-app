@@ -1236,11 +1236,10 @@
 
     window.openPhotoDetectFlow = () => {
       const currentRange = getWeekRangeLabel(currentViewAbsWeek);
-      const zone = GROUP_CROP_ZONES[selectedGroup] || GROUP_CROP_ZONES.group3;
       const ok = confirm(
         `📷 影相／上傳更表自動排人名（圖片絕不儲存）\n\n` +
-        `1️⃣ 目前鎖定組別：${ROSTERS[selectedGroup].name}\n` +
-        `   掃描範圍：${zone.sheet}\n\n` +
+        `1️⃣ 目前組別：${ROSTERS[selectedGroup].name}\n` +
+        `   （系統會自動比對右邊已知更期順序定位第 1 行，唔受影相角度／邊距影響，並自動排除 ON-LEAVE）\n\n` +
         `2️⃣ 請確認相片屬於目前畫面週次：\n` +
         `   👉 【 ${currentRange} 】\n\n` +
         `如組別或週次唔啱，請按「取消」先切換再上傳。`
@@ -1252,6 +1251,51 @@
         inp.click();
       }
     };
+
+    // 將更期文字標準化以便比對（例如 "N (10-8)" -> "10-8", "9-5s" -> "9-5", "9-5 (1-5)PH" -> "9-5"）
+    function normalizeShiftToken(tok) {
+      let s = String(tok || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
+      if (!s || s === "PH") return "";
+      if (s.includes("10-8")) return "10-8";
+      if (s.includes("10-9")) return "10-9";
+      const m = s.match(/^(\d{1,2}-\d{1,2})/);
+      if (m) return m[1];
+      if (s === "W" || s === "R" || s === "N") return s;
+      return "";
+    }
+
+    function extractShiftTokensFromText(text) {
+      const cleaned = String(text || "").toUpperCase().replace(/[()]/g, " ");
+      const rawTokens = cleaned.split(/\s+/).filter(Boolean);
+      const out = [];
+      for (const t of rawTokens) {
+        const norm = normalizeShiftToken(t);
+        if (norm) out.push(norm);
+      }
+      return out;
+    }
+
+    // 計算「影像某一行右邊辨識出的更期」與「ROSTERS[grp].data[r] 已知 7 日更期」的相似度分數
+    function scoreShiftRowMatch(obsTokens, expectedShifts) {
+      if (!obsTokens || obsTokens.length === 0) return 0;
+      const expNorm = expectedShifts.map(normalizeShiftToken).filter(Boolean);
+      let score = 0;
+      let cursor = 0;
+      for (const e of expNorm) {
+        // 優先順序命中（允許中間有少許 OCR 漏讀或 PH 雜訊）
+        let foundIdx = -1;
+        for (let j = cursor; j < obsTokens.length; j++) {
+          if (obsTokens[j] === e) { foundIdx = j; break; }
+        }
+        if (foundIdx !== -1) {
+          // 特殊長班次（例如 10-8, 10-9, 2-10, 4-11, 3-11, 1-11, 5-10）權重更高
+          const weight = (e.includes("-") && e !== "9-5" && e !== "8-4") ? 3.2 : (e.includes("-") ? 2.0 : 1.0);
+          score += weight;
+          cursor = foundIdx + 1;
+        }
+      }
+      return score;
+    }
 
     window.handleRotaPhotoSelected = async (fileList) => {
       if (!fileList || !fileList[0]) return;
@@ -1267,10 +1311,14 @@
       const statusEl = document.getElementById("ocrStatusMsg");
       const listEl = document.getElementById("ocrPreviewList");
       const dateInput = document.getElementById("ocrTargetWeekDate");
+      const dbgEl = document.getElementById("ocrDebugHint");
+      const previewImgEl = document.getElementById("ocrCropPreviewImg");
 
       const mon = getMondayOfWeek(ocrTargetAbsWeek);
       dateInput.value = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, "0")}-${String(mon.getDate()).padStart(2, "0")}`;
-      statusEl.textContent = "⏳ 正在於手機記憶體中裁切人名欄並辨識（圖片不會儲存）...";
+      statusEl.textContent = "⏳ 正在全頁掃描人名與右邊更期以定位組別第 1 行（圖片絕不儲存）...";
+      if (dbgEl) dbgEl.style.display = "none";
+      if (previewImgEl) { previewImgEl.src = ""; previewImgEl.style.display = "none"; }
       listEl.innerHTML = "";
       modal.classList.add("open");
 
@@ -1285,144 +1333,204 @@
           im.src = objUrl;
         });
 
-        // 嚴格鎖死對應組別紅框範圍（切走頂部標題、底部 ON-LEAVE 及其他組別）
-        const zone = GROUP_CROP_ZONES[selectedGroup] || GROUP_CROP_ZONES.group3;
-        const xStart = zone.xStart || 0;
-        const cropX = Math.round(img.width * xStart);
-        const cropY = Math.round(img.height * zone.yStart);
-        const cropW = Math.max(1, Math.min(Math.round(img.width * (zone.xEnd - xStart)), img.width - cropX));
-        const cropH = Math.max(1, Math.round(img.height * (zone.yEnd - zone.yStart)));
-        // 放大至約 640px 寬（令細英文字母足夠清晰畀 OCR 辨識，又唔會爆手機記憶體）
-        const targetW = 640;
-        const scale = Math.max(1, Math.min(4, targetW / cropW));
+        // 不再用固定位置裁切：將全頁等比例縮放至約 1400px 寬（清晰又唔爆手機記憶體）
+        const maxW = 1450;
+        const scale = img.width > maxW ? (maxW / img.width) : (img.width < 900 ? Math.min(2, 1200 / img.width) : 1);
         canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(cropW * scale));
-        canvas.height = Math.max(1, Math.round(cropH * scale));
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
         const ctx = canvas.getContext("2d");
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        // 即時釋放原圖 URL
         URL.revokeObjectURL(objUrl);
         objUrl = null;
 
-        // 跨瀏覽器 iOS 安全二值化 + 自動抹除表格橫直線（只留純淨黑字白底，OCR 準確率大增）
+        // 輕度灰階對比增強（保持文字完整，不破壞細字）
         try {
-          const w = canvas.width;
-          const h = canvas.height;
+          const w = canvas.width, h = canvas.height;
           const idata = ctx.getImageData(0, 0, w, h);
           const d = idata.data;
-          const gray = new Uint8Array(w * h);
-          let sumG = 0;
-          for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+          for (let i = 0; i < d.length; i += 4) {
             const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            gray[p] = g;
-            sumG += g;
-          }
-          const avgG = sumG / (w * h);
-          const thresh = Math.min(200, Math.max(110, avgG * 0.80));
-          const isDark = new Uint8Array(w * h);
-          for (let p = 0; p < w * h; p++) {
-            isDark[p] = gray[p] < thresh ? 1 : 0;
-          }
-          // 抹除橫線（整行超過 55% 係黑點即視為格線）
-          for (let y = 0; y < h; y++) {
-            let cnt = 0;
-            const rowOff = y * w;
-            for (let x = 0; x < w; x++) cnt += isDark[rowOff + x];
-            if (cnt > w * 0.55) {
-              for (let x = 0; x < w; x++) isDark[rowOff + x] = 0;
-            }
-          }
-          // 抹除直線（整欄超過 55% 係黑點即視為格線）
-          for (let x = 0; x < w; x++) {
-            let cnt = 0;
-            for (let y = 0; y < h; y++) cnt += isDark[y * w + x];
-            if (cnt > h * 0.55) {
-              for (let y = 0; y < h; y++) isDark[y * w + x] = 0;
-            }
-          }
-          for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-            const v = isDark[p] ? 0 : 255;
-            d[i] = d[i + 1] = d[i + 2] = v;
-            d[i + 3] = 255;
+            const c = Math.max(0, Math.min(255, (g - 128) * 1.35 + 128));
+            d[i] = d[i + 1] = d[i + 2] = c;
           }
           ctx.putImageData(idata, 0, 0);
         } catch (e) {}
 
-        // 顯示臨時裁切預覽（關閉視窗即清除，絕不儲存）
-        const previewImgEl = document.getElementById("ocrCropPreviewImg");
-        if (previewImgEl) {
-          try {
-            previewImgEl.src = canvas.toDataURL("image/jpeg", 0.65);
-            previewImgEl.style.display = "block";
-          } catch (e) {}
-        }
+        const cw = canvas.width;
+        const ch = canvas.height;
 
         const result = await Tesseract.recognize(canvas, "eng", {
-          tessedit_pageseg_mode: "6",
           logger: (m) => {
             if (m.status === "recognizing text" && typeof m.progress === "number") {
-              statusEl.textContent = `⏳ 正在辨識人名順序：${Math.round(m.progress * 100)}%（不存圖）`;
+              statusEl.textContent = `⏳ 正在辨識整張更表並比對更期定位：${Math.round(m.progress * 100)}%（不存圖）`;
             }
           }
         });
 
-        // 釋放 canvas 記憶體
+        // 收集所有字詞 (words) 並按 Y 座標聚類成表格水平行
+        const rawWords = (result?.data?.words || [])
+          .filter(w => w && w.text && w.text.trim() && w.bbox);
+
+        // 動態找出 NAME/DATE 欄右邊界（如果見到 NAME/DATE 標題或左欄最右邊界；否則預設 21% 寬）
+        let nameColSplitX = cw * 0.215;
+        const monWord = rawWords.find(w => /^(MON|14-12|21-12|\d{2}-\d{2}-\d{4})$/i.test(w.text.trim()) && w.bbox.x0 > cw * 0.14 && w.bbox.x0 < cw * 0.36);
+        if (monWord) {
+          nameColSplitX = Math.max(cw * 0.15, monWord.bbox.x0 - cw * 0.015);
+        }
+
+        // 將字詞依 Y 中心點聚類成行（行高容忍約 1.15% 畫高）
+        const rowTol = Math.max(10, ch * 0.0115);
+        const sortedWords = [...rawWords].sort((a, b) => ((a.bbox.y0 + a.bbox.y1) / 2) - ((b.bbox.y0 + b.bbox.y1) / 2));
+        const clusteredRows = [];
+        for (const w of sortedWords) {
+          const yc = (w.bbox.y0 + w.bbox.y1) / 2;
+          const last = clusteredRows[clusteredRows.length - 1];
+          if (last && Math.abs(yc - last.yCenter) <= rowTol) {
+            last.words.push(w);
+            last.y0 = Math.min(last.y0, w.bbox.y0);
+            last.y1 = Math.max(last.y1, w.bbox.y1);
+            last.yCenter = (last.y0 + last.y1) / 2;
+          } else {
+            clusteredRows.push({
+              y0: w.bbox.y0,
+              y1: w.bbox.y1,
+              yCenter: yc,
+              words: [w]
+            });
+          }
+        }
+
+        // 解析每一行的「左欄人名文字」與「右欄更期 tokens」
+        const tableRows = [];
+        for (const row of clusteredRows) {
+          row.words.sort((a, b) => a.bbox.x0 - b.bbox.x0);
+          const fullText = row.words.map(w => w.text.trim()).join(" ");
+          const fullLow = fullText.toLowerCase();
+
+          // 排除標題、底部 ON-LEAVE、SUSPENDED、INTERN、CLERK 等非輪班行
+          if (/(on[\s-]*leave|pharmacy\s+duty|duty\s+rota|name\/date|suspended|intern|trainee|clerk)/i.test(fullLow)) {
+            continue;
+          }
+          if (/^\s*(mon|tue|wed|thu|fri|sat|sun)\b/i.test(fullLow)) continue;
+          if (/^\s*ph\s*$/i.test(fullLow)) continue;
+
+          const leftWords = row.words.filter(w => ((w.bbox.x0 + w.bbox.x1) / 2) < nameColSplitX);
+          const rightWords = row.words.filter(w => ((w.bbox.x0 + w.bbox.x1) / 2) >= nameColSplitX);
+          const leftText = leftWords.map(w => w.text.trim()).join(" ");
+          const rightText = rightWords.map(w => w.text.trim()).join(" ");
+          const shiftTokens = extractShiftTokensFromText(rightText);
+
+          // 必須有右邊更期（至少 2 個有效班次 token）才算是有效更表行（順便過濾純 PH 子行與空白行）
+          if (shiftTokens.length < 2) continue;
+
+          tableRows.push({
+            y0: row.y0,
+            y1: row.y1,
+            leftText,
+            rightText,
+            shiftTokens,
+            matchedName: fuzzyMatchColleague(leftText, selectedGroup)
+          });
+        }
+
+        // 核心演算法：用 ROSTERS[selectedGroup].data 的已知更期矩陣，滑動比對找出最準確的「第 1 行起點」與逐行對應！
+        const rosterData = ROSTERS[selectedGroup].data;
+        const totalRows = ROSTERS[selectedGroup].totalRows;
+
+        let bestAssignment = new Array(totalRows).fill(null);
+        let bestTotalScore = -1;
+
+        if (tableRows.length > 0) {
+          // 動態規劃／序列對齊：允許中間最多跳過 1 行漏讀或雜訊行，找出總分最高的連續 totalRows 對應
+          for (let start = 0; start < tableRows.length; start++) {
+            const assign = new Array(totalRows).fill(null);
+            let scoreSum = 0;
+            let cursor = start;
+            for (let r = 0; r < totalRows; r++) {
+              if (cursor >= tableRows.length) break;
+              // 喺 cursor 與 cursor+1 之間揀最吻合第 r 行更期嗰行
+              let bestLocalIdx = cursor;
+              let bestLocalScore = scoreShiftRowMatch(tableRows[cursor].shiftTokens, rosterData[r]);
+              if (tableRows[cursor].matchedName) bestLocalScore += 1.5;
+
+              if (cursor + 1 < tableRows.length) {
+                const sNext = scoreShiftRowMatch(tableRows[cursor + 1].shiftTokens, rosterData[r]) + (tableRows[cursor + 1].matchedName ? 1.5 : 0);
+                // 若下一行明顯比當前行吻合，就跳過雜訊行
+                if (sNext > bestLocalScore + 3.0) {
+                  bestLocalIdx = cursor + 1;
+                  bestLocalScore = sNext;
+                }
+              }
+
+              if (bestLocalScore >= 2.0) {
+                assign[r] = tableRows[bestLocalIdx];
+                scoreSum += bestLocalScore;
+                cursor = bestLocalIdx + 1;
+              } else {
+                cursor++;
+              }
+            }
+            if (scoreSum > bestTotalScore) {
+              bestTotalScore = scoreSum;
+              bestAssignment = assign;
+            }
+          }
+        }
+
+        // 對已用更期定位到、但名字未認出嘅個別行，單獨放大 2.5 倍補掃該格人名一次
+        const usedNames = new Set();
+        ocrDraftNames = new Array(totalRows).fill("");
+        let matchedCount = 0;
+
+        for (let r = 0; r < totalRows; r++) {
+          const rowObj = bestAssignment[r];
+          if (!rowObj) continue;
+          let nm = rowObj.matchedName;
+          if (!nm && canvas) {
+            try {
+              const padY = Math.max(4, Math.round((rowObj.y1 - rowObj.y0) * 0.25));
+              const sy = Math.max(0, Math.floor(rowObj.y0 - padY));
+              const sh = Math.min(ch - sy, Math.ceil((rowObj.y1 - rowObj.y0) + padY * 2));
+              const sw = Math.max(10, Math.round(nameColSplitX));
+              if (sh > 6 && sw > 20) {
+                const sub = document.createElement("canvas");
+                sub.width = sw * 2;
+                sub.height = sh * 2;
+                const sctx = sub.getContext("2d");
+                sctx.drawImage(canvas, 0, sy, sw, sh, 0, 0, sub.width, sub.height);
+                const subRes = await Tesseract.recognize(sub, "eng", { tessedit_pageseg_mode: "7" });
+                sub.width = 0; sub.height = 0;
+                const subTxt = (subRes?.data?.text || "").trim();
+                nm = fuzzyMatchColleague(subTxt, selectedGroup);
+              }
+            } catch (e) {}
+          }
+          if (nm && !usedNames.has(nm.toLowerCase())) {
+            ocrDraftNames[r] = nm;
+            usedNames.add(nm.toLowerCase());
+            matchedCount++;
+          }
+        }
+
+        // 釋放主 canvas 記憶體
         canvas.width = 0;
         canvas.height = 0;
         canvas = null;
 
-        // 同時支援 structured lines（依 y0 排序）及純文字 fallback
-        let rawLineTexts = [];
-        const structuredLines = (result?.data?.lines || []).filter(l => l && l.text && l.text.trim());
-        if (structuredLines.length > 0) {
-          rawLineTexts = structuredLines
-            .sort((a, b) => (a.bbox?.y0 || 0) - (b.bbox?.y0 || 0))
-            .map(l => l.text.trim());
-        } else if (result?.data?.text) {
-          rawLineTexts = result.data.text.split(/\r?\n/).map(t => t.trim()).filter(Boolean);
-        }
-
-        const detected = [];
-        for (const txt of rawLineTexts) {
-          const matched = fuzzyMatchColleague(txt, selectedGroup);
-          if (matched && !detected.includes(matched)) {
-            detected.push(matched);
-          }
-        }
-        const dbgEl = document.getElementById("ocrDebugHint");
+        ocrDraftOnLeave = [];
+        statusEl.textContent = `✅ 已透過右邊更期自動定位 ${ROSTERS[selectedGroup].name}，辨識到 ${matchedCount} / ${totalRows} 位（圖片已清除）：`;
         if (dbgEl) {
-          if (detected.length === 0) {
-            const sample = rawLineTexts.slice(0, 4).join(" | ").slice(0, 90);
-            dbgEl.textContent = `（診斷：共讀到 ${rawLineTexts.length} 行${sample ? "：" + sample : ""}）`;
+          if (matchedCount < totalRows) {
+            dbgEl.textContent = `（共掃描到 ${tableRows.length} 行更表資料；未認出的行已留空提示，不會亂填亦不會移位）`;
             dbgEl.style.display = "block";
           } else {
             dbgEl.style.display = "none";
           }
         }
-
-        // 依目前組別應有行數填充／截斷，若辨識不足則保留現有順序補齊方便微調
-        const totalRows = ROSTERS[selectedGroup].totalRows;
-        const curCp = getActiveCheckpoint(selectedGroup, ocrTargetAbsWeek);
-        const weekDiff = ocrTargetAbsWeek - curCp.absWeek;
-        const fallbackOrder = [];
-        for (let r = 0; r < totalRows; r++) {
-          const idx = ((r - (weekDiff % totalRows)) + totalRows) % totalRows;
-          const adminDef = (adminAnchors.groups && adminAnchors.groups[selectedGroup]) || [];
-          fallbackOrder.push(curCp.names[idx] || adminDef[r] || "");
-        }
-
-        // 絕不亂填舊名單：辨識唔到的行保留空白，明確提示「Detect 唔到，請檢查／手動輸入」
-        ocrDraftNames = [];
-        for (let i = 0; i < totalRows; i++) {
-          ocrDraftNames.push(i < detected.length ? detected[i] : "");
-        }
-        // 若偵測到多過 totalRows（例如連底部 ON-LEAVE 一齊掃到），餘下放到待確認 ON-LEAVE
-        ocrDraftOnLeave = [];
-
-        statusEl.textContent = `✅ 辨識到 ${Math.min(detected.length, totalRows)} / ${totalRows} 位順序（圖片已從記憶體清除）。請核對順序及目標週次：`;
         renderOcrPreviewList();
       } catch (err) {
         statusEl.textContent = "❌ 圖片辨識失敗，請確認光線清晰再試或手動微調。";
