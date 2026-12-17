@@ -1375,9 +1375,16 @@
           fallbackOrder.push(curCp.names[idx] || adminDef[r] || "");
         }
 
+        // 絕不重複填充：已辨識到的同事唔會喺後面補位時再出現第二次
+        const usedSet = new Set(detected.map(n => n.toLowerCase()));
+        const remainingFallback = fallbackOrder.filter(n => n && !usedSet.has(n.toLowerCase()));
         ocrDraftNames = [];
         for (let i = 0; i < totalRows; i++) {
-          ocrDraftNames.push(detected[i] || fallbackOrder[i] || "");
+          if (i < detected.length) {
+            ocrDraftNames.push(detected[i]);
+          } else {
+            ocrDraftNames.push(remainingFallback.shift() || "");
+          }
         }
         // 若偵測到多過 totalRows（例如連底部 ON-LEAVE 一齊掃到），餘下放到待確認 ON-LEAVE
         ocrDraftOnLeave = [];
@@ -1397,12 +1404,19 @@
       const listEl = document.getElementById("ocrPreviewList");
       if (!listEl) return;
       let html = "";
+      const nameCounts = {};
+      ocrDraftNames.forEach(n => {
+        const k = String(n || "").trim().toLowerCase();
+        if (k) nameCounts[k] = (nameCounts[k] || 0) + 1;
+      });
       ocrDraftNames.forEach((nm, idx) => {
         const isOl = ocrDraftOnLeave.includes(nm);
+        const isDup = nm && nameCounts[String(nm).trim().toLowerCase()] > 1;
+        const dupStyle = isDup ? 'border:1.5px solid #dc2626;background:#fee2e2;color:#b91c1c;' : '';
         html += `
           <div class="ocr-row-item">
             <span class="ocr-row-idx">${idx + 1}</span>
-            <input type="text" value="${nm}" onchange="ocrUpdateDraftName(${idx}, this.value)" />
+            <input type="text" value="${nm}" style="${dupStyle}" title="${isDup ? '⚠️ 名稱重複' : ''}" onchange="ocrUpdateDraftName(${idx}, this.value)" />
             <button type="button" class="ocr-move-btn" onclick="ocrMoveRow(${idx}, -1)">▲</button>
             <button type="button" class="ocr-move-btn" onclick="ocrMoveRow(${idx}, 1)">▼</button>
             <label style="font-size:0.68rem;display:flex;align-items:center;gap:2px;white-space:nowrap;cursor:pointer;">
@@ -1431,6 +1445,15 @@
     };
 
     window.applyOcrDraftToRota = () => {
+      const seen = new Set();
+      const dups = [];
+      ocrDraftNames.forEach(n => {
+        const k = String(n || "").trim().toLowerCase();
+        if (!k) return;
+        if (seen.has(k) && !dups.includes(n)) dups.push(n);
+        seen.add(k);
+      });
+      if (dups.length > 0 && !confirm(`⚠️ 偵測到重複人名：${dups.join("、")}\n\n確定仍要套用嗎？（建議按取消先修正重複行）`)) return;
       const dateVal = document.getElementById("ocrTargetWeekDate").value;
       if (dateVal) {
         const p = dateVal.split("-").map(Number);
