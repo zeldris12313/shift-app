@@ -1443,7 +1443,10 @@
 
           statusEl.textContent = `🤖 AI 辨識完成：${matchedCount} / ${totalRows} 位（圖片已即時清除，絕不存檔）：`;
           if (dbgEl) {
-            if (ocrDraftOnLeave.length > 0) {
+            if (matchedCount === 0) {
+              dbgEl.textContent = `⚠️ AI 回傳內容未配對到人名（原始回傳：${JSON.stringify(aiJson).slice(0, 180)}）`;
+              dbgEl.style.display = "block";
+            } else if (ocrDraftOnLeave.length > 0) {
               dbgEl.textContent = `🏖️ 同時偵測到本頁 ON-LEAVE：${ocrDraftOnLeave.join("、")}`;
               dbgEl.style.display = "block";
             } else {
@@ -1640,7 +1643,14 @@
         }
         renderOcrPreviewList();
       } catch (err) {
-        statusEl.textContent = "❌ 圖片辨識失敗，請確認光線清晰再試或手動微調。";
+        const msg = (err && err.message) ? err.message : String(err || "未知錯誤");
+        statusEl.textContent = `❌ 辨識失敗：${msg}`;
+        if (dbgEl) {
+          dbgEl.textContent = aiWorkerUrl
+            ? `（目前 AI 網址：${aiWorkerUrl}）`
+            : "（目前未設定 AI 網址，正使用本地 OCR）";
+          dbgEl.style.display = "block";
+        }
         console.error(err);
       } finally {
         if (objUrl) URL.revokeObjectURL(objUrl);
