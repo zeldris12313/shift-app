@@ -315,18 +315,42 @@
       return [];
     }
 
+    function daysBetweenISO(startStr, targetStr) {
+      if (!startStr || !targetStr) return -1;
+      const sp = startStr.split("-").map(Number);
+      const tp = targetStr.split("-").map(Number);
+      if (sp.length !== 3 || tp.length !== 3) return -1;
+      const t1 = Date.UTC(sp[0], sp[1] - 1, sp[2]);
+      const t2 = Date.UTC(tp[0], tp[1] - 1, tp[2]);
+      return Math.round((t2 - t1) / 86400000);
+    }
+
+    function addDaysISO(dateStr, deltaDays) {
+      const p = dateStr.split("-").map(Number);
+      const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + deltaDays));
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+    }
+
+    function matchesRecurringRuleOnDate(item, dk, dayOfWeek) {
+      if (!item) return false;
+      if (Array.isArray(item.excludedDates) && item.excludedDates.includes(dk)) return false;
+      if (item.startDate && dk < item.startDate) return false;
+      if (item.effectiveEndDate && dk > item.effectiveEndDate) return false;
+      if (item.repeatMode === "interval") {
+        const step = Math.max(1, parseInt(item.intervalDays, 10) || 1);
+        const diff = daysBetweenISO(item.startDate || dk, dk);
+        return diff >= 0 && (diff % step === 0);
+      }
+      if (Array.isArray(item.days)) {
+        const normalizedDays = item.days.map(Number);
+        if (!normalizedDays.includes(dayOfWeek)) return false;
+      }
+      return true;
+    }
+
     function getMatchingRecurringNotes(dk, dayOfWeek) {
       if (!Array.isArray(userRecurringNotes)) return [];
-      return userRecurringNotes.filter(item => {
-        if (!item) return false;
-        if (Array.isArray(item.days)) {
-          const normalizedDays = item.days.map(Number);
-          if (!normalizedDays.includes(dayOfWeek)) return false;
-        }
-        if (item.startDate && dk < item.startDate) return false;
-        if (item.effectiveEndDate && dk > item.effectiveEndDate) return false;
-        return true;
-      });
+      return userRecurringNotes.filter(item => matchesRecurringRuleOnDate(item, dk, dayOfWeek));
     }
 
     function syncLocalUserCache() {
@@ -1553,7 +1577,8 @@
             const endD = new Date(ep[0], ep[1] - 1, ep[2]);
 
             while (tempD <= endD) {
-              if (Array.isArray(r.days) && r.days.map(Number).includes(tempD.getDay())) {
+              const tdk = `${tempD.getFullYear()}-${String(tempD.getMonth()+1).padStart(2,'0')}-${String(tempD.getDate()).padStart(2,'0')}`;
+              if (matchesRecurringRuleOnDate(r, tdk, tempD.getDay())) {
                 remainCount++;
               }
               tempD.setDate(tempD.getDate() + 1);
@@ -1936,6 +1961,28 @@
     // ----------------- 重複備忘功能 (支援修正與取消) -----------------
     let editingRecurringId = null; // 當前正被編輯的重複備忘 ID (null 代表新增)
     let selectedRecColor = DEFAULT_NOTE_COLOR;
+    let activeRecRepeatMode = "weekly"; // 'weekly' | 'interval'
+    let pendingDeleteRecRuleId = null;
+    let pendingDeleteRecDateKey = null;
+
+    window.setRecRepeatMode = (mode) => {
+      activeRecRepeatMode = (mode === "interval") ? "interval" : "weekly";
+      const btnW = document.getElementById("btnRecModeWeekly");
+      const btnI = document.getElementById("btnRecModeInterval");
+      const boxW = document.getElementById("recWeeklyModeBox");
+      const boxI = document.getElementById("recIntervalModeBox");
+      if (btnW) {
+        btnW.style.background = activeRecRepeatMode === "weekly" ? "#1a73e8" : "#f1f5f9";
+        btnW.style.color = activeRecRepeatMode === "weekly" ? "#fff" : "#334155";
+      }
+      if (btnI) {
+        btnI.style.background = activeRecRepeatMode === "interval" ? "#1a73e8" : "#f1f5f9";
+        btnI.style.color = activeRecRepeatMode === "interval" ? "#fff" : "#334155";
+      }
+      if (boxW) boxW.style.display = activeRecRepeatMode === "weekly" ? "block" : "none";
+      if (boxI) boxI.style.display = activeRecRepeatMode === "interval" ? "block" : "none";
+      updateRecSummary();
+    };
 
     function renderRecColorPalette(colorId) {
       selectedRecColor = getNoteColorMeta(colorId).id;
@@ -1999,6 +2046,9 @@
       
       // 根據開始日期自動揀選對應星期幾（之後仍可手動取消或多選）
       syncRecWeekdayFromDate(startDate);
+      const intInp = document.getElementById("recIntervalInput");
+      if (intInp) intInp.value = "3";
+      setRecRepeatMode("weekly");
 
       document.querySelector('input[name="recEndType"][value="specify"]').checked = true;
       document.querySelector('input[name="recSpecifyType"][value="count"]').checked = true;
@@ -2031,11 +2081,14 @@
       document.getElementById("recStartDateInput").value = rule.startDate || getTodayISO();
       renderRecColorPalette(rule.color || DEFAULT_NOTE_COLOR);
 
-      // 還原星期勾選
+      // 還原重複模式（每週 / 每X日）
       const days = rule.days || [];
       document.querySelectorAll(".day-checkbox").forEach(cb => {
         cb.checked = days.includes(parseInt(cb.value));
       });
+      const intInp = document.getElementById("recIntervalInput");
+      if (intInp) intInp.value = String(rule.intervalDays || 3);
+      setRecRepeatMode(rule.repeatMode === "interval" ? "interval" : "weekly");
 
       // 還原結束方式
       if (!rule.effectiveEndDate) {
@@ -2057,13 +2110,62 @@
       document.getElementById("recurringModal").style.display = "flex";
     };
 
-    // 點按「🗑️ 取消」觸發：確認後直接刪除
-    window.cancelRecurringRule = async (ruleId) => {
-      if (!confirm("確定取消並刪除此項重複備忘排程嗎？\n取消後月曆將不再自動重複顯示此事項。")) return;
-      userRecurringNotes = userRecurringNotes.filter(r => r.id !== ruleId);
+    // 點按「🗑️ 取消」觸發：彈出選項詢問只刪這一天／這一天及往後全部／整個排程
+    window.cancelRecurringRule = (ruleId) => {
+      const rule = userRecurringNotes.find(r => r.id === ruleId);
+      if (!rule) return;
+      pendingDeleteRecRuleId = ruleId;
+      pendingDeleteRecDateKey = activeModalDateKey;
+      const titleEl = document.getElementById("recDelChoiceTitle");
+      const subEl = document.getElementById("recDelChoiceSub");
+      const btnOne = document.getElementById("btnRecDelSingle");
+      if (titleEl) titleEl.textContent = `🗑️ 刪除「${rule.text}」`;
+      if (subEl) subEl.textContent = `請選擇要只刪除這一天（${pendingDeleteRecDateKey}），還是連同往後重複排程一併刪除：`;
+      if (btnOne) btnOne.textContent = `📌 只刪除這一天（${pendingDeleteRecDateKey}）`;
+      document.getElementById("recDeleteChoiceModal").style.display = "flex";
+    };
+
+    window.closeRecDeleteChoiceModal = () => {
+      document.getElementById("recDeleteChoiceModal").style.display = "none";
+      pendingDeleteRecRuleId = null;
+      pendingDeleteRecDateKey = null;
+    };
+
+    window.confirmDeleteRecurringChoice = async (scope) => {
+      const ruleId = pendingDeleteRecRuleId;
+      const dk = pendingDeleteRecDateKey;
+      closeRecDeleteChoiceModal();
+      if (!ruleId || !currentUser) return;
+
+      const idx = userRecurringNotes.findIndex(r => r.id === ruleId);
+      if (idx === -1) return;
+      const rule = userRecurringNotes[idx];
+
+      if (scope === "single" && dk) {
+        // 只刪除這一天：加入 excludedDates，不影響以前及往後
+        const ex = Array.isArray(rule.excludedDates) ? [...rule.excludedDates] : [];
+        if (!ex.includes(dk)) ex.push(dk);
+        userRecurringNotes[idx] = { ...rule, excludedDates: ex };
+      } else if (scope === "following" && dk) {
+        // 刪除這一天及往後全部：若 dk <= startDate 則刪除整條，否則把結束日截斷到 dk 前一天
+        if (rule.startDate && dk <= rule.startDate) {
+          userRecurringNotes = userRecurringNotes.filter(r => r.id !== ruleId);
+        } else {
+          const prevDay = addDaysISO(dk, -1);
+          userRecurringNotes[idx] = {
+            ...rule,
+            effectiveEndDate: prevDay,
+            origCount: null,
+            summaryLabel: `至 ${prevDay}`
+          };
+        }
+      } else {
+        // 刪除整個排程（含以前紀錄）
+        userRecurringNotes = userRecurringNotes.filter(r => r.id !== ruleId);
+      }
+
       await setDoc(doc(db, "user_recurring_notes", currentUser.uid), { list: userRecurringNotes });
       syncLocalUserCache();
-      
       closeCombinedModal();
       renderUnifiedCalendar();
     };
@@ -2104,19 +2206,8 @@
     };
 
     window.updateRecSummary = () => {
-      const weekNames = ["日", "一", "二", "三", "四", "五", "六"];
-      const selectedDays = [];
-      document.querySelectorAll(".day-checkbox:checked").forEach(cb => {
-        selectedDays.push(parseInt(cb.value));
-      });
-
-      const daysText = selectedDays.length > 0 
-        ? selectedDays.map(d => "星期" + weekNames[d]).join("、") 
-        : "未選日子";
-
       const endType = document.querySelector('input[name="recEndType"]:checked').value;
       let endText = "無期限";
-
       if (endType === "specify") {
         const specifyType = document.querySelector('input[name="recSpecifyType"]:checked').value;
         if (specifyType === "count") {
@@ -2128,7 +2219,20 @@
         }
       }
 
-      document.getElementById("recSummaryText").innerText = `每週,${daysText},${endText}`;
+      if (activeRecRepeatMode === "interval") {
+        const step = Math.max(1, parseInt(document.getElementById("recIntervalInput")?.value, 10) || 1);
+        document.getElementById("recSummaryText").innerText = `每 ${step} 日一次,${endText}`;
+      } else {
+        const weekNames = ["日", "一", "二", "三", "四", "五", "六"];
+        const selectedDays = [];
+        document.querySelectorAll(".day-checkbox:checked").forEach(cb => {
+          selectedDays.push(parseInt(cb.value));
+        });
+        const daysText = selectedDays.length > 0
+          ? selectedDays.map(d => "星期" + weekNames[d]).join("、")
+          : "未選日子";
+        document.getElementById("recSummaryText").innerText = `每週,${daysText},${endText}`;
+      }
     };
 
     // 儲存（支援全新新增 或 更新現有）
@@ -2140,14 +2244,24 @@
       const startDate = document.getElementById("recStartDateInput").value;
       if (!startDate) { alert("請選擇開始日期！"); return; }
 
+      const repeatMode = activeRecRepeatMode;
       const selectedDays = [];
-      document.querySelectorAll(".day-checkbox:checked").forEach(cb => {
-        selectedDays.push(parseInt(cb.value));
-      });
+      let intervalDays = null;
 
-      if (selectedDays.length === 0) {
-        alert("請至少選擇一個重複的星期日子！");
-        return;
+      if (repeatMode === "interval") {
+        intervalDays = parseInt(document.getElementById("recIntervalInput")?.value, 10);
+        if (Number.isNaN(intervalDays) || intervalDays < 1 || intervalDays > 365) {
+          alert("請輸入有效的重複間隔日數（1 至 365 日）！");
+          return;
+        }
+      } else {
+        document.querySelectorAll(".day-checkbox:checked").forEach(cb => {
+          selectedDays.push(parseInt(cb.value));
+        });
+        if (selectedDays.length === 0) {
+          alert("請至少選擇一個重複的星期日子！");
+          return;
+        }
       }
 
       const endType = document.querySelector('input[name="recEndType"]:checked').value;
@@ -2159,7 +2273,9 @@
         const specifyType = document.querySelector('input[name="recSpecifyType"]:checked').value;
         if (specifyType === "count") {
           origCount = parseInt(document.getElementById("recCountInput").value) || 1;
-          effectiveEndDate = computeOccurrenceEndDate(startDate, selectedDays, origCount);
+          effectiveEndDate = (repeatMode === "interval")
+            ? addDaysISO(startDate, (origCount - 1) * intervalDays)
+            : computeOccurrenceEndDate(startDate, selectedDays, origCount);
           summaryLabel = `${origCount}次`;
         } else {
           effectiveEndDate = document.getElementById("recEndDateInput").value || null;
@@ -2170,18 +2286,22 @@
       }
 
       if (editingRecurringId) {
-        // 修改現有項目
+        // 修改現有項目（保留既有 excludedDates）
         const idx = userRecurringNotes.findIndex(r => r.id === editingRecurringId);
         if (idx !== -1) {
+          const prevExcluded = Array.isArray(userRecurringNotes[idx].excludedDates) ? userRecurringNotes[idx].excludedDates : [];
           userRecurringNotes[idx] = {
             id: editingRecurringId,
             text,
             color: selectedRecColor,
+            repeatMode,
+            intervalDays,
             days: selectedDays,
             startDate,
             effectiveEndDate,
             origCount,
-            summaryLabel
+            summaryLabel,
+            excludedDates: prevExcluded
           };
         }
       } else {
@@ -2190,11 +2310,14 @@
           id: "rec_" + Date.now(),
           text,
           color: selectedRecColor,
+          repeatMode,
+          intervalDays,
           days: selectedDays,
           startDate,
           effectiveEndDate,
           origCount,
-          summaryLabel
+          summaryLabel,
+          excludedDates: []
         };
         userRecurringNotes.push(newRule);
       }
@@ -2836,17 +2959,33 @@
         <input type="date" id="recStartDateInput" class="select-block" onchange="onRecStartDateChange()">
       </div>
 
-      <!-- 3. 重複日子 (可多選) -->
+      <!-- 3. 重複頻率（每週指定星期 ／ 每 X 日一次） -->
       <div class="modal-section" style="background:#fdf7fe; border: 1.5px solid #e8daf0;">
-        <label>🔄 重複日子（可多選）：</label>
-        <div class="day-selector-grid">
-          <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="1" onchange="updateRecSummary()"><span>一</span></label>
-          <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="2" onchange="updateRecSummary()"><span>二</span></label>
-          <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="3" onchange="updateRecSummary()"><span>三</span></label>
-          <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="4" onchange="updateRecSummary()"><span>四</span></label>
-          <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="5" onchange="updateRecSummary()"><span>五</span></label>
-          <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="6" checked onchange="updateRecSummary()"><span>六</span></label>
-          <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="0" onchange="updateRecSummary()"><span>日</span></label>
+        <label>🔄 重複頻率：</label>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px;">
+          <button type="button" id="btnRecModeWeekly" onclick="setRecRepeatMode('weekly')" style="padding:6px 8px; border-radius:7px; border:1px solid #cbd5e1; background:#1a73e8; color:#fff; font-weight:700; font-size:0.78rem; cursor:pointer;">📅 每週指定星期</button>
+          <button type="button" id="btnRecModeInterval" onclick="setRecRepeatMode('interval')" style="padding:6px 8px; border-radius:7px; border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; font-weight:700; font-size:0.78rem; cursor:pointer;">🔁 每 X 日一次</button>
+        </div>
+        <div id="recWeeklyModeBox">
+          <div class="day-selector-grid">
+            <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="1" onchange="updateRecSummary()"><span>一</span></label>
+            <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="2" onchange="updateRecSummary()"><span>二</span></label>
+            <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="3" onchange="updateRecSummary()"><span>三</span></label>
+            <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="4" onchange="updateRecSummary()"><span>四</span></label>
+            <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="5" onchange="updateRecSummary()"><span>五</span></label>
+            <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="6" checked onchange="updateRecSummary()"><span>六</span></label>
+            <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="0" onchange="updateRecSummary()"><span>日</span></label>
+          </div>
+        </div>
+        <div id="recIntervalModeBox" style="display:none; background:#fff; border:1px solid #cbd5e1; border-radius:7px; padding:9px 10px;">
+          <div style="display:flex; align-items:center; justify-content:center; gap:8px; font-size:0.88rem; font-weight:700; color:#1e293b;">
+            <span>每</span>
+            <input type="number" id="recIntervalInput" value="3" min="1" max="365" oninput="updateRecSummary()" style="width:76px; padding:6px; border:1.5px solid #1a73e8; border-radius:6px; font-size:0.95rem; font-weight:800; text-align:center;" />
+            <span>日一次</span>
+          </div>
+          <div style="font-size:0.73rem; color:#64748b; text-align:center; margin-top:5px;">
+            由開始日期起每隔指定日數自動重複（例如填 3 即每 3 日一次）
+          </div>
         </div>
       </div>
 
@@ -2889,6 +3028,31 @@
 
       <div class="modal-btns" style="justify-content:center; margin-top:4px;">
         <button class="btn-cancel-modal" style="width:100%;" onclick="closeRecurringModal()">關閉</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- 🗑️ 刪除重複備忘選擇視窗（只刪這一天／這一天及往後全部／整個排程） -->
+  <div id="recDeleteChoiceModal" class="modal-overlay" style="z-index: 10002;">
+    <div class="modal-card" style="max-width: 360px; border-top: 5px solid #ef4444;">
+      <h3 class="modal-title" id="recDelChoiceTitle" style="color: #b91c1c; font-size: 1rem; margin: 0 0 6px 0;">🗑️ 刪除重複備忘</h3>
+      <div id="recDelChoiceSub" style="font-size: 0.82rem; color: #334155; margin-bottom: 12px; line-height: 1.5;">
+        請選擇刪除範圍：
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" id="btnRecDelSingle" onclick="confirmDeleteRecurringChoice('single')" style="background:#2563eb; color:#fff; border:none; padding:9px 12px; border-radius:8px; font-weight:700; font-size:0.84rem; cursor:pointer;">
+          📌 只刪除這一天
+        </button>
+        <button type="button" onclick="confirmDeleteRecurringChoice('following')" style="background:#ea580c; color:#fff; border:none; padding:9px 12px; border-radius:8px; font-weight:700; font-size:0.84rem; cursor:pointer;">
+          ⏩ 刪除這一天及往後全部
+        </button>
+        <button type="button" onclick="confirmDeleteRecurringChoice('all')" style="background:#dc2626; color:#fff; border:none; padding:9px 12px; border-radius:8px; font-weight:700; font-size:0.84rem; cursor:pointer;">
+          🗑️ 刪除整個排程（含以前紀錄）
+        </button>
+        <button type="button" onclick="closeRecDeleteChoiceModal()" style="background:#e2e8f0; color:#334155; border:none; padding:8px 12px; border-radius:8px; font-weight:700; font-size:0.82rem; cursor:pointer; margin-top:2px;">
+          取消
+        </button>
       </div>
     </div>
   </div>
