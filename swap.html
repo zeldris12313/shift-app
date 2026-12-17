@@ -550,12 +550,12 @@
     // 各組別鎖死 OCR 裁切區域（嚴格對齊實體更表紅框範圍，杜絕底部 ON-LEAVE、SUSPENDED、INTERN、CLERK）
     // yStart / yEnd 為圖片高度比例 (0~1)，xEnd 為左欄寬度比例
     const GROUP_CROP_ZONES = {
-      groupPharm:  { xEnd: 0.30, yStart: 0.11, yEnd: 0.56, sheet: "圖1（Pharm/Senior/Cell）上方紅框" },
-      groupSenior: { xEnd: 0.30, yStart: 0.59, yEnd: 0.80, sheet: "圖1（Pharm/Senior/Cell）下方紅框上半" },
-      groupCell:   { xEnd: 0.30, yStart: 0.75, yEnd: 0.97, sheet: "圖1（Pharm/Senior/Cell）下方紅框下半" },
-      group3:      { xEnd: 0.30, yStart: 0.06, yEnd: 0.56, sheet: "圖2（3組/2組）上方紅框" },
-      group2:      { xEnd: 0.30, yStart: 0.50, yEnd: 0.91, sheet: "圖2（3組/2組）下方紅框（不含ON-LEAVE）" },
-      group4:      { xEnd: 0.30, yStart: 0.08, yEnd: 0.36, sheet: "圖3（4組）上方紅框（SUSPENDED以下）" }
+      groupPharm:  { xStart: 0.01, xEnd: 0.225, yStart: 0.13, yEnd: 0.54, sheet: "圖1（Pharm/Senior/Cell）上方紅框" },
+      groupSenior: { xStart: 0.01, xEnd: 0.225, yStart: 0.61, yEnd: 0.79, sheet: "圖1（Pharm/Senior/Cell）下方紅框上半" },
+      groupCell:   { xStart: 0.01, xEnd: 0.225, yStart: 0.76, yEnd: 0.96, sheet: "圖1（Pharm/Senior/Cell）下方紅框下半" },
+      group3:      { xStart: 0.01, xEnd: 0.195, yStart: 0.08, yEnd: 0.52, sheet: "圖2（3組/2組）上方紅框" },
+      group2:      { xStart: 0.01, xEnd: 0.195, yStart: 0.53, yEnd: 0.90, sheet: "圖2（3組/2組）下方紅框（不含ON-LEAVE）" },
+      group4:      { xStart: 0.01, xEnd: 0.215, yStart: 0.11, yEnd: 0.32, sheet: "圖3（4組）上方紅框（SUSPENDED以下）" }
     };
 
     // 各組別專屬人名候選池（防止 Pharm / Senior 放大假同事誤入 2/3/4 組）
@@ -1248,30 +1248,66 @@
 
         // 嚴格鎖死對應組別紅框範圍（切走頂部標題、底部 ON-LEAVE 及其他組別）
         const zone = GROUP_CROP_ZONES[selectedGroup] || GROUP_CROP_ZONES.group3;
-        const cropX = 0;
+        const xStart = zone.xStart || 0;
+        const cropX = Math.round(img.width * xStart);
         const cropY = Math.round(img.height * zone.yStart);
-        const cropW = Math.min(Math.round(img.width * zone.xEnd), img.width);
+        const cropW = Math.max(1, Math.min(Math.round(img.width * (zone.xEnd - xStart)), img.width - cropX));
         const cropH = Math.max(1, Math.round(img.height * (zone.yEnd - zone.yStart)));
-        // 限制最大寬度避免 iOS Safari canvas 爆記憶體
-        const scale = cropW < 420 ? 2 : (cropW > 900 ? 900 / cropW : 1);
+        // 放大至約 640px 寬（令細英文字母足夠清晰畀 OCR 辨識，又唔會爆手機記憶體）
+        const targetW = 640;
+        const scale = Math.max(1, Math.min(4, targetW / cropW));
         canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(cropW * scale));
         canvas.height = Math.max(1, Math.round(cropH * scale));
         const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
         ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
 
         // 即時釋放原圖 URL
         URL.revokeObjectURL(objUrl);
         objUrl = null;
 
-        // 跨瀏覽器 iOS 安全黑白對比強化（不用 ctx.filter 以免舊版 Safari 失效）
+        // 跨瀏覽器 iOS 安全二值化 + 自動抹除表格橫直線（只留純淨黑字白底，OCR 準確率大增）
         try {
-          const idata = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const w = canvas.width;
+          const h = canvas.height;
+          const idata = ctx.getImageData(0, 0, w, h);
           const d = idata.data;
-          for (let i = 0; i < d.length; i += 4) {
+          const gray = new Uint8Array(w * h);
+          let sumG = 0;
+          for (let i = 0, p = 0; i < d.length; i += 4, p++) {
             const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            const c = Math.max(0, Math.min(255, (g - 128) * 1.45 + 128));
-            d[i] = d[i + 1] = d[i + 2] = c;
+            gray[p] = g;
+            sumG += g;
+          }
+          const avgG = sumG / (w * h);
+          const thresh = Math.min(200, Math.max(110, avgG * 0.80));
+          const isDark = new Uint8Array(w * h);
+          for (let p = 0; p < w * h; p++) {
+            isDark[p] = gray[p] < thresh ? 1 : 0;
+          }
+          // 抹除橫線（整行超過 55% 係黑點即視為格線）
+          for (let y = 0; y < h; y++) {
+            let cnt = 0;
+            const rowOff = y * w;
+            for (let x = 0; x < w; x++) cnt += isDark[rowOff + x];
+            if (cnt > w * 0.55) {
+              for (let x = 0; x < w; x++) isDark[rowOff + x] = 0;
+            }
+          }
+          // 抹除直線（整欄超過 55% 係黑點即視為格線）
+          for (let x = 0; x < w; x++) {
+            let cnt = 0;
+            for (let y = 0; y < h; y++) cnt += isDark[y * w + x];
+            if (cnt > h * 0.55) {
+              for (let y = 0; y < h; y++) isDark[y * w + x] = 0;
+            }
+          }
+          for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+            const v = isDark[p] ? 0 : 255;
+            d[i] = d[i + 1] = d[i + 2] = v;
+            d[i + 3] = 255;
           }
           ctx.putImageData(idata, 0, 0);
         } catch (e) {}
@@ -1320,7 +1356,8 @@
         const dbgEl = document.getElementById("ocrDebugHint");
         if (dbgEl) {
           if (detected.length === 0) {
-            dbgEl.textContent = `（診斷：共讀到 ${rawLineTexts.length} 行文字，可對照上方預覽圖確認係咪選錯組別或裁切太偏）`;
+            const sample = rawLineTexts.slice(0, 4).join(" | ").slice(0, 90);
+            dbgEl.textContent = `（診斷：共讀到 ${rawLineTexts.length} 行${sample ? "：" + sample : ""}）`;
             dbgEl.style.display = "block";
           } else {
             dbgEl.style.display = "none";
@@ -1334,7 +1371,8 @@
         const fallbackOrder = [];
         for (let r = 0; r < totalRows; r++) {
           const idx = ((r - (weekDiff % totalRows)) + totalRows) % totalRows;
-          fallbackOrder.push(curCp.names[idx] || "");
+          const adminDef = (adminAnchors.groups && adminAnchors.groups[selectedGroup]) || [];
+          fallbackOrder.push(curCp.names[idx] || adminDef[r] || "");
         }
 
         ocrDraftNames = [];
