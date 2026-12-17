@@ -256,6 +256,16 @@
       color: #b45309;
       border: 1px dashed #d97706;
     }
+    tr.al-past-row td.name-col {
+      background-color: #e0f2fe !important;
+      color: #0369a1 !important;
+      box-shadow: inset 3px 0 0 #0284c7;
+    }
+    .al-tag-past {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #7dd3fc;
+    }
     .al-name-strike {
       text-decoration: line-through;
       opacity: 0.85;
@@ -694,6 +704,22 @@
       return null;
     }
 
+    // 查詢某位同事在「目前基準週 ~ 上一週」是否已經放過大假（返回最近一次已 AL 的週數標籤）
+    function getPriorLeaveInfo(name, currentAbsWeek, checkpointAbsWeek, checkpointOnLeave) {
+      const startAbs = Math.min(checkpointAbsWeek, currentAbsWeek);
+      if (currentAbsWeek <= startAbs) return null;
+      let latestLabel = null;
+      for (let w = startAbs; w < currentAbsWeek; w++) {
+        const olList = (w === checkpointAbsWeek) ? (checkpointOnLeave || []) : [];
+        const info = getLeaveStatusForPerson(name, w, olList);
+        if (info && info.status === "confirmed") {
+          const yw = getYearWeekFromAbsIndex(w);
+          latestLabel = (yw.year >= 2027) ? `W${yw.weekNum}` : info.source;
+        }
+      }
+      return latestLabel;
+    }
+
     // =========================================================
     // 3. 狀態存儲與「分段週期 Checkpoints」（後調不影響前週）
     // =========================================================
@@ -936,19 +962,23 @@
 
       const checkpointOnLeave = (currentViewAbsWeek === cp.absWeek) ? (cp.onLeave || []) : [];
       const awayNotes = [];
+      const pastAwayNotes = [];
 
       for (let rowIdx = 0; rowIdx < totalRows; rowIdx++) {
         let effectiveName = "";
         if (isLocked) {
           const targetIdx = ((rowIdx - (weekDiff % totalRows)) + totalRows) % totalRows;
-          effectiveName = cp.names[targetIdx] || `第 ${rowIdx + 1} 行`;
+          const rawNm = cp.names[targetIdx];
+          effectiveName = rawNm ? rawNm : "⚠️ Detect 唔到，請檢查";
         } else {
           effectiveName = cp.names[rowIdx] || "";
         }
 
-        const canon = resolveCanonicalName(effectiveName) || effectiveName;
-        const isMyRow = Boolean(mySelfCanonicalName && canon.toLowerCase() === mySelfCanonicalName.toLowerCase());
-        const leaveInfo = getLeaveStatusForPerson(effectiveName, currentViewAbsWeek, checkpointOnLeave);
+        const isUndetected = effectiveName.includes("Detect 唔到");
+        const canon = isUndetected ? "" : (resolveCanonicalName(effectiveName) || effectiveName);
+        const isMyRow = Boolean(!isUndetected && mySelfCanonicalName && canon.toLowerCase() === mySelfCanonicalName.toLowerCase());
+        const leaveInfo = isUndetected ? null : getLeaveStatusForPerson(effectiveName, currentViewAbsWeek, checkpointOnLeave);
+        const priorAL = (!isUndetected && !leaveInfo) ? getPriorLeaveInfo(effectiveName, currentViewAbsWeek, cp.absWeek, cp.onLeave) : null;
 
         let trClass = "";
         if (leaveInfo?.status === "confirmed") {
@@ -957,6 +987,9 @@
         } else if (leaveInfo?.status === "pending") {
           trClass = "al-pending-row";
           awayNotes.push(`${effectiveName}（${leaveInfo.source}）`);
+        } else if (priorAL) {
+          trClass = "al-past-row";
+          pastAwayNotes.push(`${effectiveName}（${priorAL}）`);
         } else if (isMyRow) {
           trClass = "my-row-highlight";
         }
@@ -966,8 +999,10 @@
           let tagHtml = "";
           if (leaveInfo?.status === "confirmed") tagHtml = `<span class="al-tag al-tag-confirmed">🏖️ AL</span>`;
           else if (leaveInfo?.status === "pending") tagHtml = `<span class="al-tag al-tag-pending">待抽</span>`;
+          else if (priorAL) tagHtml = `<span class="al-tag al-tag-past">已AL (${priorAL})</span>`;
           const nameSpanCls = (leaveInfo?.status === "confirmed") ? "al-name-strike" : "";
-          rowHtml += `<td class="name-col"><span class="${nameSpanCls}">${effectiveName}</span>${isMyRow ? " 📍" : ""}${tagHtml}</td>`;
+          const undetStyle = isUndetected ? 'color:#b91c1c;font-style:italic;' : '';
+          rowHtml += `<td class="name-col" style="${undetStyle}"><span class="${nameSpanCls}">${effectiveName}</span>${isMyRow ? " 📍" : ""}${tagHtml}</td>`;
         } else {
           rowHtml += `<td class="name-col"><input class="name-input" type="text" value="${effectiveName}" onchange="updateEditingName(${rowIdx}, this.value)"></td>`;
         }
@@ -995,13 +1030,17 @@
           return !awayNotes.some(a => a.toLowerCase().includes(oc.toLowerCase()));
         });
         const allItems = [...awayNotes, ...extraOnLeave.map(x => `${x}（ON-LEAVE）`)];
+        const parts = [];
         if (allItems.length > 0) {
-          alBox.innerHTML = `🏖️ <b>本週大假／離位偵測（已變色標示，推算仍照常順延）：</b><br>${allItems.join("、")}`;
-          alBox.style.display = "block";
+          parts.push(`🏖️ <b>本週大假／離位偵測（已變色標示，推算仍照常順延）：</b><br>${allItems.join("、")}`);
         } else {
-          alBox.innerHTML = `✅ 本組本週暫無大假離位紀錄（可按「下一週 ▶」即時連動查看未來大假表）。`;
-          alBox.style.display = "block";
+          parts.push(`✅ 本組本週暫無新大假離位紀錄。`);
         }
+        if (pastAwayNotes.length > 0) {
+          parts.push(`<div style="margin-top:5px;padding-top:5px;border-top:1px dashed #c4b5fd;color:#0369a1;">🔁 <b>之前已 AL（保持提醒，實際位置可能已調動）：</b><br>${pastAwayNotes.join("、")}</div>`);
+        }
+        alBox.innerHTML = parts.join("");
+        alBox.style.display = "block";
       }
     }
 
@@ -1375,16 +1414,10 @@
           fallbackOrder.push(curCp.names[idx] || adminDef[r] || "");
         }
 
-        // 絕不重複填充：已辨識到的同事唔會喺後面補位時再出現第二次
-        const usedSet = new Set(detected.map(n => n.toLowerCase()));
-        const remainingFallback = fallbackOrder.filter(n => n && !usedSet.has(n.toLowerCase()));
+        // 絕不亂填舊名單：辨識唔到的行保留空白，明確提示「Detect 唔到，請檢查／手動輸入」
         ocrDraftNames = [];
         for (let i = 0; i < totalRows; i++) {
-          if (i < detected.length) {
-            ocrDraftNames.push(detected[i]);
-          } else {
-            ocrDraftNames.push(remainingFallback.shift() || "");
-          }
+          ocrDraftNames.push(i < detected.length ? detected[i] : "");
         }
         // 若偵測到多過 totalRows（例如連底部 ON-LEAVE 一齊掃到），餘下放到待確認 ON-LEAVE
         ocrDraftOnLeave = [];
@@ -1412,11 +1445,14 @@
       ocrDraftNames.forEach((nm, idx) => {
         const isOl = ocrDraftOnLeave.includes(nm);
         const isDup = nm && nameCounts[String(nm).trim().toLowerCase()] > 1;
-        const dupStyle = isDup ? 'border:1.5px solid #dc2626;background:#fee2e2;color:#b91c1c;' : '';
+        const isEmpty = !String(nm || "").trim();
+        const dupStyle = isDup
+          ? 'border:1.5px solid #dc2626;background:#fee2e2;color:#b91c1c;'
+          : (isEmpty ? 'border:1.5px dashed #d97706;background:#fffbeb;' : '');
         html += `
           <div class="ocr-row-item">
             <span class="ocr-row-idx">${idx + 1}</span>
-            <input type="text" value="${nm}" style="${dupStyle}" title="${isDup ? '⚠️ 名稱重複' : ''}" onchange="ocrUpdateDraftName(${idx}, this.value)" />
+            <input type="text" value="${nm}" placeholder="⚠️ Detect 唔到，請檢查／手填" style="${dupStyle}" title="${isDup ? '⚠️ 名稱重複' : ''}" onchange="ocrUpdateDraftName(${idx}, this.value)" />
             <button type="button" class="ocr-move-btn" onclick="ocrMoveRow(${idx}, -1)">▲</button>
             <button type="button" class="ocr-move-btn" onclick="ocrMoveRow(${idx}, 1)">▼</button>
             <label style="font-size:0.68rem;display:flex;align-items:center;gap:2px;white-space:nowrap;cursor:pointer;">
