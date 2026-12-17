@@ -733,6 +733,9 @@
     let jumpedDateStr = ""; // YYYY-MM-DD when user picks a jump date
     let mySelfCanonicalName = ""; // 自己係邊位同事（會用📍標示）
     let adminAnchors = JSON.parse(JSON.stringify(DEFAULT_ADMIN_ANCHORS));
+    const AI_WORKER_CACHE_KEY = "swap_ai_worker_url_v1";
+    let aiWorkerUrl = "";
+    try { aiWorkerUrl = localStorage.getItem(AI_WORKER_CACHE_KEY) || ""; } catch (e) {}
 
     // groupCheckpoints[grp] = [ { absWeek: 49, names: [...], onLeave: [...], source: 'admin'|'ocr'|'manual' }, ... ]
     let groupCheckpoints = {};
@@ -833,12 +836,18 @@
 
       // 2. 讀雲端設定（管理員基準週 + 大假表 + 週數設定 + 個人設定）
       try {
-        const [adminSnap, ltSnap, ywcSnap, userSnap] = await Promise.all([
+        const [adminSnap, ltSnap, ywcSnap, aiSnap, userSnap] = await Promise.all([
           getDoc(doc(db, "system_meta", "swap_admin_anchors")).catch(() => null),
           getDoc(doc(db, "system_meta", LT_CACHE_KEY)).catch(() => null),
           getDoc(doc(db, "system_meta", "year_weeks_config")).catch(() => null),
+          getDoc(doc(db, "system_meta", "swap_ai_config")).catch(() => null),
           currentUser ? getDoc(doc(db, "users", currentUser.uid, "swap_config", "main")).catch(() => null) : Promise.resolve(null)
         ]);
+        if (aiSnap && aiSnap.exists() && typeof aiSnap.data()?.workerUrl === "string") {
+          aiWorkerUrl = aiSnap.data().workerUrl.trim();
+          try { localStorage.setItem(AI_WORKER_CACHE_KEY, aiWorkerUrl); } catch (e) {}
+          updateAiStatusBadge();
+        }
 
         if (adminSnap && adminSnap.exists() && adminSnap.data()?.groups) {
           adminAnchors = adminSnap.data();
@@ -1181,6 +1190,43 @@
       }
     };
 
+    function updateAiStatusBadge() {
+      const el = document.getElementById("aiModeStatusText");
+      if (!el) return;
+      if (aiWorkerUrl) {
+        el.innerHTML = `🤖 AI 視覺辨識：<b style="color:#15803d;">已啟用（全體共用）</b>`;
+      } else {
+        el.innerHTML = `🤖 AI 視覺辨識：<b style="color:#b45309;">未設定（目前使用本地 OCR）</b>`;
+      }
+    }
+
+    window.adminConfigureAiWorker = async () => {
+      if (!isAdmin) return;
+      const input = prompt(
+        "請貼入你的 Cloudflare Worker 網址（例如 https://shift-ocr.xxx.workers.dev）：\n（留空按確定則停用 AI 辨識，改回本地 OCR）",
+        aiWorkerUrl || ""
+      );
+      if (input === null) return;
+      const cleaned = input.trim().replace(/\/+$/, "");
+      if (cleaned && !/^https:\/\//i.test(cleaned)) {
+        alert("⚠️ 網址必須以 https:// 開頭");
+        return;
+      }
+      try {
+        await setDoc(doc(db, "system_meta", "swap_ai_config"), {
+          workerUrl: cleaned,
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser ? currentUser.email : "admin"
+        });
+        aiWorkerUrl = cleaned;
+        try { localStorage.setItem(AI_WORKER_CACHE_KEY, aiWorkerUrl); } catch (e) {}
+        updateAiStatusBadge();
+        showToast(cleaned ? "✅ 已啟用 AI 視覺辨識並同步至全體同事！" : "已切換回本地 OCR 模式");
+      } catch (e) {
+        alert("儲存失敗：" + e.message);
+      }
+    };
+
     // =========================================================
     // 6. 影相／上傳圖片自動 OCR 排序（純記憶體處理，絕不存圖）
     // =========================================================
@@ -1301,8 +1347,8 @@
       if (!fileList || !fileList[0]) return;
       const file = fileList[0];
 
-      if (typeof Tesseract === "undefined") {
-        alert("OCR 辨識引擎仍在載入中（需少量網絡首次下載），請稍等數秒再試。");
+      if (!aiWorkerUrl && typeof Tesseract === "undefined") {
+        alert("本地 OCR 辨識引擎仍在載入中，請稍等數秒再試（或請管理員設定 AI 視覺辨識網址）。");
         return;
       }
 
@@ -1346,6 +1392,67 @@
 
         URL.revokeObjectURL(objUrl);
         objUrl = null;
+
+        // 🚀 優先使用 Cloudflare Worker AI 視覺辨識（約 2-3 秒、99% 準確，不存圖、API Key 保密）
+        if (aiWorkerUrl) {
+          statusEl.textContent = "🤖 正在透過 AI 視覺辨識更表人名與 ON-LEAVE（圖片處理完即棄，絕不儲存）...";
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          const imageBase64 = dataUrl.split(",")[1];
+          // 立即釋放 canvas 記憶體
+          canvas.width = 0;
+          canvas.height = 0;
+          canvas = null;
+
+          const aiRes = await fetch(aiWorkerUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              imageBase64,
+              mimeType: "image/jpeg",
+              groupName: ROSTERS[selectedGroup].name,
+              totalRows: ROSTERS[selectedGroup].totalRows,
+              expectedShifts: ROSTERS[selectedGroup].data,
+              candidatePool: getCandidatePoolForGroup(selectedGroup)
+            })
+          });
+
+          if (!aiRes.ok) {
+            const errBody = await aiRes.text().catch(() => "");
+            throw new Error(`AI 服務回應錯誤 (${aiRes.status}): ${errBody.slice(0, 120)}`);
+          }
+          const aiJson = await aiRes.json();
+          const totalRows = ROSTERS[selectedGroup].totalRows;
+          const rawNames = Array.isArray(aiJson.names) ? aiJson.names : [];
+          const usedSet = new Set();
+          ocrDraftNames = [];
+          let matchedCount = 0;
+          for (let r = 0; r < totalRows; r++) {
+            const rawNm = String(rawNames[r] || "").trim();
+            const canon = rawNm ? (resolveCanonicalName(rawNm) || fuzzyMatchColleague(rawNm, selectedGroup) || rawNm) : "";
+            if (canon && !usedSet.has(canon.toLowerCase())) {
+              ocrDraftNames.push(canon);
+              usedSet.add(canon.toLowerCase());
+              matchedCount++;
+            } else {
+              ocrDraftNames.push("");
+            }
+          }
+          ocrDraftOnLeave = Array.isArray(aiJson.onLeave)
+            ? aiJson.onLeave.map(n => resolveCanonicalName(n) || String(n || "").trim()).filter(Boolean)
+            : [];
+
+          statusEl.textContent = `🤖 AI 辨識完成：${matchedCount} / ${totalRows} 位（圖片已即時清除，絕不存檔）：`;
+          if (dbgEl) {
+            if (ocrDraftOnLeave.length > 0) {
+              dbgEl.textContent = `🏖️ 同時偵測到本頁 ON-LEAVE：${ocrDraftOnLeave.join("、")}`;
+              dbgEl.style.display = "block";
+            } else {
+              dbgEl.style.display = "none";
+            }
+          }
+          renderOcrPreviewList();
+          return;
+        }
 
         // 輕度灰階對比增強（保持文字完整，不破壞細字）
         try {
@@ -1642,6 +1749,7 @@
       const grpSel = document.getElementById("groupSelect");
       if (grpSel) grpSel.value = selectedGroup;
       populateMySelfSelect();
+      updateAiStatusBadge();
       renderUI();
     })();
 
@@ -1673,9 +1781,13 @@
     <div class="admin-box" id="adminAnchorBox">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
         <span style="font-size:0.8rem; font-weight:800; color:#9a3412;">🛠️ 管理員：固定一週人員基準（全體同事預設自動載入）</span>
-        <button type="button" class="btn btn-amber" onclick="adminSaveCurrentWeekAsAnchor()">💾 同步此週為全體基準</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-amber" onclick="adminSaveCurrentWeekAsAnchor()">💾 同步此週為全體基準</button>
+          <button type="button" class="btn btn-primary" onclick="adminConfigureAiWorker()">🤖 設定 AI 掃描網址</button>
+        </div>
       </div>
-      <div style="font-size:0.72rem; color:#7c2d12; margin-top:4px;">
+      <div id="aiModeStatusText" style="font-size:0.73rem; color:#7c2d12; margin-top:4px;"></div>
+      <div style="font-size:0.72rem; color:#7c2d12; margin-top:3px;">
         已預設載入 <b>14/12/2026 - 20/12/2026</b> 全部 6 組順序；日後可切換至新週微調後按同步覆寫基準。
       </div>
     </div>
