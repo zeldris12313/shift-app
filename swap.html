@@ -185,9 +185,35 @@
     .shift-p { color: #2563eb; font-weight: 700; }
     .shift-n { color: #7c3aed; font-weight: 800; }
     .col-highlight {
-      background-color: #fef9c3 !important;
-      border-left: 2px solid #d97706 !important;
-      border-right: 2px solid #d97706 !important;
+      background-color: #fef08a !important;
+      border-left: 2.5px solid #d97706 !important;
+      border-right: 2.5px solid #d97706 !important;
+    }
+    th.col-highlight {
+      background-color: #f59e0b !important;
+      color: #ffffff !important;
+      border-top: 2.5px solid #b45309 !important;
+      border-left: 2.5px solid #b45309 !important;
+      border-right: 2.5px solid #b45309 !important;
+      border-bottom: 2px solid #b45309 !important;
+    }
+    th.col-highlight span {
+      color: #fef3c7 !important;
+      font-weight: 700 !important;
+    }
+    .day-col-badge {
+      display: inline-block;
+      margin-top: 2px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #92400e;
+      color: #fff;
+      font-size: 0.6rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+    tr:last-child td.col-highlight {
+      border-bottom: 2.5px solid #d97706 !important;
     }
     .my-row-highlight td:not(.name-col) {
       background-color: #fffbeb;
@@ -521,6 +547,37 @@
       "Choi Ming Yeung", "Chu Tsun Kai", "Law Chi Hong", "Yeung Tsz Wing"
     ];
 
+    // 各組別鎖死 OCR 裁切區域（嚴格對齊實體更表紅框範圍，杜絕底部 ON-LEAVE、SUSPENDED、INTERN、CLERK）
+    // yStart / yEnd 為圖片高度比例 (0~1)，xEnd 為左欄寬度比例
+    const GROUP_CROP_ZONES = {
+      groupPharm:  { xEnd: 0.27, yStart: 0.145, yEnd: 0.535, sheet: "圖1（Pharm/Senior/Cell）上方紅框" },
+      groupSenior: { xEnd: 0.27, yStart: 0.625, yEnd: 0.785, sheet: "圖1（Pharm/Senior/Cell）下方紅框上半" },
+      groupCell:   { xEnd: 0.27, yStart: 0.775, yEnd: 0.955, sheet: "圖1（Pharm/Senior/Cell）下方紅框下半" },
+      group3:      { xEnd: 0.26, yStart: 0.105, yEnd: 0.515, sheet: "圖2（3組/2組）上方紅框" },
+      group2:      { xEnd: 0.26, yStart: 0.560, yEnd: 0.910, sheet: "圖2（3組/2組）下方紅框（不含ON-LEAVE）" },
+      group4:      { xEnd: 0.26, yStart: 0.125, yEnd: 0.305, sheet: "圖3（4組）上方紅框（SUSPENDED以下）" }
+    };
+
+    // 各組別專屬人名候選池（防止 Pharm / Senior 放大假同事誤入 2/3/4 組）
+    const PHARM_SET = new Set([
+      "Deng Ho Him", "Yuen Ho Ching", "Ho Chun Man", "Ho Wing Him", "Jiang Yizhen",
+      "Kei Hoi Wing", "Kwong Kwing Chung", "Lam Chi Tak", "Lam Tsz Yin", "Lee Hau Yin",
+      "Li Wai Chun", "Luk Siu Hung", "Ng Ka Wing", "So Tony", "Tam Weng Heng",
+      "Tou Wai Kio", "Wong Chun", "Yeong Chung Yan"
+    ]);
+    const SENIOR_SET = new Set([
+      "Au Lai Ping", "Chan Pui Shan", "Ip Fong Fong", "Lam Sze Wan", "Leung Po Kuen",
+      "So Man Wai", "Tam Wai Kin", "Wong Ying Fai"
+    ]);
+    const DISPENSER_POOL = KNOWN_COLLEAGUES.filter(n => !PHARM_SET.has(n) && !SENIOR_SET.has(n));
+
+    function getCandidatePoolForGroup(grp) {
+      if (grp === "groupPharm") return [...PHARM_SET];
+      if (grp === "groupSenior") return [...SENIOR_SET];
+      // Cell / 2組 / 3組 / 4組 均只配對 dispenser 組別成員（絕不配入 Pharm 或 Senior）
+      return DISPENSER_POOL;
+    }
+
     // 常見簡稱／縮寫對照表（方便同事手打簡稱或 OCR 辨識時一樣連到大假表）
     const SHORT_ALIAS_MAP = {
       ckm: "Chan Ka Him", lmy: "Lai Ming Yan", wss: "Wong Shun Shing", cct: "Chum Chiu Tung",
@@ -646,6 +703,8 @@
     let selectedGroup = "group3";
     let currentViewAbsWeek = getAbsoluteWeekIndex(new Date());
     let highlightDayIdx = null;
+    let highlightKind = null; // 'today' | 'jump' | null
+    let jumpedDateStr = ""; // YYYY-MM-DD when user picks a jump date
     let mySelfCanonicalName = ""; // 自己係邊位同事（會用📍標示）
     let adminAnchors = JSON.parse(JSON.stringify(DEFAULT_ADMIN_ANCHORS));
 
@@ -842,11 +901,30 @@
           (hasCustom ? ` <button type="button" onclick="deleteActiveCheckpoint()" style="margin-left:6px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-size:0.7rem;font-weight:700;cursor:pointer;">撤銷此基準</button>` : "");
       }
 
+      const nowReal = new Date();
+      const todayKey = `${nowReal.getFullYear()}-${String(nowReal.getMonth() + 1).padStart(2, "0")}-${String(nowReal.getDate()).padStart(2, "0")}`;
+      let activeColIdx = null;
+      let activeColLabel = "";
+      for (let d = 0; d < 7; d++) {
+        const curD = new Date(currentMon);
+        curD.setDate(curD.getDate() + d);
+        const dk = `${curD.getFullYear()}-${String(curD.getMonth() + 1).padStart(2, "0")}-${String(curD.getDate()).padStart(2, "0")}`;
+        if (jumpedDateStr && dk === jumpedDateStr) {
+          activeColIdx = d;
+          activeColLabel = dk === todayKey ? "今日" : "已選";
+        } else if (activeColIdx === null && dk === todayKey) {
+          activeColIdx = d;
+          activeColLabel = "今日";
+        }
+      }
+      highlightDayIdx = activeColIdx;
+
       for (let d = 0; d < 7; d++) {
         const curD = new Date(currentMon);
         curD.setDate(curD.getDate() + d);
         const dateSpan = document.getElementById(`dayHeaderDate_${d}`);
-        if (dateSpan) dateSpan.innerText = `${String(curD.getDate()).padStart(2, "0")}/${String(curD.getMonth() + 1).padStart(2, "0")}`;
+        const badgeHtml = (highlightDayIdx === d && activeColLabel) ? `<br><span class="day-col-badge">${activeColLabel}</span>` : "";
+        if (dateSpan) dateSpan.innerHTML = `${String(curD.getDate()).padStart(2, "0")}/${String(curD.getMonth() + 1).padStart(2, "0")}${badgeHtml}`;
 
         const thElem = document.getElementById(`thDay_${d}`);
         if (thElem) thElem.classList.toggle("col-highlight", highlightDayIdx === d);
@@ -1006,24 +1084,23 @@
     };
     window.resetThisWeek = () => {
       if (!isLocked) { showToast("請先鎖定名單"); return; }
+      jumpedDateStr = "";
+      const jp = document.getElementById("jumpDatePicker");
+      if (jp) jp.value = "";
       currentViewAbsWeek = getAbsoluteWeekIndex(new Date());
-      const now = new Date();
-      const day = now.getDay();
-      highlightDayIdx = (day === 0) ? 6 : day - 1;
       renderUI();
     };
     window.jumpToBaseWeek = () => {
       if (!isLocked) { showToast("請先鎖定名單"); return; }
+      jumpedDateStr = "";
       currentViewAbsWeek = adminAnchors.absWeek ?? DEFAULT_BASE_ABS;
-      highlightDayIdx = null;
       renderUI();
     };
     window.onJumpDateChange = (val) => {
       if (!val || !isLocked) return;
+      jumpedDateStr = val;
       const parts = val.split("-");
       const targetDate = new Date(parts[0], parts[1] - 1, parts[2]);
-      const day = targetDate.getDay();
-      highlightDayIdx = (day === 0) ? 6 : day - 1;
       currentViewAbsWeek = getAbsoluteWeekIndex(targetDate);
       renderUI();
       document.getElementById("rotaTableWrapper").scrollIntoView({ behavior: "smooth" });
@@ -1086,19 +1163,23 @@
       return dp[m][n];
     }
 
-    function fuzzyMatchColleague(rawLine) {
+    function fuzzyMatchColleague(rawLine, grp) {
       const cleaned = rawLine.replace(/[^A-Za-z\s]/g, " ").replace(/\s+/g, " ").trim();
       if (cleaned.length < 4) return null;
       const low = cleaned.toLowerCase();
 
-      // Ignore table headers/labels
-      if (/^(name|date|mon|tue|wed|thu|fri|sat|sun|pharmacy|duty|rota|on leave|onleave|suspended|intern|clerk|trainee|wong kei|leung yu kwong)/.test(low)) {
+      // Ignore headers, labels, and ON-LEAVE rows
+      if (/(on[\s-]*leave|suspended|intern|clerk|trainee|pharmacy|duty|rota|wong kei|leung yu kwong|luk siu hung|yuen ho ching|wong ying fai|ip fong fong)/.test(low)) {
+        return null;
+      }
+      if (/^(name|date|mon|tue|wed|thu|fri|sat|sun)\b/.test(low)) {
         return null;
       }
 
+      const pool = getCandidatePoolForGroup(grp);
       let bestName = null;
       let bestScore = 0;
-      for (const cand of KNOWN_COLLEAGUES) {
+      for (const cand of pool) {
         const cLow = cand.toLowerCase();
         if (low === cLow || low.includes(cLow) || cLow.includes(low)) {
           return cand;
@@ -1111,16 +1192,19 @@
           bestName = cand;
         }
       }
-      return bestScore >= 0.56 ? bestName : null;
+      return bestScore >= 0.62 ? bestName : null;
     }
 
     window.openPhotoDetectFlow = () => {
       const currentRange = getWeekRangeLabel(currentViewAbsWeek);
+      const zone = GROUP_CROP_ZONES[selectedGroup] || GROUP_CROP_ZONES.group3;
       const ok = confirm(
         `📷 影相／上傳更表自動排人名（圖片絕不儲存）\n\n` +
-        `⚠️ 請先確認你準備拍攝或上傳嘅更表屬於目前畫面顯示的週次：\n` +
-        `👉 【 ${currentRange} 】\n\n` +
-        `如屬於其他週次，請按「取消」，先用「◀ 上一週／下一週 ▶」或「快速跳至指定日子」切換至該週再上傳（或於預覽窗手動更改目標週次）。`
+        `1️⃣ 目前鎖定組別：${ROSTERS[selectedGroup].name}\n` +
+        `   掃描範圍：${zone.sheet}\n\n` +
+        `2️⃣ 請確認相片屬於目前畫面週次：\n` +
+        `   👉 【 ${currentRange} 】\n\n` +
+        `如組別或週次唔啱，請按「取消」先切換再上傳。`
       );
       if (!ok) return;
       const inp = document.getElementById("rotaPhotoInput");
@@ -1162,15 +1246,19 @@
           im.src = objUrl;
         });
 
-        // 只裁切左邊 28%（人名欄）並放大提高對比，完全避開右邊更期數字
-        const cropW = Math.min(Math.round(img.width * 0.28), img.width);
+        // 嚴格鎖死對應組別紅框範圍（切走頂部標題、底部 ON-LEAVE 及其他組別）
+        const zone = GROUP_CROP_ZONES[selectedGroup] || GROUP_CROP_ZONES.group3;
+        const cropX = 0;
+        const cropY = Math.round(img.height * zone.yStart);
+        const cropW = Math.min(Math.round(img.width * zone.xEnd), img.width);
+        const cropH = Math.max(1, Math.round(img.height * (zone.yEnd - zone.yStart)));
         const scale = cropW < 500 ? 2 : 1;
         canvas = document.createElement("canvas");
         canvas.width = cropW * scale;
-        canvas.height = img.height * scale;
+        canvas.height = cropH * scale;
         const ctx = canvas.getContext("2d");
-        ctx.filter = "grayscale(100%) contrast(155%)";
-        ctx.drawImage(img, 0, 0, cropW, img.height, 0, 0, canvas.width, canvas.height);
+        ctx.filter = "grayscale(100%) contrast(165%)";
+        ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
 
         // 即時釋放原圖 URL
         URL.revokeObjectURL(objUrl);
@@ -1189,10 +1277,12 @@
         canvas.height = 0;
         canvas = null;
 
-        const lines = (result?.data?.lines || []).map(l => (l.text || "").trim()).filter(Boolean);
+        const sortedLines = [...(result?.data?.lines || [])]
+          .filter(l => l && l.text && l.text.trim())
+          .sort((a, b) => (a.bbox?.y0 || 0) - (b.bbox?.y0 || 0));
         const detected = [];
-        for (const line of lines) {
-          const matched = fuzzyMatchColleague(line);
+        for (const lineObj of sortedLines) {
+          const matched = fuzzyMatchColleague(lineObj.text.trim(), selectedGroup);
           if (matched && !detected.includes(matched)) {
             detected.push(matched);
           }
@@ -1213,7 +1303,7 @@
           ocrDraftNames.push(detected[i] || fallbackOrder[i] || "");
         }
         // 若偵測到多過 totalRows（例如連底部 ON-LEAVE 一齊掃到），餘下放到待確認 ON-LEAVE
-        ocrDraftOnLeave = detected.slice(totalRows);
+        ocrDraftOnLeave = [];
 
         statusEl.textContent = `✅ 辨識到 ${Math.min(detected.length, totalRows)} / ${totalRows} 位順序（圖片已從記憶體清除）。請核對順序及目標週次：`;
         renderOcrPreviewList();
