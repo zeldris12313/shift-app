@@ -550,12 +550,12 @@
     // 各組別鎖死 OCR 裁切區域（嚴格對齊實體更表紅框範圍，杜絕底部 ON-LEAVE、SUSPENDED、INTERN、CLERK）
     // yStart / yEnd 為圖片高度比例 (0~1)，xEnd 為左欄寬度比例
     const GROUP_CROP_ZONES = {
-      groupPharm:  { xEnd: 0.27, yStart: 0.145, yEnd: 0.535, sheet: "圖1（Pharm/Senior/Cell）上方紅框" },
-      groupSenior: { xEnd: 0.27, yStart: 0.625, yEnd: 0.785, sheet: "圖1（Pharm/Senior/Cell）下方紅框上半" },
-      groupCell:   { xEnd: 0.27, yStart: 0.775, yEnd: 0.955, sheet: "圖1（Pharm/Senior/Cell）下方紅框下半" },
-      group3:      { xEnd: 0.26, yStart: 0.105, yEnd: 0.515, sheet: "圖2（3組/2組）上方紅框" },
-      group2:      { xEnd: 0.26, yStart: 0.560, yEnd: 0.910, sheet: "圖2（3組/2組）下方紅框（不含ON-LEAVE）" },
-      group4:      { xEnd: 0.26, yStart: 0.125, yEnd: 0.305, sheet: "圖3（4組）上方紅框（SUSPENDED以下）" }
+      groupPharm:  { xEnd: 0.30, yStart: 0.11, yEnd: 0.56, sheet: "圖1（Pharm/Senior/Cell）上方紅框" },
+      groupSenior: { xEnd: 0.30, yStart: 0.59, yEnd: 0.80, sheet: "圖1（Pharm/Senior/Cell）下方紅框上半" },
+      groupCell:   { xEnd: 0.30, yStart: 0.75, yEnd: 0.97, sheet: "圖1（Pharm/Senior/Cell）下方紅框下半" },
+      group3:      { xEnd: 0.30, yStart: 0.06, yEnd: 0.56, sheet: "圖2（3組/2組）上方紅框" },
+      group2:      { xEnd: 0.30, yStart: 0.50, yEnd: 0.91, sheet: "圖2（3組/2組）下方紅框（不含ON-LEAVE）" },
+      group4:      { xEnd: 0.30, yStart: 0.08, yEnd: 0.36, sheet: "圖3（4組）上方紅框（SUSPENDED以下）" }
     };
 
     // 各組別專屬人名候選池（防止 Pharm / Senior 放大假同事誤入 2/3/4 組）
@@ -1192,7 +1192,7 @@
           bestName = cand;
         }
       }
-      return bestScore >= 0.62 ? bestName : null;
+      return bestScore >= 0.52 ? bestName : null;
     }
 
     window.openPhotoDetectFlow = () => {
@@ -1252,19 +1252,41 @@
         const cropY = Math.round(img.height * zone.yStart);
         const cropW = Math.min(Math.round(img.width * zone.xEnd), img.width);
         const cropH = Math.max(1, Math.round(img.height * (zone.yEnd - zone.yStart)));
-        const scale = cropW < 500 ? 2 : 1;
+        // 限制最大寬度避免 iOS Safari canvas 爆記憶體
+        const scale = cropW < 420 ? 2 : (cropW > 900 ? 900 / cropW : 1);
         canvas = document.createElement("canvas");
-        canvas.width = cropW * scale;
-        canvas.height = cropH * scale;
+        canvas.width = Math.max(1, Math.round(cropW * scale));
+        canvas.height = Math.max(1, Math.round(cropH * scale));
         const ctx = canvas.getContext("2d");
-        ctx.filter = "grayscale(100%) contrast(165%)";
         ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
 
         // 即時釋放原圖 URL
         URL.revokeObjectURL(objUrl);
         objUrl = null;
 
+        // 跨瀏覽器 iOS 安全黑白對比強化（不用 ctx.filter 以免舊版 Safari 失效）
+        try {
+          const idata = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = idata.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const c = Math.max(0, Math.min(255, (g - 128) * 1.45 + 128));
+            d[i] = d[i + 1] = d[i + 2] = c;
+          }
+          ctx.putImageData(idata, 0, 0);
+        } catch (e) {}
+
+        // 顯示臨時裁切預覽（關閉視窗即清除，絕不儲存）
+        const previewImgEl = document.getElementById("ocrCropPreviewImg");
+        if (previewImgEl) {
+          try {
+            previewImgEl.src = canvas.toDataURL("image/jpeg", 0.65);
+            previewImgEl.style.display = "block";
+          } catch (e) {}
+        }
+
         const result = await Tesseract.recognize(canvas, "eng", {
+          tessedit_pageseg_mode: "6",
           logger: (m) => {
             if (m.status === "recognizing text" && typeof m.progress === "number") {
               statusEl.textContent = `⏳ 正在辨識人名順序：${Math.round(m.progress * 100)}%（不存圖）`;
@@ -1277,14 +1299,31 @@
         canvas.height = 0;
         canvas = null;
 
-        const sortedLines = [...(result?.data?.lines || [])]
-          .filter(l => l && l.text && l.text.trim())
-          .sort((a, b) => (a.bbox?.y0 || 0) - (b.bbox?.y0 || 0));
+        // 同時支援 structured lines（依 y0 排序）及純文字 fallback
+        let rawLineTexts = [];
+        const structuredLines = (result?.data?.lines || []).filter(l => l && l.text && l.text.trim());
+        if (structuredLines.length > 0) {
+          rawLineTexts = structuredLines
+            .sort((a, b) => (a.bbox?.y0 || 0) - (b.bbox?.y0 || 0))
+            .map(l => l.text.trim());
+        } else if (result?.data?.text) {
+          rawLineTexts = result.data.text.split(/\r?\n/).map(t => t.trim()).filter(Boolean);
+        }
+
         const detected = [];
-        for (const lineObj of sortedLines) {
-          const matched = fuzzyMatchColleague(lineObj.text.trim(), selectedGroup);
+        for (const txt of rawLineTexts) {
+          const matched = fuzzyMatchColleague(txt, selectedGroup);
           if (matched && !detected.includes(matched)) {
             detected.push(matched);
+          }
+        }
+        const dbgEl = document.getElementById("ocrDebugHint");
+        if (dbgEl) {
+          if (detected.length === 0) {
+            dbgEl.textContent = `（診斷：共讀到 ${rawLineTexts.length} 行文字，可對照上方預覽圖確認係咪選錯組別或裁切太偏）`;
+            dbgEl.style.display = "block";
+          } else {
+            dbgEl.style.display = "none";
           }
         }
 
@@ -1373,6 +1412,8 @@
       document.getElementById("ocrPreviewModal").classList.remove("open");
       ocrDraftNames = [];
       ocrDraftOnLeave = [];
+      const prev = document.getElementById("ocrCropPreviewImg");
+      if (prev) { prev.src = ""; prev.style.display = "none"; }
     };
 
     // =========================================================
@@ -1526,7 +1567,9 @@
           <input type="date" id="ocrTargetWeekDate" style="padding:3px 6px; border:1px solid #d97706; border-radius:5px; font-size:0.78rem; background:#fff;" />
         </div>
       </div>
-      <div id="ocrStatusMsg" style="font-size:0.78rem; font-weight:700; color:#1e3a8a; margin-bottom:8px;"></div>
+      <img id="ocrCropPreviewImg" alt="裁切預覽" style="display:none; max-height:130px; max-width:100%; margin:0 auto 8px; border:1px solid #94a3b8; border-radius:6px;" />
+      <div id="ocrStatusMsg" style="font-size:0.78rem; font-weight:700; color:#1e3a8a; margin-bottom:4px;"></div>
+      <div id="ocrDebugHint" style="display:none; font-size:0.72rem; color:#b45309; margin-bottom:6px;"></div>
       <div id="ocrPreviewList"></div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
         <button type="button" class="btn btn-ghost" onclick="closeOcrModal()">取消</button>
