@@ -1241,6 +1241,8 @@
     function setupSwipeGestures() {
       const wrapper = document.querySelector('.calendar-wrapper');
       const grid = document.getElementById('unifiedCalendarGrid');
+      if (!wrapper || !grid || wrapper.dataset.swipeBound === "1") return;
+      wrapper.dataset.swipeBound = "1";
       let touchstartY = 0;
       let swipeAxis = null; // 'x' | 'y' | null
 
