@@ -1,5 +1,5 @@
 // Service Worker — 個人一體化更期系統（手機本地緩存，弱網／離線秒開防白畫面）
-const CACHE_NAME = "shift-app-cache-v20261223-clean-swap-allweek";
+const CACHE_NAME = "shift-app-cache-v20261223-clean-rec-chained";
 
 const CORE_ASSETS = [
   "./",

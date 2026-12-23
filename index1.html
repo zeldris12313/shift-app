@@ -551,52 +551,66 @@
       return [];
     }
 
-    function buildExtraSwapCardHtml(entry) {
+    function buildExtraSwapCardHtml(entry, idxLabel) {
       const col = escapeHtml(entry.colleague || "");
       const rem = escapeHtml(entry.remark || "");
-      const isNoCount = !!entry.noCount || entry.dir === "remark";
+      const isNoCount = !!entry.noCount;
       const delta = Number(entry.netDelta || 0);
-      const dir = isNoCount ? "remark" : (entry.dir || (delta > 0 ? "owed" : "owe"));
+      const dir = entry.dir || (delta > 0 ? "owed" : "owe");
       const absH = isNoCount ? "" : (entry.hours !== undefined ? entry.hours : (delta !== 0 ? Math.abs(delta) : ""));
       const isRepay = !!entry.isRepay;
       return `
         <div class="extra-swap-card" style="background:#fff; border:1px solid #bfdbfe; border-radius:7px; padding:7px 8px; margin-top:6px;">
           <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
+            <span class="ex-idx-badge" style="font-size:0.72rem; font-weight:800; color:#1d4ed8; background:#dbeafe; padding:2px 6px; border-radius:999px; white-space:nowrap;">第${idxLabel}位</span>
             <input type="text" class="ex-colleague" value="${col}" placeholder="調上調／分拆同事名" style="flex:1; min-width:0; padding:5px 7px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.8rem; font-weight:700;" />
             <button type="button" onclick="removeExtraSwapRow(this)" title="移除" style="background:#fee2e2; color:#b91c1c; border:none; border-radius:5px; padding:4px 8px; font-weight:800; font-size:0.76rem; cursor:pointer;">✕</button>
           </div>
           <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
-            <select class="ex-dir" onchange="onExtraSwapDirChange(this)" style="flex:1.2; padding:4px 5px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.75rem; font-weight:700; background:#f8fafc;">
+            <select class="ex-dir" style="flex:1; padding:4px 5px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.75rem; font-weight:700; background:#f8fafc;" ${isNoCount ? "disabled" : ""}>
               <option value="owe" ${dir === "owe" ? "selected" : ""}>我欠同事 (-)</option>
               <option value="owed" ${dir === "owed" ? "selected" : ""}>同事欠我 (+)</option>
-              <option value="remark" ${dir === "remark" ? "selected" : ""}>不計鐘 (僅備註)</option>
             </select>
-            <input type="number" step="0.5" min="0" max="24" class="ex-hours" value="${absH}" placeholder="小時" ${dir === "remark" ? "disabled" : ""} style="width:62px; padding:4px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.78rem; font-weight:700; text-align:center;" />
+            <input type="number" step="0.5" min="0" max="24" class="ex-hours" value="${absH}" placeholder="小時" ${isNoCount ? "disabled" : ""} style="width:64px; padding:4px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.78rem; font-weight:700; text-align:center;" />
             <span style="font-size:0.74rem; color:#475569; font-weight:700;">h</span>
-            <label style="display:flex; align-items:center; gap:3px; font-size:0.73rem; font-weight:700; color:#0284c7; white-space:nowrap; cursor:pointer;">
-              <input type="checkbox" class="ex-repay" ${isRepay ? "checked" : ""} />還鐘
+          </div>
+          <input type="text" class="ex-remark" value="${rem}" placeholder="備註／時段（如：9-5 調 8-4、3-4 搵佢頂）" style="width:100%; box-sizing:border-box; padding:4px 7px; border:1px dashed #94a3b8; border-radius:5px; font-size:0.75rem; background:#f8fafc; margin-bottom:6px;" />
+          <div style="display:flex; gap:12px; font-size:0.76rem; font-weight:bold; color:#334155;">
+            <label style="cursor:pointer; display:flex; align-items:center; gap:4px;">
+              <input type="checkbox" class="ex-nocount" ${isNoCount ? "checked" : ""} onchange="onExtraSwapNoCountChange(this)"> 不計鐘
+            </label>
+            <label style="cursor:pointer; display:flex; align-items:center; gap:4px;">
+              <input type="checkbox" class="ex-repay" ${isRepay ? "checked" : ""}> 這是「還鐘」
             </label>
           </div>
-          <input type="text" class="ex-remark" value="${rem}" placeholder="備註／時段（如：9-5 調 8-4、3-4 搵佢頂）" style="width:100%; box-sizing:border-box; padding:4px 7px; border:1px dashed #94a3b8; border-radius:5px; font-size:0.75rem; background:#f8fafc;" />
         </div>
       `;
     }
 
     function updatePrimarySplitControlsVisibility() {
       const extraList = document.getElementById("extraSwapList");
-      const hasExtra = extraList && extraList.children.length > 0;
+      const count = extraList ? extraList.children.length : 0;
+      const hasExtra = count > 0;
       const splitRow = document.getElementById("primarySplitRow");
       if (splitRow) splitRow.style.display = hasExtra ? "flex" : "none";
       const remInp = document.getElementById("primarySwapRemark");
       if (remInp) remInp.style.display = hasExtra ? "block" : "none";
+      const addMoreBtn = document.getElementById("btnAddMoreChainedSwap");
+      if (addMoreBtn) addMoreBtn.style.display = hasExtra ? "block" : "none";
+      if (extraList) {
+        Array.from(extraList.children).forEach((card, i) => {
+          const b = card.querySelector(".ex-idx-badge");
+          if (b) b.textContent = `第${i + 2}位`;
+        });
+      }
     }
 
     window.addExtraSwapRow = (prefill) => {
       const list = document.getElementById("extraSwapList");
       if (!list) return;
       const wrap = document.createElement("div");
-      const entry = prefill || { colleague: "", dir: "remark", hours: "", noCount: true, isRepay: false, remark: "" };
-      wrap.innerHTML = buildExtraSwapCardHtml(entry);
+      const entry = prefill || { colleague: "", dir: "owe", hours: "", noCount: false, isRepay: false, remark: "" };
+      wrap.innerHTML = buildExtraSwapCardHtml(entry, list.children.length + 2);
       list.appendChild(wrap.firstElementChild);
 
       // 當打開調上調時，若第一位同事未填獨立時數，自動幫佢預填當日工時差方便分拆
@@ -619,13 +633,17 @@
       updatePrimarySplitControlsVisibility();
     };
 
-    window.onExtraSwapDirChange = (sel) => {
-      const card = sel.closest(".extra-swap-card");
+    window.onExtraSwapNoCountChange = (chk) => {
+      const card = chk.closest(".extra-swap-card");
       if (!card) return;
       const hInp = card.querySelector(".ex-hours");
-      if (hInp) {
-        if (sel.value === "remark") { hInp.value = ""; hInp.disabled = true; }
-        else { hInp.disabled = false; }
+      const dirSel = card.querySelector(".ex-dir");
+      if (chk.checked) {
+        if (hInp) { hInp.value = ""; hInp.disabled = true; }
+        if (dirSel) dirSel.disabled = true;
+      } else {
+        if (hInp) hInp.disabled = false;
+        if (dirSel) dirSel.disabled = false;
       }
     };
 
@@ -662,12 +680,13 @@
       // 2. 調上調／分拆額外同事
       extraCards.forEach(card => {
         const colleague = (card.querySelector(".ex-colleague")?.value || "").trim();
-        const dir = card.querySelector(".ex-dir")?.value || "remark";
+        const dir = card.querySelector(".ex-dir")?.value || "owe";
         const hours = parseFloat(card.querySelector(".ex-hours")?.value || "0") || 0;
+        const noCountChecked = !!card.querySelector(".ex-nocount")?.checked;
         const isRepay = !!card.querySelector(".ex-repay")?.checked;
         const remark = (card.querySelector(".ex-remark")?.value || "").trim();
         if (!colleague && !remark) return;
-        const noCount = (dir === "remark" || hours <= 0);
+        const noCount = (noCountChecked || hours <= 0);
         const netDelta = noCount ? 0 : (dir === "owed" ? hours : -hours);
         out.push({ colleague, netDelta, noCount, isRepay, remark });
       });
@@ -1515,7 +1534,7 @@
             if (matchedRecNotes.length > 0) {
               matchedRecNotes.forEach(r => {
                 const recStyle = getNotePillStyle(r.color || DEFAULT_NOTE_COLOR);
-                pills += `<div class="event-pill" style="${recStyle}" title="重複備忘: ${escapeHtml(r.text)}">🔁 ${escapeHtml(r.text)}</div>`;
+                pills += `<div class="event-pill" style="${recStyle}" title="重複備忘: ${escapeHtml(r.text)}">${escapeHtml(r.text)}</div>`;
               });
             }
             if (dayNotesList.length > 0) {
@@ -3027,6 +3046,7 @@
           </div>
 
           <div id="extraSwapList"></div>
+          <button type="button" id="btnAddMoreChainedSwap" onclick="addExtraSwapRow()" style="display:none; width:100%; margin-top:7px; background:#fff; color:#1d4ed8; border:1.5px dashed #60a5fa; border-radius:6px; padding:6px; font-size:0.78rem; font-weight:700; cursor:pointer;">＋ 再新增調上調同事</button>
         </div>
       </div>
 
