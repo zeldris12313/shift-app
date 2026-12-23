@@ -551,7 +551,7 @@
       return [];
     }
 
-    function buildDebtEntryRowHtml(entry, idx) {
+    function buildExtraSwapCardHtml(entry) {
       const col = escapeHtml(entry.colleague || "");
       const rem = escapeHtml(entry.remark || "");
       const isNoCount = !!entry.noCount || entry.dir === "remark";
@@ -560,84 +560,112 @@
       const absH = isNoCount ? "" : (entry.hours !== undefined ? entry.hours : (delta !== 0 ? Math.abs(delta) : ""));
       const isRepay = !!entry.isRepay;
       return `
-        <div class="debt-entry-card" data-auto="${entry.isAuto ? '1' : '0'}" style="background:#fff; border:1px solid #cbd5e1; border-radius:7px; padding:7px 8px; margin-bottom:6px;">
+        <div class="extra-swap-card" style="background:#fff; border:1px solid #bfdbfe; border-radius:7px; padding:7px 8px; margin-top:6px;">
           <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
-            <input type="text" class="de-colleague" value="${col}" placeholder="同事名 (如 A / Lmy)" oninput="markDebtRowManual(this)" style="flex:1; min-width:0; padding:5px 7px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.8rem; font-weight:700;" />
-            <button type="button" onclick="removeDebtEntryRow(this)" title="刪除此同事" style="background:#fee2e2; color:#b91c1c; border:none; border-radius:5px; padding:4px 8px; font-weight:800; font-size:0.78rem; cursor:pointer;">✕</button>
+            <input type="text" class="ex-colleague" value="${col}" placeholder="調上調／分拆同事名" style="flex:1; min-width:0; padding:5px 7px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.8rem; font-weight:700;" />
+            <button type="button" onclick="removeExtraSwapRow(this)" title="移除" style="background:#fee2e2; color:#b91c1c; border:none; border-radius:5px; padding:4px 8px; font-weight:800; font-size:0.76rem; cursor:pointer;">✕</button>
           </div>
           <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
-            <select class="de-dir" onchange="markDebtRowManual(this); onDebtRowDirChange(this);" style="flex:1.2; padding:5px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.76rem; font-weight:700; background:#f8fafc;">
+            <select class="ex-dir" onchange="onExtraSwapDirChange(this)" style="flex:1.2; padding:4px 5px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.75rem; font-weight:700; background:#f8fafc;">
               <option value="owe" ${dir === "owe" ? "selected" : ""}>我欠同事 (-)</option>
               <option value="owed" ${dir === "owed" ? "selected" : ""}>同事欠我 (+)</option>
               <option value="remark" ${dir === "remark" ? "selected" : ""}>不計鐘 (僅備註)</option>
             </select>
-            <input type="number" step="0.5" min="0" max="24" class="de-hours" value="${absH}" placeholder="小時" ${dir === "remark" ? "disabled" : ""} oninput="markDebtRowManual(this)" style="width:68px; padding:5px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.8rem; font-weight:700; text-align:center;" />
-            <span style="font-size:0.75rem; color:#475569; font-weight:700;">h</span>
+            <input type="number" step="0.5" min="0" max="24" class="ex-hours" value="${absH}" placeholder="小時" ${dir === "remark" ? "disabled" : ""} style="width:62px; padding:4px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.78rem; font-weight:700; text-align:center;" />
+            <span style="font-size:0.74rem; color:#475569; font-weight:700;">h</span>
             <label style="display:flex; align-items:center; gap:3px; font-size:0.73rem; font-weight:700; color:#0284c7; white-space:nowrap; cursor:pointer;">
-              <input type="checkbox" class="de-repay" ${isRepay ? "checked" : ""} onchange="markDebtRowManual(this)" />還鐘
+              <input type="checkbox" class="ex-repay" ${isRepay ? "checked" : ""} />還鐘
             </label>
           </div>
-          <input type="text" class="de-remark" value="${rem}" placeholder="備註／時段（如：9-6 調 9-5、4-5 搵佢頂）" oninput="markDebtRowManual(this)" style="width:100%; box-sizing:border-box; padding:5px 7px; border:1px dashed #94a3b8; border-radius:5px; font-size:0.76rem; background:#f8fafc;" />
+          <input type="text" class="ex-remark" value="${rem}" placeholder="備註／時段（如：9-5 調 8-4、3-4 搵佢頂）" style="width:100%; box-sizing:border-box; padding:4px 7px; border:1px dashed #94a3b8; border-radius:5px; font-size:0.75rem; background:#f8fafc;" />
         </div>
       `;
     }
 
-    function renderDebtEntriesList(entries) {
-      const box = document.getElementById("debtEntriesList");
-      if (!box) return;
-      box.innerHTML = entries.map((e, i) => buildDebtEntryRowHtml(e, i)).join("");
-      updateDebtAllocSummary();
+    function updatePrimarySplitControlsVisibility() {
+      const extraList = document.getElementById("extraSwapList");
+      const hasExtra = extraList && extraList.children.length > 0;
+      const splitRow = document.getElementById("primarySplitRow");
+      if (splitRow) splitRow.style.display = hasExtra ? "flex" : "none";
+      const remInp = document.getElementById("primarySwapRemark");
+      if (remInp) remInp.style.display = hasExtra ? "block" : "none";
     }
 
-    window.markDebtRowManual = (el) => {
-      const card = el && el.closest ? el.closest(".debt-entry-card") : null;
-      if (card) card.dataset.auto = "0";
-      updateDebtAllocSummary();
+    window.addExtraSwapRow = (prefill) => {
+      const list = document.getElementById("extraSwapList");
+      if (!list) return;
+      const wrap = document.createElement("div");
+      const entry = prefill || { colleague: "", dir: "remark", hours: "", noCount: true, isRepay: false, remark: "" };
+      wrap.innerHTML = buildExtraSwapCardHtml(entry);
+      list.appendChild(wrap.firstElementChild);
+
+      // 當打開調上調時，若第一位同事未填獨立時數，自動幫佢預填當日工時差方便分拆
+      const pHours = document.getElementById("primaryCustomHours");
+      const pDir = document.getElementById("primaryCustomDir");
+      if (pHours && !pHours.value) {
+        const selShift = getEffectiveModalShift();
+        const diff = Math.round((getShiftHours(selShift) - getShiftHours(activeModalDefaultShift)) * 10) / 10;
+        if (diff !== 0) {
+          pHours.value = String(Math.abs(diff));
+          if (pDir) pDir.value = diff > 0 ? "owed" : "owe";
+        }
+      }
+      updatePrimarySplitControlsVisibility();
     };
 
-    window.onDebtRowDirChange = (sel) => {
-      const card = sel.closest(".debt-entry-card");
+    window.removeExtraSwapRow = (btn) => {
+      const card = btn.closest(".extra-swap-card");
+      if (card) card.remove();
+      updatePrimarySplitControlsVisibility();
+    };
+
+    window.onExtraSwapDirChange = (sel) => {
+      const card = sel.closest(".extra-swap-card");
       if (!card) return;
-      const hInp = card.querySelector(".de-hours");
+      const hInp = card.querySelector(".ex-hours");
       if (hInp) {
         if (sel.value === "remark") { hInp.value = ""; hInp.disabled = true; }
         else { hInp.disabled = false; }
       }
-      updateDebtAllocSummary();
-    };
-
-    window.addDebtEntryRow = () => {
-      const box = document.getElementById("debtEntriesList");
-      if (!box) return;
-      const selShift = getEffectiveModalShift();
-      const diff = getShiftHours(selShift) - getShiftHours(activeModalDefaultShift);
-      const defaultDir = diff > 0 ? "owed" : (diff < 0 ? "owe" : "remark");
-      const wrap = document.createElement("div");
-      wrap.innerHTML = buildDebtEntryRowHtml({ colleague: "", dir: defaultDir, hours: "", noCount: defaultDir === "remark", isRepay: false, remark: "", isAuto: false }, box.children.length);
-      box.appendChild(wrap.firstElementChild);
-      updateDebtAllocSummary();
-    };
-
-    window.removeDebtEntryRow = (btn) => {
-      const box = document.getElementById("debtEntriesList");
-      const card = btn.closest(".debt-entry-card");
-      if (card) card.remove();
-      if (box && box.children.length === 0) {
-        window.addDebtEntryRow();
-      } else {
-        updateDebtAllocSummary();
-      }
     };
 
     function collectDebtEntriesFromUI() {
-      const cards = document.querySelectorAll("#debtEntriesList .debt-entry-card");
       const out = [];
-      cards.forEach(card => {
-        const colleague = (card.querySelector(".de-colleague")?.value || "").trim();
-        const dir = card.querySelector(".de-dir")?.value || "owe";
-        const hours = parseFloat(card.querySelector(".de-hours")?.value || "0") || 0;
-        const isRepay = !!card.querySelector(".de-repay")?.checked;
-        const remark = (card.querySelector(".de-remark")?.value || "").trim();
+      const selShift = getEffectiveModalShift();
+      const origH = getShiftHours(activeModalDefaultShift);
+      const newH = selShift ? getShiftHours(selShift) : origH;
+      const autoDiff = Math.round((newH - origH) * 10) / 10;
+
+      const extraCards = document.querySelectorAll("#extraSwapList .extra-swap-card");
+      const hasExtra = extraCards.length > 0;
+
+      // 1. 主要同事（圖 4 簡潔區）
+      const col1 = (document.getElementById("debtColleagueInput")?.value || "").trim();
+      const noCount1 = !!document.getElementById("debtNoCountCheck")?.checked;
+      const isRepay1 = !!document.getElementById("debtRepayCheck")?.checked;
+      const rem1 = hasExtra ? (document.getElementById("primarySwapRemark")?.value || "").trim() : "";
+
+      let netDelta1 = 0;
+      if (!noCount1) {
+        if (hasExtra) {
+          const pDir = document.getElementById("primaryCustomDir")?.value || (autoDiff >= 0 ? "owed" : "owe");
+          const pH = parseFloat(document.getElementById("primaryCustomHours")?.value || "0") || 0;
+          netDelta1 = pH > 0 ? (pDir === "owed" ? pH : -pH) : 0;
+        } else {
+          netDelta1 = autoDiff;
+        }
+      }
+      if (col1 || rem1) {
+        out.push({ colleague: col1, netDelta: netDelta1, noCount: noCount1 || netDelta1 === 0, isRepay: isRepay1, remark: rem1 });
+      }
+
+      // 2. 調上調／分拆額外同事
+      extraCards.forEach(card => {
+        const colleague = (card.querySelector(".ex-colleague")?.value || "").trim();
+        const dir = card.querySelector(".ex-dir")?.value || "remark";
+        const hours = parseFloat(card.querySelector(".ex-hours")?.value || "0") || 0;
+        const isRepay = !!card.querySelector(".ex-repay")?.checked;
+        const remark = (card.querySelector(".ex-remark")?.value || "").trim();
         if (!colleague && !remark) return;
         const noCount = (dir === "remark" || hours <= 0);
         const netDelta = noCount ? 0 : (dir === "owed" ? hours : -hours);
@@ -646,32 +674,13 @@
       return out;
     }
 
-    function updateDebtAllocSummary() {
-      const sumEl = document.getElementById("debtAllocSummary");
-      if (!sumEl) return;
-      const entries = collectDebtEntriesFromUI();
-      if (entries.length === 0) {
-        sumEl.textContent = "可填寫 1 位或多位同事（支援調上調及分拆不同時段借還鐘）。";
-        return;
-      }
-      const parts = entries.map(e => {
-        const nm = e.colleague || "未填名";
-        if (e.noCount) return `${nm}（備註）`;
-        const sign = e.netDelta > 0 ? `+${e.netDelta}h` : `${e.netDelta}h`;
-        return `${nm} (${sign}${e.isRepay ? " 還鐘" : ""})`;
-      });
-      const totalNet = entries.reduce((acc, e) => acc + (e.noCount ? 0 : e.netDelta), 0);
-      const totalStr = totalNet > 0 ? `+${totalNet}h` : `${totalNet}h`;
-      sumEl.innerHTML = `已填明細：<b>${parts.join("、")}</b> ｜ 合計計鐘：<b>${totalStr}</b>`;
-    }
-
     window.onModalShiftChange = () => {
       const debtBox = document.getElementById("debtSection");
       const selShift = getEffectiveModalShift();
       if (!debtBox) return;
 
-      const existingEntries = collectDebtEntriesFromUI();
-      if ((!selShift || selShift === activeModalDefaultShift) && existingEntries.length === 0) {
+      const hasExtra = (document.getElementById("extraSwapList")?.children.length || 0) > 0;
+      if ((!selShift || selShift === activeModalDefaultShift) && !hasExtra) {
         debtBox.style.display = "none";
         return;
       }
@@ -681,33 +690,29 @@
       const newH = selShift ? getShiftHours(selShift) : origH;
       const diff = Math.round((newH - origH) * 10) / 10;
       const tip = document.getElementById("debtCalcTip");
+      const isRepay = !!document.getElementById("debtRepayCheck")?.checked;
+      const noCount = !!document.getElementById("debtNoCountCheck")?.checked;
 
-      if (diff > 0) {
-        tip.innerHTML = `原定 ${activeModalDefaultShift || '無'} (${origH}h) → <b>${selShift}</b> (${newH}h)：返多咗 <b style="color:#15803d;">+${diff} 小時</b>`;
-      } else if (diff < 0) {
-        tip.innerHTML = `原定 ${activeModalDefaultShift || '無'} (${origH}h) → <b>${selShift}</b> (${newH}h)：返少咗 <b style="color:#b91c1c;">${diff} 小時</b>`;
+      if (noCount) {
+        tip.innerHTML = `<span style="color:#64748b;">⚪ 不計鐘（不納入任何欠鐘紀錄）</span>`;
+      } else if (isRepay) {
+        if (diff > 0) {
+          tip.innerHTML = `返多咗 <b>${diff}</b> 小時 <span style="color:#0284c7;">(你還鐘畀同事，多出將轉為同事欠你)</span>`;
+        } else if (diff < 0) {
+          tip.innerHTML = `返少咗 <b>${Math.abs(diff)}</b> 小時 <span style="color:#0284c7;">(同事還鐘畀你，多出將轉為你欠同事)</span>`;
+        } else {
+          tip.innerHTML = `工時相同，毋需計鐘`;
+        }
       } else {
-        tip.innerHTML = `原定 ${activeModalDefaultShift || '無'} (${origH}h) → <b>${selShift || activeModalDefaultShift}</b> (${newH}h)：工時相同 (0h)，仍可記錄調上調／備註`;
-      }
-
-      // 若目前只有 1 格且為自動預設（未手改），自動同步方向與工時差，保留舊版一秒填完體驗
-      const listEl = document.getElementById("debtEntriesList");
-      if (listEl) {
-        const cards = listEl.querySelectorAll(".debt-entry-card");
-        if (cards.length === 0) {
-          const d = diff > 0 ? "owed" : (diff < 0 ? "owe" : "remark");
-          renderDebtEntriesList([{ colleague: "", dir: d, hours: diff !== 0 ? Math.abs(diff) : "", noCount: diff === 0, isRepay: false, remark: "", isAuto: true }]);
-        } else if (cards.length === 1 && cards[0].dataset.auto === "1") {
-          const dirSel = cards[0].querySelector(".de-dir");
-          const hInp = cards[0].querySelector(".de-hours");
-          if (dirSel && hInp) {
-            if (diff > 0) { dirSel.value = "owed"; hInp.disabled = false; hInp.value = String(diff); }
-            else if (diff < 0) { dirSel.value = "owe"; hInp.disabled = false; hInp.value = String(Math.abs(diff)); }
-            else { dirSel.value = "remark"; hInp.value = ""; hInp.disabled = true; }
-          }
-          updateDebtAllocSummary();
+        if (diff > 0) {
+          tip.innerHTML = `返多咗 <b>${diff}</b> 小時 <span style="color:#15803d;">(同事欠你鐘)</span>`;
+        } else if (diff < 0) {
+          tip.innerHTML = `返少咗 <b>${Math.abs(diff)}</b> 小時 <span style="color:#b91c1c;">(你欠同事/借鐘)</span>`;
+        } else {
+          tip.innerHTML = `工時相同，毋需計鐘`;
         }
       }
+      updatePrimarySplitControlsVisibility();
     };
     let HK_PUBLIC_HOLIDAYS = {
       "2026-01-01": "元旦", "2026-02-17": "農曆年初一", "2026-02-18": "農曆年初二", "2026-02-19": "農曆年初三",
@@ -1680,14 +1685,36 @@
       updateCustomShiftBoxVisibility();
       renderModalNotesInputs(getDayNotesArray(dk));
 
-      // 載入當日調更／借還鐘明細（兼容舊單人與新多人／調上調格式）
+      // 載入當日借還鐘與調上調明細（預設顯示簡潔版，有第 2 位以上自動展開）
       const savedEntries = getDebtEntriesFromLog(userDebtLogs[dk]);
+      const colInp = document.getElementById("debtColleagueInput");
+      const ncChk = document.getElementById("debtNoCountCheck");
+      const rpChk = document.getElementById("debtRepayCheck");
+      const pDir = document.getElementById("primaryCustomDir");
+      const pH = document.getElementById("primaryCustomHours");
+      const pRem = document.getElementById("primarySwapRemark");
+      const exList = document.getElementById("extraSwapList");
+      if (exList) exList.innerHTML = "";
+
       if (savedEntries.length > 0) {
-        renderDebtEntriesList(savedEntries.map(e => ({ ...e, isAuto: false })));
+        const first = savedEntries[0];
+        if (colInp) colInp.value = first.colleague || "";
+        if (ncChk) ncChk.checked = !!first.noCount;
+        if (rpChk) rpChk.checked = !!first.isRepay;
+        if (pRem) pRem.value = first.remark || "";
+        if (pDir) pDir.value = (Number(first.netDelta || 0) >= 0) ? "owed" : "owe";
+        if (pH) pH.value = first.netDelta ? String(Math.abs(first.netDelta)) : "";
+        for (let i = 1; i < savedEntries.length; i++) {
+          window.addExtraSwapRow(savedEntries[i]);
+        }
       } else {
-        const listEl = document.getElementById("debtEntriesList");
-        if (listEl) listEl.innerHTML = "";
+        if (colInp) colInp.value = "";
+        if (ncChk) ncChk.checked = false;
+        if (rpChk) rpChk.checked = false;
+        if (pRem) pRem.value = "";
+        if (pH) pH.value = "";
       }
+      updatePrimarySplitControlsVisibility();
       onModalShiftChange();
       // 檢查當日是否有重複備忘，並計算剩下次數 (計埋當日)
       const p = dk.split('-').map(Number);
@@ -1739,7 +1766,10 @@
       } else if (recBox) {
         recBox.style.display = "none";
       }
-      document.getElementById("combinedModal").style.display = "flex";
+      const cm = document.getElementById("combinedModal");
+      cm.style.display = "flex";
+      const cmCard = cm.querySelector(".modal-card");
+      if (cmCard) { cmCard.scrollTop = 0; requestAnimationFrame(() => { cmCard.scrollTop = 0; }); }
     };
     window.closeCombinedModal = () => document.getElementById("combinedModal").style.display="none";
 
@@ -2099,6 +2129,13 @@
     let pendingDeleteRecRuleId = null;
     let pendingDeleteRecDateKey = null;
 
+    window.toggleAllRecWeekdays = () => {
+      const cbs = Array.from(document.querySelectorAll(".day-checkbox"));
+      const allChecked = cbs.length > 0 && cbs.every(cb => cb.checked);
+      cbs.forEach(cb => { cb.checked = !allChecked; });
+      updateRecSummary();
+    };
+
     window.setRecRepeatMode = (mode) => {
       activeRecRepeatMode = (mode === "interval") ? "interval" : "weekly";
       const btnW = document.getElementById("btnRecModeWeekly");
@@ -2192,7 +2229,10 @@
       toggleRecEndOptions();
       toggleRecSpecifySub();
       updateRecSummary();
-      document.getElementById("recurringModal").style.display = "flex";
+      const rm = document.getElementById("recurringModal");
+      rm.style.display = "flex";
+      const rmCard = rm.querySelector(".modal-card");
+      if (rmCard) { rmCard.scrollTop = 0; requestAnimationFrame(() => { rmCard.scrollTop = 0; }); }
     };
 
     // 由圖1單日彈窗直接開啟重複備忘，並自動帶入該日作為開始日期
@@ -2241,7 +2281,10 @@
       closeCombinedModal();
       toggleRecEndOptions();
       updateRecSummary();
-      document.getElementById("recurringModal").style.display = "flex";
+      const rm = document.getElementById("recurringModal");
+      rm.style.display = "flex";
+      const rmCard = rm.querySelector(".modal-card");
+      if (rmCard) { rmCard.scrollTop = 0; requestAnimationFrame(() => { rmCard.scrollTop = 0; }); }
     };
 
     // 點按「🗑️ 取消」觸發：彈出選項詢問只刪這一天／這一天及往後全部／整個排程
@@ -2952,15 +2995,38 @@
           <button type="button" style="background:#e74c3c; color:white; border:none; padding:5px 10px; border-radius:4px; font-size:0.75rem; font-weight:bold; cursor:pointer;" onclick="document.getElementById('customShiftStart').value='';document.getElementById('customShiftEnd').value='';document.getElementById('modalShiftSelect').value='AL';onModalShiftSelectChange();">🏖️ 設為單日 AL (大假)</button>
         </div>
 
-        <!-- 多人調上調／分拆借還鐘卡片 -->
-        <div id="debtSection" style="display:none; background:#f0f7ff; border:1.5px solid #b6d4fe; border-radius:8px; padding:9px; margin-top:8px;">
-          <div style="font-weight:bold; color:#1d4ed8; font-size:0.82rem; margin-bottom:4px;">⏱️ 調更／借還鐘明細（支援多人調上調與分拆時段）：</div>
-          <div id="debtCalcTip" style="font-size:0.78rem; margin-bottom:7px; color:#1e293b;"></div>
-          <div id="debtEntriesList"></div>
-          <button type="button" onclick="addDebtEntryRow()" style="width:100%; background:#fff; color:#1d4ed8; border:1.5px dashed #60a5fa; border-radius:6px; padding:6px; font-size:0.78rem; font-weight:700; cursor:pointer; margin-top:2px;">
-            ＋ 新增涉及同事（調上調／分拆借還）
-          </button>
-          <div id="debtAllocSummary" style="margin-top:6px; font-size:0.73rem; color:#475569; line-height:1.4;"></div>
+        <!-- 簡潔版借還鐘卡片（按「＋ 調上調」先展開多位同事與分拆時段） -->
+        <div id="debtSection" style="display:none; background:#f0f7ff; border:1.5px solid #b6d4fe; border-radius:8px; padding:10px; margin-top:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <div style="font-weight:bold; color:#1d4ed8; font-size:0.82rem;">⏱️ 借還鐘計算：</div>
+            <button type="button" onclick="addExtraSwapRow()" style="background:#2563eb; color:#fff; border:none; border-radius:999px; padding:3px 9px; font-size:0.72rem; font-weight:700; cursor:pointer;">＋ 調上調</button>
+          </div>
+          <div id="debtCalcTip" style="font-size:0.8rem; margin-bottom:8px;"></div>
+
+          <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px;">
+            <input type="text" id="debtColleagueInput" placeholder="輸入同事名字 (如: Lmy)" style="flex:1; padding:6px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.82rem;">
+          </div>
+
+          <div id="primarySplitRow" style="display:none; gap:6px; align-items:center; margin-bottom:6px;">
+            <select id="primaryCustomDir" style="flex:1; padding:4px 5px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.75rem; font-weight:700; background:#fff;">
+              <option value="owe">我欠同事 (-)</option>
+              <option value="owed">同事欠我 (+)</option>
+            </select>
+            <input type="number" step="0.5" min="0" max="24" id="primaryCustomHours" placeholder="小時" style="width:64px; padding:4px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.78rem; font-weight:700; text-align:center;" />
+            <span style="font-size:0.74rem; color:#475569; font-weight:700;">h</span>
+          </div>
+          <input type="text" id="primarySwapRemark" placeholder="備註／時段（如：9-6 調 9-5、4-5 搵佢頂）" style="display:none; width:100%; box-sizing:border-box; padding:4px 7px; border:1px dashed #94a3b8; border-radius:5px; font-size:0.75rem; background:#fff; margin-bottom:6px;" />
+
+          <div style="display:flex; gap:12px; font-size:0.78rem; font-weight:bold; color:#334155;">
+            <label style="cursor:pointer; display:flex; align-items:center; gap:4px;">
+              <input type="checkbox" id="debtNoCountCheck" onchange="onModalShiftChange()"> 不計鐘
+            </label>
+            <label style="cursor:pointer; display:flex; align-items:center; gap:4px;">
+              <input type="checkbox" id="debtRepayCheck" onchange="onModalShiftChange()"> 這是「還鐘」
+            </label>
+          </div>
+
+          <div id="extraSwapList"></div>
         </div>
       </div>
 
@@ -3093,6 +3159,9 @@
           <button type="button" id="btnRecModeInterval" onclick="setRecRepeatMode('interval')" style="padding:6px 8px; border-radius:7px; border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; font-weight:700; font-size:0.78rem; cursor:pointer;">🔁 每 X 日一次</button>
         </div>
         <div id="recWeeklyModeBox">
+          <div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
+            <button type="button" onclick="toggleAllRecWeekdays()" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; border-radius:999px; padding:3px 10px; font-size:0.74rem; font-weight:700; cursor:pointer;">✅ 全星期</button>
+          </div>
           <div class="day-selector-grid">
             <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="1" onchange="updateRecSummary()"><span>一</span></label>
             <label class="day-btn-label"><input type="checkbox" class="day-checkbox" value="2" onchange="updateRecSummary()"><span>二</span></label>
