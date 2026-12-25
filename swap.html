@@ -13,6 +13,7 @@
     * { box-sizing: border-box; }
     html, body {
       overscroll-behavior-x: none;
+      overflow-anchor: none;
     }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -66,6 +67,8 @@
 
     /* 控制按鈕 */
     .btn {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       padding: 6px 11px;
       border-radius: 7px;
       border: none;
@@ -143,8 +146,9 @@
     .rota-table th, .rota-table td {
       border: 1px solid #475569;
       text-align: center;
-      padding: 5px 4px;
-      height: 30px;
+      padding: 4px 4px;
+      height: 34px;
+      line-height: 1.15;
     }
     .rota-table th {
       background: #e9e4d8;
@@ -155,6 +159,7 @@
     .name-col {
       text-align: left !important;
       font-weight: 700;
+      white-space: nowrap;
       padding-left: 7px !important;
       padding-right: 6px !important;
       min-width: 126px;
@@ -736,6 +741,19 @@
     let mySelfCanonicalName = ""; // 自己係邊位同事（會用📍標示）
     let adminAnchors = JSON.parse(JSON.stringify(DEFAULT_ADMIN_ANCHORS));
     const AI_WORKER_CACHE_KEY = "swap_ai_worker_url_v1";
+    let swapUpdateReqMap = {}; // { [uid]: timestamp }
+    let hasRemindedAdmin = false;
+    function formatAdminUpdatedTime(isoStr) {
+      if (!isoStr) return "尚未同步";
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return "尚未同步";
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const yy = d.getFullYear();
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mi = String(d.getMinutes()).padStart(2, "0");
+      return `${dd}/${mm}/${yy} ${hh}:${mi}`;
+    }
     let aiWorkerUrl = "";
     try { aiWorkerUrl = localStorage.getItem(AI_WORKER_CACHE_KEY) || ""; } catch (e) {}
 
@@ -841,13 +859,22 @@
 
       // 2. 讀雲端設定（管理員基準週 + 大假表 + 週數設定 + 個人設定）
       try {
-        const [adminSnap, ltSnap, ywcSnap, aiSnap, userSnap] = await Promise.all([
+        const [adminSnap, ltSnap, ywcSnap, aiSnap, reqSnap, userSnap] = await Promise.all([
           getDoc(doc(db, "system_meta", "swap_admin_anchors")).catch(() => null),
           getDoc(doc(db, "system_meta", LT_CACHE_KEY)).catch(() => null),
           getDoc(doc(db, "system_meta", "year_weeks_config")).catch(() => null),
           getDoc(doc(db, "system_meta", "swap_ai_config")).catch(() => null),
+          getDoc(doc(db, "system_meta", "swap_update_requests")).catch(() => null),
           currentUser ? getDoc(doc(db, "users", currentUser.uid, "swap_config", "main")).catch(() => null) : Promise.resolve(null)
         ]);
+        if (reqSnap && reqSnap.exists() && reqSnap.data()) {
+          swapUpdateReqMap = reqSnap.data().requests || {};
+          const uidKey = currentUser ? currentUser.uid : "guest";
+          hasRemindedAdmin = Boolean(swapUpdateReqMap[uidKey]);
+        } else {
+          swapUpdateReqMap = {};
+          hasRemindedAdmin = false;
+        }
         if (aiSnap && aiSnap.exists() && typeof aiSnap.data()?.workerUrl === "string") {
           aiWorkerUrl = aiSnap.data().workerUrl.trim();
           try { localStorage.setItem(AI_WORKER_CACHE_KEY, aiWorkerUrl); } catch (e) {}
@@ -953,13 +980,28 @@
       const wkBadge = (yw.year >= 2027) ? `（${yw.year}年 W${yw.weekNum}）` : "";
       document.getElementById("rotaDateTitle").innerText = `${formatDateDMY(currentMon)} - ${formatDateDMY(sunDate)} ${wkBadge}`;
 
-      // 顯示目前使用的 Checkpoint 基準提示
-      const cpInfoEl = document.getElementById("checkpointInfoBar");
-      if (cpInfoEl) {
-        const srcLabel = cp.source === "admin" ? "管理員固定基準" : (cp.source === "ocr" ? "影相辨識基準" : "手動調整基準");
-        const hasCustom = groupCheckpoints[selectedGroup].length > 1 && cp.absWeek !== (adminAnchors.absWeek ?? DEFAULT_BASE_ABS);
-        cpInfoEl.innerHTML = `📌 目前推算基準：<b>${getWeekRangeLabel(cp.absWeek)}</b>（${srcLabel}）` +
-          (hasCustom ? ` <button type="button" onclick="deleteActiveCheckpoint()" style="margin-left:6px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-size:0.7rem;font-weight:700;cursor:pointer;">撤銷此基準</button>` : "");
+      // 顯示管理員上次更新時間與提醒按鈕狀態
+      const cpInfoText = document.getElementById("adminUpdatedTimeText");
+      if (cpInfoText) {
+        const hasCustom = groupCheckpoints[selectedGroup].length > 1 && cp.source !== "admin";
+        cpInfoText.innerHTML = `🕒 管理員更新時間：<b>${formatAdminUpdatedTime(adminAnchors.updatedAt)}</b>` +
+          (hasCustom ? ` <button type="button" onclick="deleteActiveCheckpoint()" style="margin-left:5px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 5px;font-size:0.68rem;font-weight:700;cursor:pointer;">撤銷自訂</button>` : "");
+      }
+      const remBtn = document.getElementById("btnRemindAdmin");
+      if (remBtn) {
+        if (hasRemindedAdmin) {
+          remBtn.disabled = true;
+          remBtn.textContent = "✅ 已提醒";
+          remBtn.style.background = "#cbd5e1";
+          remBtn.style.color = "#475569";
+          remBtn.style.cursor = "default";
+        } else {
+          remBtn.disabled = false;
+          remBtn.textContent = "🔔 提醒管理員更新";
+          remBtn.style.background = "#f59e0b";
+          remBtn.style.color = "#fff";
+          remBtn.style.cursor = "pointer";
+        }
       }
 
       const nowReal = new Date();
@@ -1214,12 +1256,56 @@
           updatedAt: new Date().toISOString(),
           updatedBy: currentUser ? currentUser.email : "admin"
         });
+        const nowIso = new Date().toISOString();
+        adminAnchors.updatedAt = nowIso;
+        // 同步後自動將「提醒管理員更新」人數歸 0，並解除所有同事的按鈕鎖定
+        swapUpdateReqMap = {};
+        hasRemindedAdmin = false;
+        await setDoc(doc(db, "system_meta", "swap_update_requests"), {
+          requests: {},
+          count: 0,
+          clearedAt: nowIso
+        });
+        if (typeof navigator.clearAppBadge === "function") {
+          navigator.clearAppBadge().catch(() => {});
+        }
         upsertCheckpoint(selectedGroup, currentViewAbsWeek, currentOrder, adminAnchors.groupOnLeave[selectedGroup], "admin");
         autoSaveData();
         renderUI();
-        showToast("✅ 已同步為全體固定基準！");
+        showToast("✅ 已同步為全體固定基準（提醒數已歸 0）！");
       } catch (e) {
         alert("同步失敗：" + e.message);
+      }
+    };
+
+    window.remindAdminUpdate = async () => {
+      if (hasRemindedAdmin) return;
+      if (!currentUser) {
+        alert("請先登入帳號後再提醒管理員。");
+        return;
+      }
+      try {
+        const latestSnap = await getDoc(doc(db, "system_meta", "swap_update_requests")).catch(() => null);
+        const curMap = (latestSnap && latestSnap.exists() && latestSnap.data()?.requests) ? { ...latestSnap.data().requests } : {};
+        if (curMap[currentUser.uid]) {
+          hasRemindedAdmin = true;
+          renderUI();
+          alert("已經通知管理員更新");
+          return;
+        }
+        curMap[currentUser.uid] = new Date().toISOString();
+        const newCount = Object.keys(curMap).length;
+        await setDoc(doc(db, "system_meta", "swap_update_requests"), {
+          requests: curMap,
+          count: newCount,
+          updatedAt: new Date().toISOString()
+        });
+        swapUpdateReqMap = curMap;
+        hasRemindedAdmin = true;
+        renderUI();
+        alert("已經通知管理員更新");
+      } catch (e) {
+        alert("通知失敗：" + (e.message || "請稍後再試"));
       }
     };
 
@@ -1841,10 +1927,10 @@
         ⚙️ 組別、定位與大假連動設定
       </div>
 
-      <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; background:#f5efe4; padding:8px; border-radius:8px; border:1px solid #e5dcc9;">
-        <div style="display:flex; align-items:center; gap:4px;">
-          <span style="font-size:0.8rem; font-weight:700; color:#334155;">組別：</span>
-          <select id="groupSelect" onchange="onGroupChange(this.value)" style="padding:4px 6px; font-weight:700; border:1px solid #cbd5e1; border-radius:6px; background:#fff; font-size:0.8rem;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; background:#f5efe4; padding:8px; border-radius:8px; border:1px solid #e5dcc9;">
+        <div style="display:flex; flex-direction:column; gap:3px; min-width:0;">
+          <span style="font-size:0.76rem; font-weight:700; color:#334155;">組別：</span>
+          <select id="groupSelect" onchange="onGroupChange(this.value)" style="width:100%; padding:5px 6px; font-weight:700; border:1px solid #cbd5e1; border-radius:6px; background:#fff; font-size:0.8rem;">
             <option value="group3" selected>3組 (14行)</option>
             <option value="group2">2組 (12行)</option>
             <option value="group4">4組 (5行)</option>
@@ -1854,22 +1940,21 @@
           </select>
         </div>
 
-        <div style="display:flex; align-items:center; gap:4px;">
-          <span style="font-size:0.8rem; font-weight:700; color:#334155;">📍 標示自己：</span>
-          <select id="mySelfSelect" onchange="onMySelfChange(this.value)" style="padding:4px 6px; font-weight:700; border:1px solid #cbd5e1; border-radius:6px; background:#fff; font-size:0.8rem;"></select>
+        <div style="display:flex; flex-direction:column; gap:3px; min-width:0;">
+          <span style="font-size:0.76rem; font-weight:700; color:#334155;">📍 標示自己：</span>
+          <select id="mySelfSelect" onchange="onMySelfChange(this.value)" style="width:100%; padding:5px 6px; font-weight:700; border:1px solid #cbd5e1; border-radius:6px; background:#fff; font-size:0.8rem;"></select>
         </div>
       </div>
 
-      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-          <span style="font-size:0.8rem; font-weight:700; color:#334155;">🎯 跳至指定日子：</span>
-          <input type="date" id="jumpDatePicker" onchange="onJumpDateChange(this.value)" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem; background:#fff;">
-        </div>
-        <button type="button" class="btn btn-teal" onclick="openPhotoDetectFlow()">📷 影相／上傳更表自動排人名</button>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:7px;">
+        <button type="button" class="btn btn-teal" style="width:100%;" onclick="openPhotoDetectFlow()">📷 影相／上傳更表自動排人名</button>
         <input type="file" id="rotaPhotoInput" accept="image/*" style="display:none;" onchange="handleRotaPhotoSelected(this.files)">
       </div>
 
-      <div id="checkpointInfoBar" style="margin-top:7px; font-size:0.74rem; color:#475569; background:#f8fafc; padding:5px 8px; border-radius:6px; border:1px solid #e2e8f0;"></div>
+      <div id="checkpointInfoBar" style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.73rem; color:#475569; background:#f8fafc; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0;">
+        <span id="adminUpdatedTimeText" style="min-width:0; line-height:1.3;">🕒 管理員更新時間：載入中...</span>
+        <button type="button" id="btnRemindAdmin" class="btn" onclick="remindAdminUpdate()" style="background:#f59e0b; color:#fff; padding:4px 8px; font-size:0.72rem; white-space:nowrap; flex-shrink:0;">🔔 提醒管理員更新</button>
+      </div>
     </div>
 
     <!-- 更表操作列 -->
@@ -1879,11 +1964,15 @@
       </div>
       <div id="lockNotice" style="font-size:0.74rem; font-weight:700; text-align:center;"></div>
 
-      <div style="display:flex; justify-content:center; align-items:center; gap:7px; flex-wrap:wrap;">
-        <button class="btn btn-purple" onclick="prevWeek()">◀ 上一週</button>
-        <button class="btn btn-purple" onclick="resetThisWeek()">📅 本週</button>
-        <button class="btn btn-ghost" onclick="jumpToBaseWeek()" style="font-size:0.74rem;">📌 回基準週</button>
-        <button class="btn btn-purple" onclick="nextWeek()">下一週 ▶</button>
+      <div style="display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; margin-top:2px;">
+        <span style="font-size:0.78rem; font-weight:700; color:#334155;">🎯 跳至指定日子：</span>
+        <input type="date" id="jumpDatePicker" onchange="onJumpDateChange(this.value)" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem; background:#fff;">
+      </div>
+
+      <div style="display:flex; justify-content:center; align-items:center; gap:10px;">
+        <button class="btn btn-purple" onclick="prevWeek()" style="min-width:86px;">◀ 上一週</button>
+        <button class="btn btn-purple" onclick="resetThisWeek()" style="min-width:78px;">📅 本週</button>
+        <button class="btn btn-purple" onclick="nextWeek()" style="min-width:86px;">下一週 ▶</button>
       </div>
     </div>
 
