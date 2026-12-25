@@ -753,10 +753,13 @@
       const total = ROSTERS[grp].totalRows;
       if (!Array.isArray(groupCheckpoints[grp]) || groupCheckpoints[grp].length === 0) {
         const defNames = (adminAnchors.groups && adminAnchors.groups[grp]) ? adminAnchors.groups[grp] : Array.from({ length: total }, (_, i) => String.fromCharCode(65 + i));
+        const gAbs = (adminAnchors.groupAbsWeeks && adminAnchors.groupAbsWeeks[grp] !== undefined)
+          ? adminAnchors.groupAbsWeeks[grp]
+          : (adminAnchors.absWeek ?? DEFAULT_BASE_ABS);
         groupCheckpoints[grp] = [{
-          absWeek: adminAnchors.absWeek ?? DEFAULT_BASE_ABS,
+          absWeek: gAbs,
           names: [...defNames],
-          onLeave: [...(adminAnchors.onLeave || [])],
+          onLeave: [...((adminAnchors.groupOnLeave && adminAnchors.groupOnLeave[grp]) || adminAnchors.onLeave || [])],
           source: "admin"
         }];
       }
@@ -849,20 +852,6 @@
           updateAiStatusBadge();
         }
 
-        if (adminSnap && adminSnap.exists() && adminSnap.data()?.groups) {
-          adminAnchors = adminSnap.data();
-          // 更新各組還沒有個人自訂時之預設基準
-          Object.keys(ROSTERS).forEach(g => {
-            if (groupCheckpoints[g] && groupCheckpoints[g].length === 1 && groupCheckpoints[g][0].source === "admin" && adminAnchors.groups[g]) {
-              groupCheckpoints[g][0] = {
-                absWeek: adminAnchors.absWeek ?? DEFAULT_BASE_ABS,
-                names: [...adminAnchors.groups[g]],
-                onLeave: [...(adminAnchors.onLeave || [])],
-                source: "admin"
-              };
-            }
-          });
-        }
         if (ltSnap && ltSnap.exists() && Array.isArray(ltSnap.data()?.sections)) {
           leaveTableData = ltSnap.data();
           try { localStorage.setItem(LT_CACHE_KEY, JSON.stringify(leaveTableData)); } catch (e) {}
@@ -871,12 +860,47 @@
           yearWeeksConfig = { ...yearWeeksConfig, ...ywcSnap.data().config };
           try { localStorage.setItem(YEAR_WEEKS_CACHE_KEY, JSON.stringify(yearWeeksConfig)); } catch (e) {}
         }
+        // 先載入同事個人設定（避免之後覆蓋掉最新的管理員基準）
         if (userSnap && userSnap.exists()) {
           const d = userSnap.data();
           isLocked = d.isLocked ?? isLocked;
           selectedGroup = d.selectedGroup || selectedGroup;
           mySelfCanonicalName = d.mySelfCanonicalName ?? mySelfCanonicalName;
           if (d.groupCheckpoints) groupCheckpoints = d.groupCheckpoints;
+        }
+        // 再套用管理員最新全體基準（按組別獨立 absWeek，並強制覆蓋舊的 admin checkpoint，保留同事自訂較新的手動/OCR 紀錄）
+        if (adminSnap && adminSnap.exists() && adminSnap.data()?.groups) {
+          adminAnchors = adminSnap.data();
+          const groupAbsMap = adminAnchors.groupAbsWeeks || {};
+          Object.keys(ROSTERS).forEach(g => {
+            const gNames = adminAnchors.groups[g];
+            if (!Array.isArray(gNames) || gNames.length === 0) return;
+            const gAbs = (groupAbsMap[g] !== undefined) ? groupAbsMap[g] : (adminAnchors.absWeek ?? DEFAULT_BASE_ABS);
+            const gOnLeave = (adminAnchors.groupOnLeave && Array.isArray(adminAnchors.groupOnLeave[g]))
+              ? adminAnchors.groupOnLeave[g]
+              : (adminAnchors.onLeave || []);
+            const adminEntry = {
+              absWeek: gAbs,
+              names: [...gNames],
+              onLeave: [...gOnLeave],
+              source: "admin"
+            };
+            if (!Array.isArray(groupCheckpoints[g]) || groupCheckpoints[g].length === 0) {
+              groupCheckpoints[g] = [adminEntry];
+            } else {
+              // 移除舊 admin checkpoint 或同週舊紀錄，寫入最新 admin 基準（保留同事針對其他週次的手動/OCR 紀錄）
+              const filtered = groupCheckpoints[g].filter(cp => cp.source !== "admin" && cp.absWeek !== gAbs);
+              filtered.push(adminEntry);
+              filtered.sort((a, b) => a.absWeek - b.absWeek);
+              groupCheckpoints[g] = filtered;
+            }
+          });
+          // 同步更新手機緩存，下次弱網秒開都係最新全體基準
+          try {
+            localStorage.setItem("swap_rota_data_v2", JSON.stringify({
+              isLocked, selectedGroup, mySelfCanonicalName, groupCheckpoints
+            }));
+          } catch (e) {}
         }
       } catch (e) {}
 
@@ -1172,8 +1196,11 @@
       }
 
       if (!adminAnchors.groups) adminAnchors.groups = {};
-      adminAnchors.absWeek = currentViewAbsWeek;
+      if (!adminAnchors.groupAbsWeeks) adminAnchors.groupAbsWeeks = {};
+      if (!adminAnchors.groupOnLeave) adminAnchors.groupOnLeave = {};
+      adminAnchors.groupAbsWeeks[selectedGroup] = currentViewAbsWeek;
       adminAnchors.groups[selectedGroup] = currentOrder;
+      adminAnchors.groupOnLeave[selectedGroup] = [...(cp.onLeave || [])];
 
       try {
         await setDoc(doc(db, "system_meta", "swap_admin_anchors"), {
