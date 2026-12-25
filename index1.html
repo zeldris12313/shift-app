@@ -463,6 +463,55 @@
 
     let activePhInputMode = "hours"; // 'hours' | 'range'
 
+    let isFullDayPhActive = false;
+
+    function getShiftRangeString(shiftStr) {
+      const s = String(shiftStr || "").trim();
+      if (!s || s === "W" || s === "R" || s === "AL" || s === "大假") return "";
+      const nMatch = s.match(/\((\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\)/);
+      if (nMatch) return `${nMatch[1]}-${nMatch[2]}`;
+      const rMatch = s.match(/^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)$/);
+      if (rMatch) return `${rMatch[1]}-${rMatch[2]}`;
+      return "";
+    }
+
+    function updateFullDayPhBtnLabel() {
+      const btn = document.getElementById("btnFullDayPh");
+      if (!btn) return;
+      if (isFullDayPhActive) {
+        const rs = (document.getElementById("phRangeStart")?.value || "").trim();
+        const re = (document.getElementById("phRangeEnd")?.value || "").trim();
+        if (rs && re) {
+          btn.textContent = `⚡ 全日 PH (${rs}-${re})`;
+          btn.style.background = "#7c3aed";
+          btn.style.color = "#fff";
+          return;
+        }
+      }
+      btn.textContent = "⚡ 全日 PH";
+      btn.style.background = "#f3e8ff";
+      btn.style.color = "#6b21a8";
+    }
+
+    window.applyFullDayPh = () => {
+      // 若下方已手動調更，跟調更後班次計算（不計原定班次）；未調更則跟原定班次
+      const effectiveShift = getEffectiveModalShift() || activeModalDefaultShift || "";
+      const hours = getShiftHours(effectiveShift);
+      const rangeStr = getShiftRangeString(effectiveShift);
+      if (!effectiveShift || hours <= 0 || !rangeStr) {
+        alert(`⚠️ 目前班次「${effectiveShift || '無'}」無工時，未能設定全日 PH。`);
+        return;
+      }
+      const [rs, re] = rangeStr.split("-");
+      const phS = document.getElementById("phRangeStart");
+      const phE = document.getElementById("phRangeEnd");
+      if (phS) phS.value = rs;
+      if (phE) phE.value = re;
+      isFullDayPhActive = true;
+      window.setPhInputMode("range");
+      updateFullDayPhBtnLabel();
+    };
+
     window.setPhInputMode = (mode) => {
       activePhInputMode = (mode === "range") ? "range" : "hours";
       const btnH = document.getElementById("btnPhModeHours");
@@ -483,6 +532,7 @@
     };
 
     window.updatePhRangePreview = () => {
+      updateFullDayPhBtnLabel();
       const sVal = (document.getElementById("phRangeStart")?.value || "").trim();
       const eVal = (document.getElementById("phRangeEnd")?.value || "").trim();
       const tip = document.getElementById("phRangeCalcPreview");
@@ -530,6 +580,22 @@
         const ce = document.getElementById("customShiftEnd");
         if (cs) cs.value = "";
         if (ce) ce.value = "";
+      }
+      if (isFullDayPhActive) {
+        const newShift = getEffectiveModalShift() || activeModalDefaultShift || "";
+        const newRange = getShiftRangeString(newShift);
+        const newH = getShiftHours(newShift);
+        if (newRange && newH > 0) {
+          const [rs, re] = newRange.split("-");
+          const phS = document.getElementById("phRangeStart");
+          const phE = document.getElementById("phRangeEnd");
+          if (phS) phS.value = rs;
+          if (phE) phE.value = re;
+          window.updatePhRangePreview();
+        } else {
+          isFullDayPhActive = false;
+        }
+        updateFullDayPhBtnLabel();
       }
       window.onModalShiftChange();
     };
@@ -1590,7 +1656,27 @@
       }
       html += `</tbody></table>`;
       document.getElementById("unifiedCalendarGrid").innerHTML = html;
+      renderSelectedYearVacList();
       updatePhStatistics();
+    }
+
+    function renderSelectedYearVacList() {
+      const box = document.getElementById("selectedYearVacList");
+      if (!box) return;
+      const items = [];
+      Array.from(vacationWeeks).sort((a, b) => a - b).forEach(absW => {
+        const info = getWeekInfoFromAbsIndex(absW);
+        if (info.year !== viewCalYear) return;
+        const sun = new Date(info.monday);
+        sun.setDate(sun.getDate() + 6);
+        const fmtDM = (d) => `${d.getDate()}日${d.getMonth() + 1}月`;
+        items.push(`<div style="display:inline-flex; align-items:center; gap:4px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:6px; padding:3px 8px; font-size:0.75rem; font-weight:700; width:fit-content;">🏖️ W${info.weekNum}：${fmtDM(info.monday)}-${fmtDM(sun)}</div>`);
+      });
+      if (items.length === 0) {
+        box.innerHTML = `<div style="font-size:0.74rem; color:#94a3b8; padding:4px 2px;">${viewCalYear}年暫未選擇大假週</div>`;
+      } else {
+        box.innerHTML = `<div style="font-size:0.73rem; font-weight:800; color:#991b1b; margin-bottom:1px;">${viewCalYear}年已選大假（${items.length}週）：</div>` + items.join("");
+      }
     }
 
     // ------------- 操作與 Modal -------------
@@ -1740,16 +1826,21 @@
       document.getElementById("phHourSelect").value = savedPhH;
       const phS = document.getElementById("phRangeStart");
       const phE = document.getElementById("phRangeEnd");
+      const initEffShift = userShiftOverrides[dk] || def || "";
+      const initEffRange = getShiftRangeString(initEffShift);
       if (savedPhR && savedPhR.includes("-")) {
         const rp = savedPhR.split("-");
         if (phS) phS.value = rp[0].trim();
         if (phE) phE.value = rp[1].trim();
+        isFullDayPhActive = Boolean(initEffRange && savedPhR.replace(/\s+/g, "") === initEffRange);
         window.setPhInputMode("range");
       } else {
         if (phS) phS.value = "";
         if (phE) phE.value = "";
+        isFullDayPhActive = false;
         window.setPhInputMode("hours");
       }
+      updateFullDayPhBtnLabel();
 
       const savedShift = userShiftOverrides[dk] || "";
       const shiftSel = document.getElementById("modalShiftSelect");
@@ -2033,6 +2124,13 @@
     // ------------- 年資滿10年全域鎖定與大假設定 -------------
     let userHasTenYears = localStorage.getItem("user_ten_years_seniority") === "true";
     let userYearVacationCounts = JSON.parse(localStorage.getItem("user_year_vac_counts") || "{}");
+    let userCarryoverPhMap = JSON.parse(localStorage.getItem("user_year_ph_carryover") || "{}");
+
+    window.onCarryoverPhChange = (checked) => {
+      userCarryoverPhMap[selectedSummaryYear] = !!checked;
+      localStorage.setItem("user_year_ph_carryover", JSON.stringify(userCarryoverPhMap));
+      updatePhStatistics();
+    };
 
     // 10年年資勾選切換 (跨年份全域鎖定)
     window.onUserTenYearChange = (checked) => {
@@ -2086,6 +2184,22 @@
       return isNeg ? `-${res}` : res;
     }
 
+    function getYearPhQuotaHours(year) {
+      const stored = userYearVacationCounts[year];
+      const val = (stored !== undefined) ? stored : 4;
+      if (val === 0) return null;
+      const days = (val === 3) ? 16.5 : (val === 4) ? 11 : (val === 5) ? 5.5 : 11;
+      return days * 8;
+    }
+
+    function getYearPhUsedHours(year) {
+      let sum = 0;
+      for (const [k, v] of Object.entries(userPhUsage)) {
+        if (k.startsWith(`${year}-`)) sum += (Number(v) || 0);
+      }
+      return Math.round(sum * 10) / 10;
+    }
+
     function updatePhStatistics() {
       // 1. 同步年份標籤與方格鎖定狀態
       const yearLabel = document.getElementById("settingYearLabel");
@@ -2097,12 +2211,7 @@
       syncVacationCheckboxes();
 
       // 2. 計算該年已用總時數
-      let tH = 0;
-      for (const [k, v] of Object.entries(userPhUsage)) {
-        if (k.startsWith(`${selectedSummaryYear}-`)) tH += v;
-      }
-      
-      // 更新左邊：已用量 (大字紅色日數 + 下方合共小時)
+      const tH = getYearPhUsedHours(selectedSummaryYear);
       const titleEl = document.getElementById("summaryYearTitle");
       if (titleEl) titleEl.innerText = `${selectedSummaryYear} 年 已用量`;
       const totalDEl = document.getElementById("phStatTotalDays");
@@ -2110,48 +2219,83 @@
       const totalHEl = document.getElementById("phStatTotalHours");
       if (totalHEl) totalHEl.innerText = `已用合共 ${tH} 小時`;
 
-      // 3. 計算 PH 總額度 (3個=17日, 4個=11.5日, 5個=6日)
-      const stored = userYearVacationCounts[selectedSummaryYear];
-      const currentVal = (stored !== undefined) ? stored : 4;
+      // 3. 計算上年剩餘 PH（僅在上年有紀錄或有設定額度時顯示）
+      const prevYear = selectedSummaryYear - 1;
+      const prevUsedH = getYearPhUsedHours(prevYear);
+      const prevQuotaH = getYearPhQuotaHours(prevYear);
+      const hasPrevData = (prevUsedH > 0 || userYearVacationCounts[prevYear] !== undefined);
+      const prevRemainRawH = (hasPrevData && prevQuotaH !== null) ? Math.max(0, Math.round((prevQuotaH - prevUsedH) * 10) / 10) : 0;
 
+      const carryLbl = document.getElementById("carryoverPhLabel");
+      const carryChk = document.getElementById("carryoverPhToVacCheck");
+      const carryTxt = document.getElementById("carryoverPhLabelText");
+      const prevDisp = document.getElementById("phStatPrevCarryover");
+
+      const VAC_FULL_HOURS = 5.5 * 8; // 44 小時（5.5 日）
+      const carryEnabled = Boolean(prevRemainRawH > 0 && userCarryoverPhMap[selectedSummaryYear]);
+      let topUpFromCurrH = 0;
+      let prevAfterCarryH = prevRemainRawH;
+
+      if (prevRemainRawH > 0) {
+        if (carryLbl) carryLbl.style.display = "flex";
+        if (carryChk) carryChk.checked = carryEnabled;
+        if (carryEnabled) {
+          topUpFromCurrH = Math.max(0, Math.round((VAC_FULL_HOURS - prevRemainRawH) * 10) / 10);
+          prevAfterCarryH = Math.max(0, Math.round((prevRemainRawH - VAC_FULL_HOURS) * 10) / 10);
+          if (carryTxt) {
+            carryTxt.innerHTML = topUpFromCurrH > 0
+              ? `<b>已撥上年 ${prevYear} PH 湊 1 個大假 (5.5日)</b><br><span style="font-size:0.73rem;">上年不足 5.5 日，已自動扣今年 PH <b>${formatDaysAndHours(topUpFromCurrH)}</b> 補齊。</span>`
+              : `<b>已撥上年 ${prevYear} PH 湊 1 個大假 (5.5日)</b><br><span style="font-size:0.73rem;">上年剩餘足夠，扣 5.5 日後尚餘 <b>${formatDaysAndHours(prevAfterCarryH)}</b>。</span>`;
+          }
+        } else if (carryTxt) {
+          carryTxt.innerHTML = `<b>將 ${prevYear} 年剩餘 PH（${formatDaysAndHours(prevRemainRawH)}）撥落今年 1 個大假</b><br><span style="font-size:0.73rem;">不足 5.5 日會自動從今年 PH 扣差額補齊。</span>`;
+        }
+        if (prevDisp) {
+          prevDisp.style.display = "block";
+          prevDisp.innerHTML = carryEnabled
+            ? `上年(${prevYear})結轉後剩餘：${formatDaysAndHours(prevAfterCarryH)} PH`
+            : `＋ 上年(${prevYear})剩餘：${formatDaysAndHours(prevRemainRawH)} PH (${prevRemainRawH}h)`;
+        }
+      } else {
+        if (carryLbl) carryLbl.style.display = "none";
+        if (prevDisp) prevDisp.style.display = "none";
+      }
+
+      // 4. 計算今年 PH 總額度 (3個=16.5日, 4個=11日, 5個=5.5日；扣除補大假差額)
+      const baseQuotaH = getYearPhQuotaHours(selectedSummaryYear);
       const remainDetailEl = document.getElementById("phStatRemainDetail");
       const remainHoursEl = document.getElementById("phStatRemainHours");
       if (!remainDetailEl || !remainHoursEl) return;
 
-      if (currentVal === 0) {
+      if (baseQuotaH === null) {
         remainDetailEl.innerHTML = `<span style="color:#64748b; font-size:0.95rem;">請勾選大假數量</span>`;
         remainHoursEl.innerText = `未指定額度`;
         return;
       }
 
-      const phQuotaDays = (currentVal === 3) ? 16.5 : (currentVal === 4) ? 11 : (currentVal === 5) ? 5.5 : (currentVal === 6) ? 0 : 11;
-      const phQuotaHours = phQuotaDays * 8;
+      const phQuotaHours = Math.max(0, Math.round((baseQuotaH - topUpFromCurrH) * 10) / 10);
       const alQuotaHours = userHasTenYears ? 16 : 0; // 滿10年額外 2日 AL (16小時)
 
       if (tH <= phQuotaHours) {
-        // 【階段一：PH 仲有剩，AL 完全不動】
-        const remainPhH = phQuotaHours - tH;
+        const remainPhH = Math.round((phQuotaHours - tH) * 10) / 10;
         let detailTxt = (phQuotaHours === 0 && userHasTenYears) ? `2日 AL` : `${formatDaysAndHours(remainPhH)} PH`;
         let totalRemainH = remainPhH;
-
         if (userHasTenYears) {
           if (phQuotaHours > 0) detailTxt += ` ＋ 2日 AL`;
           totalRemainH += 16;
         }
-
         remainDetailEl.innerHTML = `<span style="color:#15803d;">${detailTxt}</span>`;
-        remainHoursEl.innerText = `剩餘合共 ${totalRemainH} 小時`;
+        remainHoursEl.innerText = topUpFromCurrH > 0
+          ? `剩餘 ${totalRemainH} 小時（已扣補大假 ${topUpFromCurrH}h）`
+          : `剩餘合共 ${totalRemainH} 小時`;
       } else {
-        // 【PH 用盡，扣減 AL】
-        const overPhH = tH - phQuotaHours;
+        const overPhH = Math.round((tH - phQuotaHours) * 10) / 10;
         if (userHasTenYears && overPhH <= alQuotaHours) {
-          // 【階段二：扣減 2日 AL 中】
-          const remainAlH = alQuotaHours - overPhH;
+          const remainAlH = Math.round((alQuotaHours - overPhH) * 10) / 10;
           remainDetailEl.innerHTML = `<span style="color:#b45309;">0日0小時 PH ＋ ${formatDaysAndHours(remainAlH)} AL</span>`;
           remainHoursEl.innerText = `剩餘合共 ${remainAlH} 小時`;
         } else {
-          // 【階段三：連 AL 都扣盡，透支超假】
-          const totalOver = overPhH - alQuotaHours;
+          const totalOver = Math.round((overPhH - alQuotaHours) * 10) / 10;
           remainDetailEl.innerHTML = `<span style="color:#dc2626;">⚠️ 超假透支 ${formatDaysAndHours(totalOver)}</span>`;
           remainHoursEl.innerHTML = `<span style="color:#dc2626;">透支 -${totalOver} 小時</span>`;
         }
@@ -2926,9 +3070,10 @@
 
             <!-- 重置與 PH 統計區 -->
       <div style="margin-top: 10px; padding-top: 10px;">
-        <!-- 右側紅色重置按鈕 -->
-        <div style="display:flex; justify-content:flex-end; margin-bottom: 12px;">
-          <button onclick="resetYearShiftsAndPh()" style="background:#e74c3c; color:white; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-weight:bold; box-shadow:0 2px 5px rgba(231,76,60,0.3);">
+        <!-- 左側：今年已選大假清單（W幾 + x日y月-x日y月）｜右側：紅色重置按鈕 -->
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom: 12px;">
+          <div id="selectedYearVacList" style="flex:1; min-width:170px; display:flex; flex-direction:column; gap:4px;"></div>
+          <button onclick="resetYearShiftsAndPh()" style="background:#e74c3c; color:white; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-weight:bold; box-shadow:0 2px 5px rgba(231,76,60,0.3); white-space:nowrap;">
             🔄 重置今年所有已導入更期
           </button>
         </div>
@@ -2944,7 +3089,7 @@
           <div style="background: white; border: 1.5px solid #d8b4fe; border-left: 5px solid #8e44ad; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; font-size: 0.82rem; line-height: 1.9; color: #4a1d96;">
             <div style="font-weight: bold; font-size: 0.88rem; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
               <span>💡 假期額度指引（<span id="settingYearLabel">2026</span> 年）：</span>
-              <span style="font-size: 0.72rem; color: #7e22ce; font-weight: normal;">*大假四選一，選後鎖定其餘</span>
+              <span style="font-size: 0.72rem; color: #7e22ce; font-weight: normal;">*大假三選一，選後鎖定其餘</span>
             </div>
             
             <div style="display: flex; flex-direction: column; gap: 4px; color: #374151;">
@@ -2963,14 +3108,16 @@
                 <span><b>5 個大假</b>：該年只有 <b>5.5 日</b> PH。</span>
               </label>
 
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                <input type="checkbox" class="vac-count-checkbox" value="6" onchange="onVacCheckChange(this)">
-                <span><b>6 個大假</b>：該年只有 <b>0 日</b> PH。</span>
-              </label>
+
 
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #6b21a8;">
                 <input type="checkbox" id="userTenYearCheck" onchange="onUserTenYearChange(this.checked)">
                 <span><b>年資滿 10 年</b>：享有額外 <b>2 日 AL</b> (年假)。</span>
+              </label>
+
+              <label id="carryoverPhLabel" style="display: none; align-items: flex-start; gap: 8px; cursor: pointer; color: #0f766e; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 6px; padding: 5px 7px; margin-top: 2px; line-height: 1.45;">
+                <input type="checkbox" id="carryoverPhToVacCheck" onchange="onCarryoverPhChange(this.checked)" style="margin-top: 3px;">
+                <span id="carryoverPhLabelText"><b>將上年剩餘 PH 撥落今年其中 1 個大假</b>（需 5.5 日／44 小時）</span>
               </label>
 
               <div style="display: flex; align-items: center; gap: 6px; color: #6b7280; padding-left: 2px; font-size: 0.78rem;">
@@ -2994,6 +3141,7 @@
               <div style="font-size:0.85rem; font-weight:bold; color:#7d3c98;">剩餘量</div>
               <div style="font-size:1.25rem; font-weight:bold; margin-top:4px;" id="phStatRemainDetail">--</div>
               <div style="font-size:0.8rem; color:#555; margin-top:4px;" id="phStatRemainHours">剩餘 0 小時</div>
+              <div id="phStatPrevCarryover" style="display:none; font-size:0.74rem; font-weight:bold; color:#0f766e; background:#ccfbf1; border-radius:6px; padding:3px 6px; margin-top:6px; line-height:1.35;"></div>
             </div>
           </div>
         </div>
@@ -3051,10 +3199,11 @@
       <!-- 區塊 1: 扣減 PH 時數（一左一右模式切換：直接揀時數 ／ 輸入時段 X-X） -->
       <div class="modal-section">
         <label>🏖️ 扣減 PH (公眾假期) 時數：</label>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
           <button type="button" id="btnPhModeHours" onclick="setPhInputMode('hours')" style="padding:6px 8px; border-radius:7px; border:1px solid #cbd5e1; background:#7c3aed; color:#fff; font-weight:700; font-size:0.78rem; cursor:pointer;">⏱️ 直接揀時數</button>
           <button type="button" id="btnPhModeRange" onclick="setPhInputMode('range')" style="padding:6px 8px; border-radius:7px; border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; font-weight:700; font-size:0.78rem; cursor:pointer;">🕒 輸入時段 (X-X)</button>
         </div>
+        <button type="button" id="btnFullDayPh" onclick="applyFullDayPh()" style="width:100%; margin-bottom:8px; padding:6px 10px; border-radius:7px; border:1.5px solid #9333ea; background:#f3e8ff; color:#6b21a8; font-weight:800; font-size:0.8rem; cursor:pointer;">⚡ 全日 PH</button>
         <div id="phHoursModeBox">
           <select class="select-block" id="phHourSelect">
             <option value="0">0 小時 (未請 PH)</option>
@@ -3096,9 +3245,7 @@
             <input type="text" inputmode="decimal" id="customShiftEnd" placeholder="如 3" oninput="onCustomShiftInput()" style="flex:1; min-width:0; padding:6px 8px; border:1px solid #93c5fd; border-radius:6px; font-size:0.86rem; font-weight:700; text-align:center;" />
           </div>
         </div>
-        <div style="margin-top:7px;">
-          <button type="button" style="background:#e74c3c; color:white; border:none; padding:5px 10px; border-radius:4px; font-size:0.75rem; font-weight:bold; cursor:pointer;" onclick="selectShiftFromPicker('AL')">🏖️ 設為單日 AL (大假)</button>
-        </div>
+
 
         <!-- 簡潔版借還鐘卡片（時段 X - X 自動計鐘 ＋ 按「＋ 調上調」展開多位同事） -->
         <div id="debtSection" style="display:none; background:#f0f7ff; border:1.5px solid #b6d4fe; border-radius:8px; padding:10px; margin-top:8px;">
