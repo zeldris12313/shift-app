@@ -504,7 +504,7 @@
     // 管理員預設固定週（14/12/2026 - 20/12/2026）各組真實人員順序
     const DEFAULT_ADMIN_ANCHORS = {
       absWeek: DEFAULT_BASE_ABS,
-      onLeave: ["Deng Ho Him", "So Tony", "Chan Ka Wing", "Choi Wang Chung", "Chan Ka Po", "Wong Kwan Ming"],
+      onLeave: [],
       groups: {
         groupPharm: [
           "Ho Wing Him", "Li Wai Chun", "Lam Chi Tak", "Kwong Kwing Chung",
@@ -710,6 +710,8 @@
       if (currentAbsWeek <= startAbs) return null;
       let latestLabel = null;
       for (let w = startAbs; w < currentAbsWeek; w++) {
+        const ywCheck = getYearWeekFromAbsIndex(w);
+        if (ywCheck.year < 2027) continue;
         const olList = (w === checkpointAbsWeek) ? (checkpointOnLeave || []) : [];
         const info = getLeaveStatusForPerson(name, w, olList);
         if (info && info.status === "confirmed") {
@@ -878,7 +880,7 @@
             const gAbs = (groupAbsMap[g] !== undefined) ? groupAbsMap[g] : (adminAnchors.absWeek ?? DEFAULT_BASE_ABS);
             const gOnLeave = (adminAnchors.groupOnLeave && Array.isArray(adminAnchors.groupOnLeave[g]))
               ? adminAnchors.groupOnLeave[g]
-              : (adminAnchors.onLeave || []);
+              : [];
             const adminEntry = {
               absWeek: gAbs,
               names: [...gNames],
@@ -993,7 +995,8 @@
       const tbody = document.getElementById("rotaTableBody");
       tbody.innerHTML = "";
 
-      const checkpointOnLeave = (currentViewAbsWeek === cp.absWeek) ? (cp.onLeave || []) : [];
+      const viewYWForOL = getYearWeekFromAbsIndex(currentViewAbsWeek);
+      const checkpointOnLeave = (viewYWForOL.year >= 2027 && currentViewAbsWeek === cp.absWeek) ? (cp.onLeave || []) : [];
       const awayNotes = [];
       const pastAwayNotes = [];
 
@@ -1064,8 +1067,11 @@
         });
         const allItems = [...awayNotes, ...extraOnLeave.map(x => `${x}（ON-LEAVE）`)];
         const parts = [];
+        const curYW = getYearWeekFromAbsIndex(currentViewAbsWeek);
         if (allItems.length > 0) {
           parts.push(`🏖️ <b>本週大假／離位偵測（已變色標示，推算仍照常順延）：</b><br>${allItems.join("、")}`);
+        } else if (curYW.year < 2027) {
+          parts.push(`ℹ️ 2026 年未匯入大假表（2026-27 大假表由 2027 年 W1 開始自動標示）。`);
         } else {
           parts.push(`✅ 本組本週暫無新大假離位紀錄。`);
         }
@@ -1116,7 +1122,7 @@
           if (!tbody) return;
         };
         // 直接喺 currentViewAbsWeek 寫入暫存 checkpoint 或等鎖定時提交
-        upsertCheckpoint(selectedGroup, currentViewAbsWeek, editingBufferNames, cp.onLeave, "manual");
+        upsertCheckpoint(selectedGroup, currentViewAbsWeek, editingBufferNames, cp.absWeek === currentViewAbsWeek ? cp.onLeave : [], "manual");
         renderUI();
       } else {
         isLocked = true;
@@ -1200,7 +1206,7 @@
       if (!adminAnchors.groupOnLeave) adminAnchors.groupOnLeave = {};
       adminAnchors.groupAbsWeeks[selectedGroup] = currentViewAbsWeek;
       adminAnchors.groups[selectedGroup] = currentOrder;
-      adminAnchors.groupOnLeave[selectedGroup] = [...(cp.onLeave || [])];
+      adminAnchors.groupOnLeave[selectedGroup] = (cp.absWeek === currentViewAbsWeek && currentViewAbsWeek >= 51) ? [...(cp.onLeave || [])] : [];
 
       try {
         await setDoc(doc(db, "system_meta", "swap_admin_anchors"), {
@@ -1208,7 +1214,7 @@
           updatedAt: new Date().toISOString(),
           updatedBy: currentUser ? currentUser.email : "admin"
         });
-        upsertCheckpoint(selectedGroup, currentViewAbsWeek, currentOrder, cp.onLeave, "admin");
+        upsertCheckpoint(selectedGroup, currentViewAbsWeek, currentOrder, adminAnchors.groupOnLeave[selectedGroup], "admin");
         autoSaveData();
         renderUI();
         showToast("✅ 已同步為全體固定基準！");
