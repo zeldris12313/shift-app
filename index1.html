@@ -830,7 +830,7 @@
     };
     let HK_PUBLIC_HOLIDAYS = {
       "2026-01-01": "元旦", "2026-02-17": "農曆年初一", "2026-02-18": "農曆年初二", "2026-02-19": "農曆年初三",
-      "2026-04-03": "耶穌受難節", "2026-04-04": "清明節", "2026-04-06": "復活節星期一", "2026-05-01": "勞動節",
+      "2026-04-03": "耶穌受難節", "2026-04-04": "清明節", "2026-04-06": "復活節星期一", "2026-04-07": "清明節翌日", "2026-05-01": "勞動節",
       "2026-05-25": "佛誕翌日", "2026-06-19": "端午節", "2026-07-01": "特區成立日", "2026-09-26": "中秋節翌日",
       "2026-10-01": "國慶日", "2026-10-19": "重陽節", "2026-12-25": "聖誕節", "2026-12-26": "聖誕翌日",
       "2027-01-01": "元旦", "2027-02-06": "農曆年初一", "2027-02-08": "農曆年初三", "2027-02-09": "農曆年初四",
@@ -869,6 +869,7 @@
           localStorage.setItem(CACHE_KEY, JSON.stringify(latestMap));
           if (typeof renderUnifiedCalendar === "function" && currentUser) {
             renderUnifiedCalendar();
+            if (typeof updatePhStatistics === "function") updatePhStatistics();
           }
         }
       } catch (err) {
@@ -1686,6 +1687,7 @@
 
     function renderSelectedYearVacList() {
       const box = document.getElementById("selectedYearVacList");
+      const titleEl = document.getElementById("selectedYearVacTitle");
       if (!box) return;
       const items = [];
       Array.from(vacationWeeks).sort((a, b) => a - b).forEach(absW => {
@@ -1694,12 +1696,17 @@
         const sun = new Date(info.monday);
         sun.setDate(sun.getDate() + 6);
         const fmtDM = (d) => `${d.getDate()}日${d.getMonth() + 1}月`;
-        items.push(`<div style="display:inline-flex; align-items:center; gap:4px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:6px; padding:3px 8px; font-size:0.75rem; font-weight:700; width:fit-content;">🏖️ W${info.weekNum}：${fmtDM(info.monday)}-${fmtDM(sun)}</div>`);
+        items.push(`<div style="display:flex; align-items:center; justify-content:center; gap:4px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:7px; padding:5px 6px; font-size:0.74rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🏖️ <b>W${info.weekNum}</b>：${fmtDM(info.monday)}-${fmtDM(sun)}</div>`);
       });
+      if (titleEl) {
+        titleEl.textContent = items.length > 0 ? `🏖️ ${viewCalYear}年已選大假（${items.length}週）` : `🏖️ ${viewCalYear}年已選大假`;
+      }
       if (items.length === 0) {
-        box.innerHTML = `<div style="font-size:0.74rem; color:#94a3b8; padding:4px 2px;">${viewCalYear}年暫未選擇大假週</div>`;
+        box.style.gridTemplateColumns = "1fr";
+        box.innerHTML = `<div style="font-size:0.75rem; color:#94a3b8; text-align:center; padding:2px 0;">暫未選擇 ${viewCalYear} 年大假週</div>`;
       } else {
-        box.innerHTML = `<div style="font-size:0.73rem; font-weight:800; color:#991b1b; margin-bottom:1px;">${viewCalYear}年已選大假（${items.length}週）：</div>` + items.join("");
+        box.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
+        box.innerHTML = items.join("");
       }
     }
 
@@ -2149,6 +2156,31 @@
     let userHasTenYears = localStorage.getItem("user_ten_years_seniority") === "true";
     let userYearVacationCounts = JSON.parse(localStorage.getItem("user_year_vac_counts") || "{}");
     let userCarryoverPhMap = JSON.parse(localStorage.getItem("user_year_ph_carryover") || "{}");
+    let userPhRoleMode = localStorage.getItem("user_ph_role_mode") === "pharm" ? "pharm" : "ser"; // 'ser' (16d AL) | 'pharm' (21d AL)
+
+    window.setPhRoleMode = (role) => {
+      userPhRoleMode = (role === "pharm") ? "pharm" : "ser";
+      localStorage.setItem("user_ph_role_mode", userPhRoleMode);
+      // 切回 Ser 時若原本選咗 6 個大假，自動退回預設 4 個大假
+      if (userPhRoleMode === "ser" && userYearVacationCounts[selectedSummaryYear] === 6) {
+        userYearVacationCounts[selectedSummaryYear] = 4;
+        localStorage.setItem("user_year_vac_counts", JSON.stringify(userYearVacationCounts));
+      }
+      updatePhStatistics();
+    };
+
+    function getYearHkHolidayCount(year) {
+      const prefix = `${year}-`;
+      let count = 0;
+      for (const dk of Object.keys(HK_PUBLIC_HOLIDAYS)) {
+        if (dk.startsWith(prefix)) count++;
+      }
+      return count > 0 ? count : 17; // 若未來年份尚未公布於 1823 API，暫用香港一般年份基準 17 日
+    }
+
+    function getRoleFixedAlDays(role) {
+      return (role === "pharm") ? 21 : 16;
+    }
 
     window.onCarryoverPhChange = (checked) => {
       userCarryoverPhMap[selectedSummaryYear] = !!checked;
@@ -2171,6 +2203,29 @@
         userYearVacationCounts[selectedSummaryYear] = 0; // 解勾選狀態
       }
       localStorage.setItem("user_year_vac_counts", JSON.stringify(userYearVacationCounts));
+      // 同步 Ser / Pharm 按鈕樣式與該年份公眾假期動態計算公式
+      const bSer = document.getElementById("btnPhRoleSer");
+      const bPharm = document.getElementById("btnPhRolePharm");
+      if (bSer && bPharm) {
+        bSer.style.background = userPhRoleMode === "ser" ? "#7c3aed" : "transparent";
+        bSer.style.color = userPhRoleMode === "ser" ? "#fff" : "#6b21a8";
+        bPharm.style.background = userPhRoleMode === "pharm" ? "#7c3aed" : "transparent";
+        bPharm.style.color = userPhRoleMode === "pharm" ? "#fff" : "#6b21a8";
+      }
+      const curHkPhDays = getYearHkHolidayCount(selectedSummaryYear);
+      const curAlDays = getRoleFixedAlDays(userPhRoleMode);
+      const fLine = document.getElementById("phFormulaSummaryLine");
+      if (fLine) {
+        const roleTxt = userPhRoleMode === "pharm" ? "Pharm" : "Ser";
+        fLine.innerHTML = `<b>${roleTxt}</b>：固定 <b>${curAlDays}日 AL</b> ＋ ${selectedSummaryYear}年 <b>${curHkPhDays}日公眾假期</b> ＝ 共 <b>${curAlDays + curHkPhDays}日</b>（每大假扣 5.5日）`;
+      }
+      [3, 4, 5, 6].forEach(n => {
+        const el = document.getElementById(`vacQuotaLabel${n}`);
+        if (el) el.textContent = `${computePhDaysForVacCount(selectedSummaryYear, userPhRoleMode, n)} 日`;
+      });
+      const row6 = document.getElementById("vacQuotaRow6");
+      if (row6) row6.style.display = (userPhRoleMode === "pharm") ? "flex" : "none";
+
       syncVacationCheckboxes();
       updatePhStatistics();
     };
@@ -2208,12 +2263,19 @@
       return isNeg ? `-${res}` : res;
     }
 
+    function computePhDaysForVacCount(year, role, vacCount) {
+      const phDays = getYearHkHolidayCount(year);
+      const alDays = getRoleFixedAlDays(role);
+      const totalDays = alDays + phDays;
+      return Math.max(0, Math.round((totalDays - vacCount * 5.5) * 10) / 10);
+    }
+
     function getYearPhQuotaHours(year) {
       const stored = userYearVacationCounts[year];
       const val = (stored !== undefined) ? stored : 4;
       if (val === 0) return null;
-      const days = (val === 3) ? 16.5 : (val === 4) ? 11 : (val === 5) ? 5.5 : 11;
-      return days * 8;
+      const days = computePhDaysForVacCount(year, userPhRoleMode, val);
+      return Math.round(days * 8 * 10) / 10;
     }
 
     function getYearPhUsedHours(year) {
@@ -3096,18 +3158,27 @@
 
             <!-- 重置與 PH 統計區 -->
       <div style="margin-top: 10px; padding-top: 10px;">
-        <!-- 左側：今年已選大假清單（W幾 + x日y月-x日y月）｜右側：紅色重置按鈕 -->
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom: 12px;">
-          <div id="selectedYearVacList" style="flex:1; min-width:160px; margin-left:54px; display:flex; flex-direction:column; gap:4px;"></div>
-          <button onclick="resetYearShiftsAndPh()" style="background:#e74c3c; color:white; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-weight:bold; box-shadow:0 2px 5px rgba(231,76,60,0.3); white-space:nowrap;">
-            🔄 重置今年所有已導入更期
-          </button>
+        <!-- 整齊版：頂部橫行（左標題｜右重置掣）＋ 下方滿版兩欄大假週卡片 -->
+        <div style="margin-bottom: 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom: 7px;">
+            <div id="selectedYearVacTitle" style="font-size:0.84rem; font-weight:800; color:#991b1b;">2026年已選大假</div>
+            <button onclick="resetYearShiftsAndPh()" style="background:#e74c3c; color:white; border:none; padding:6px 11px; border-radius:7px; cursor:pointer; font-size:0.75rem; font-weight:bold; box-shadow:0 2px 5px rgba(231,76,60,0.28); white-space:nowrap;">
+              🔄 重置今年所有已導入更期
+            </button>
+          </div>
+          <div id="selectedYearVacList" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; background:#fffafa; border:1px solid #fecaca; border-radius:9px; padding:8px;"></div>
         </div>
 
         <!-- 🟣 大卡片 1：歷年 PH 統計（專屬淡紫大框） -->
         <div style="background:#fdf9fe; border: 1.5px solid #d7bde2; border-radius:12px; padding:14px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(142,68,173,0.06);">
-          <div style="font-weight:bold; color:#6c3483; font-size:0.95rem; margin-bottom: 8px;">
-            📊 歷年 PH 統計（點擊年份切換）：
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom: 8px;">
+            <div style="font-weight:bold; color:#6c3483; font-size:0.95rem;">
+              📊 歷年 PH 統計：
+            </div>
+            <div style="display:inline-flex; background:#f3e8ff; border:1px solid #d8b4fe; border-radius:999px; padding:2px; gap:2px;">
+              <button type="button" id="btnPhRoleSer" onclick="setPhRoleMode('ser')" style="border:none; border-radius:999px; padding:4px 12px; font-size:0.75rem; font-weight:800; cursor:pointer; background:#7c3aed; color:#fff;">Ser</button>
+              <button type="button" id="btnPhRolePharm" onclick="setPhRoleMode('pharm')" style="border:none; border-radius:999px; padding:4px 12px; font-size:0.75rem; font-weight:800; cursor:pointer; background:transparent; color:#6b21a8;">Pharm</button>
+            </div>
           </div>
           <div class="ph-year-chips-bar" id="phYearChipsContainer" style="justify-content: flex-start; margin-bottom: 10px;"></div>
 
@@ -3119,19 +3190,26 @@
             </div>
             
             <div style="display: flex; flex-direction: column; gap: 4px; color: #374151;">
+              <div id="phFormulaSummaryLine" style="font-size:0.75rem; color:#6b21a8; background:#faf5ff; border:1px dashed #d8b4fe; border-radius:6px; padding:4px 8px; margin-bottom:3px; line-height:1.4;"></div>
+
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                 <input type="checkbox" class="vac-count-checkbox" value="3" onchange="onVacCheckChange(this)">
-                <span><b>3 個大假</b>：該年享有 <b>16.5 日</b> PH。</span>
+                <span><b>3 個大假</b>：該年享有 <b id="vacQuotaLabel3">16.5 日</b> PH。</span>
               </label>
 
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                 <input type="checkbox" class="vac-count-checkbox" value="4" onchange="onVacCheckChange(this)">
-                <span><b>4 個大假</b>：該年只有 <b>11 日</b> PH。</span>
+                <span><b>4 個大假</b>：該年只有 <b id="vacQuotaLabel4">11 日</b> PH。</span>
               </label>
 
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                 <input type="checkbox" class="vac-count-checkbox" value="5" onchange="onVacCheckChange(this)">
-                <span><b>5 個大假</b>：該年只有 <b>5.5 日</b> PH。</span>
+                <span><b>5 個大假</b>：該年只有 <b id="vacQuotaLabel5">5.5 日</b> PH。</span>
+              </label>
+
+              <label id="vacQuotaRow6" style="display: none; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" class="vac-count-checkbox" value="6" onchange="onVacCheckChange(this)">
+                <span><b>6 個大假</b>：該年只有 <b id="vacQuotaLabel6">5 日</b> PH。</span>
               </label>
 
 
