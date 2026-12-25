@@ -8,7 +8,6 @@
   <meta name="theme-color" content="#f4efe6">
   <title>實體更表模擬與調更 - 個人一體化更期系統</title>
   <link rel="manifest" href="manifest.json">
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -1467,8 +1466,18 @@
       const file = fileList[0];
 
       if (!aiWorkerUrl && typeof Tesseract === "undefined") {
-        alert("本地 OCR 辨識引擎仍在載入中，請稍等數秒再試（或請管理員設定 AI 視覺辨識網址）。");
-        return;
+        try {
+          await new Promise((resolve, reject) => {
+            const sc = document.createElement("script");
+            sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+            sc.onload = resolve;
+            sc.onerror = reject;
+            document.head.appendChild(sc);
+          });
+        } catch (e) {
+          alert("未能載入本地 OCR 引擎（需要網絡），建議請管理員設定 AI 視覺辨識網址。");
+          return;
+        }
       }
 
       ocrTargetAbsWeek = currentViewAbsWeek;
