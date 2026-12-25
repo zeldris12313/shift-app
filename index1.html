@@ -829,18 +829,22 @@
       updatePrimarySplitControlsVisibility();
     };
     let HK_PUBLIC_HOLIDAYS = {
-      "2026-01-01": "元旦", "2026-02-17": "農曆年初一", "2026-02-18": "農曆年初二", "2026-02-19": "農曆年初三",
-      "2026-04-03": "耶穌受難節", "2026-04-04": "清明節", "2026-04-06": "復活節星期一", "2026-04-07": "清明節翌日", "2026-05-01": "勞動節",
-      "2026-05-25": "佛誕翌日", "2026-06-19": "端午節", "2026-07-01": "特區成立日", "2026-09-26": "中秋節翌日",
-      "2026-10-01": "國慶日", "2026-10-19": "重陽節", "2026-12-25": "聖誕節", "2026-12-26": "聖誕翌日",
-      "2027-01-01": "元旦", "2027-02-06": "農曆年初一", "2027-02-08": "農曆年初三", "2027-02-09": "農曆年初四",
-      "2027-03-26": "耶穌受難節", "2027-03-27": "受難節翌日", "2027-03-29": "復活節星期一", "2027-04-05": "清明節",
-      "2027-05-01": "勞動節", "2027-05-13": "佛誕", "2027-06-09": "端午節", "2027-07-01": "特區成立日",
-      "2027-09-16": "中秋節翌日", "2027-10-01": "國慶日", "2027-10-08": "重陽節", "2027-12-25": "聖誕節", "2027-12-27": "聖誕翌日"
+      "2025-01-01": "一月一日", "2025-01-29": "農曆年初一", "2025-01-30": "農曆年初二", "2025-01-31": "農曆年初三",
+      "2025-04-04": "清明節", "2025-04-18": "耶穌受難節", "2025-04-19": "耶穌受難節翌日", "2025-04-21": "復活節星期一",
+      "2025-05-01": "勞動節", "2025-05-05": "佛誕", "2025-05-31": "端午節", "2025-07-01": "香港特別行政區成立紀念日",
+      "2025-10-01": "國慶日", "2025-10-07": "中秋節翌日", "2025-10-29": "重陽節", "2025-12-25": "聖誕節", "2025-12-26": "聖誕節後第一個周日",
+      "2026-01-01": "一月一日", "2026-02-17": "農曆年初一", "2026-02-18": "農曆年初二", "2026-02-19": "農曆年初三",
+      "2026-04-03": "耶穌受難節", "2026-04-04": "耶穌受難節翌日", "2026-04-06": "清明節翌日", "2026-04-07": "復活節星期一翌日",
+      "2026-05-01": "勞動節", "2026-05-25": "佛誕翌日", "2026-06-19": "端午節", "2026-07-01": "香港特別行政區成立紀念日",
+      "2026-09-26": "中秋節翌日", "2026-10-01": "國慶日", "2026-10-19": "重陽節翌日", "2026-12-25": "聖誕節", "2026-12-26": "聖誕節後第一個周日",
+      "2027-01-01": "一月一日", "2027-02-06": "農曆年初一", "2027-02-08": "農曆年初三", "2027-02-09": "農曆年初四",
+      "2027-03-26": "耶穌受難節", "2027-03-27": "耶穌受難節翌日", "2027-03-29": "復活節星期一", "2027-04-05": "清明節",
+      "2027-05-01": "勞動節", "2027-05-13": "佛誕", "2027-06-09": "端午節", "2027-07-01": "香港特別行政區成立紀念日",
+      "2027-09-16": "中秋節翌日", "2027-10-01": "國慶日", "2027-10-08": "重陽節", "2027-12-25": "聖誕節", "2027-12-27": "聖誕節後第一個周日"
     };
     // 🔄 自動從香港政府 1823 官方數據庫同步歷年紅假（含本地快取秒開）
     async function syncOfficialHkHolidays() {
-      const CACHE_KEY = "hk_official_holidays_cache";
+      const CACHE_KEY = "hk_official_holidays_cache_v2";
       // 1. 先讀取本地快取即時套用
       try {
         const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
@@ -865,8 +869,13 @@
         });
 
         if (Object.keys(latestMap).length > 0) {
+          const fetchedYears = new Set(Object.keys(latestMap).map(d => d.slice(0, 4)));
+          Object.keys(HK_PUBLIC_HOLIDAYS).forEach(d => {
+            if (fetchedYears.has(d.slice(0, 4))) delete HK_PUBLIC_HOLIDAYS[d];
+          });
           Object.assign(HK_PUBLIC_HOLIDAYS, latestMap);
           localStorage.setItem(CACHE_KEY, JSON.stringify(latestMap));
+          localStorage.setItem("hk_official_holidays_sync_at", new Date().toISOString());
           if (typeof renderUnifiedCalendar === "function" && currentUser) {
             renderUnifiedCalendar();
             if (typeof updatePhStatistics === "function") updatePhStatistics();
@@ -2203,29 +2212,6 @@
         userYearVacationCounts[selectedSummaryYear] = 0; // 解勾選狀態
       }
       localStorage.setItem("user_year_vac_counts", JSON.stringify(userYearVacationCounts));
-      // 同步 Ser / Pharm 按鈕樣式與該年份公眾假期動態計算公式
-      const bSer = document.getElementById("btnPhRoleSer");
-      const bPharm = document.getElementById("btnPhRolePharm");
-      if (bSer && bPharm) {
-        bSer.style.background = userPhRoleMode === "ser" ? "#7c3aed" : "transparent";
-        bSer.style.color = userPhRoleMode === "ser" ? "#fff" : "#6b21a8";
-        bPharm.style.background = userPhRoleMode === "pharm" ? "#7c3aed" : "transparent";
-        bPharm.style.color = userPhRoleMode === "pharm" ? "#fff" : "#6b21a8";
-      }
-      const curHkPhDays = getYearHkHolidayCount(selectedSummaryYear);
-      const curAlDays = getRoleFixedAlDays(userPhRoleMode);
-      const fLine = document.getElementById("phFormulaSummaryLine");
-      if (fLine) {
-        const roleTxt = userPhRoleMode === "pharm" ? "Pharm" : "Ser";
-        fLine.innerHTML = `<b>${roleTxt}</b>：固定 <b>${curAlDays}日 AL</b> ＋ ${selectedSummaryYear}年 <b>${curHkPhDays}日公眾假期</b> ＝ 共 <b>${curAlDays + curHkPhDays}日</b>（每大假扣 5.5日）`;
-      }
-      [3, 4, 5, 6].forEach(n => {
-        const el = document.getElementById(`vacQuotaLabel${n}`);
-        if (el) el.textContent = `${computePhDaysForVacCount(selectedSummaryYear, userPhRoleMode, n)} 日`;
-      });
-      const row6 = document.getElementById("vacQuotaRow6");
-      if (row6) row6.style.display = (userPhRoleMode === "pharm") ? "flex" : "none";
-
       syncVacationCheckboxes();
       updatePhStatistics();
     };
@@ -2293,6 +2279,29 @@
 
       const tenYearBox = document.getElementById("userTenYearCheck");
       if (tenYearBox) tenYearBox.checked = userHasTenYears;
+
+      // 同步 Ser / Pharm 按鈕樣式與該年份公眾假期動態計算公式
+      const bSer = document.getElementById("btnPhRoleSer");
+      const bPharm = document.getElementById("btnPhRolePharm");
+      if (bSer && bPharm) {
+        bSer.style.background = userPhRoleMode === "ser" ? "#7c3aed" : "transparent";
+        bSer.style.color = userPhRoleMode === "ser" ? "#fff" : "#6b21a8";
+        bPharm.style.background = userPhRoleMode === "pharm" ? "#7c3aed" : "transparent";
+        bPharm.style.color = userPhRoleMode === "pharm" ? "#fff" : "#6b21a8";
+      }
+      const curHkPhDays = getYearHkHolidayCount(selectedSummaryYear);
+      const curAlDays = getRoleFixedAlDays(userPhRoleMode);
+      const fLine = document.getElementById("phFormulaSummaryLine");
+      if (fLine) {
+        const roleTxt = userPhRoleMode === "pharm" ? "Pharm" : "Ser";
+        fLine.innerHTML = `<b>${roleTxt}</b>：固定 <b>${curAlDays}日 AL</b> ＋ ${selectedSummaryYear}年 <b>${curHkPhDays}日公眾假期</b> ＝ 共 <b>${curAlDays + curHkPhDays}日</b>（每大假扣 5.5日）`;
+      }
+      [3, 4, 5, 6].forEach(n => {
+        const el = document.getElementById(`vacQuotaLabel${n}`);
+        if (el) el.textContent = `${computePhDaysForVacCount(selectedSummaryYear, userPhRoleMode, n)} 日`;
+      });
+      const row6 = document.getElementById("vacQuotaRow6");
+      if (row6) row6.style.display = (userPhRoleMode === "pharm") ? "flex" : "none";
 
       syncVacationCheckboxes();
 
