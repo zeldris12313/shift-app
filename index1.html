@@ -925,6 +925,63 @@
         ]
       }
     };
+
+    // 🍽️ 食飯輪數 (1=食1/*, 2=食2/無*, null=半日無飯) & Duty 代號（先做 3組 試行，後續可擴充其他組）
+    const ROSTER_DUTY_META = {
+      group3: [
+        // Row 1: N, R, W, 9-5*, 9-5, 1-11*, 2-10
+        [null, null, null, { meal: 1, duty: "OPD" }, { meal: 2, duty: "e" }, { meal: 1, duty: "f" }, { meal: 2, duty: "OPD/MP" }],
+        // Row 2: W, 9-6, 8-5, 9-5, 1-10*, 1-10, W
+        [null, { meal: 2, duty: "c" }, { meal: 2, duty: "e" }, { meal: 2, duty: "e" }, { meal: 1, duty: "OPD%/MP" }, { meal: 2, duty: "OPD/MP" }, null],
+        // Row 3: 9-6, 2-10*, 1-11*, N, R, W, 9-4*
+        [{ meal: 2, duty: "a" }, { meal: 1, duty: "MP" }, { meal: 1, duty: "f" }, null, null, null, { meal: 1, duty: "a" }],
+        // Row 4: 9-4*, 9-5, 8-4*, 9-1, 8-5*, 9-5, W
+        [{ meal: 1, duty: "b (#1)" }, { meal: 2, duty: "e (#1)" }, { meal: 1, duty: "d (#1)" }, { meal: null, duty: "MP (#1)" }, { meal: 1, duty: "OPD (#1)" }, { meal: 2, duty: "e (#1)" }, null],
+        // Row 5: 1-10*, N, R, W, 8-4*, 8-5*, 9-5*
+        [{ meal: 1, duty: "f" }, null, null, null, { meal: 1, duty: "b" }, { meal: 1, duty: "d" }, { meal: 1, duty: "c (#1)" }],
+        // Row 6: 9-5, 3-11*, 3-11*, W, 8-4, 9-5, 9-1
+        [{ meal: 2, duty: "e" }, { meal: 1, duty: "OPD%/MP" }, { meal: 1, duty: "OPD/MP" }, null, { meal: 2, duty: "c" }, { meal: 2, duty: "c" }, { meal: null, duty: "MP" }],
+        // Row 7: 4-11*, 1-11*, N, R, W, 9-6, 9-5
+        [{ meal: 1, duty: "OPD/MP" }, { meal: 1, duty: "f" }, null, null, null, { meal: 2, duty: "a" }, { meal: 2, duty: "b (#2)" }],
+        // Row 8: 9-6, 8-1, 9-4*, 3-11, 1-11*, W, 8-1
+        [{ meal: 2, duty: "c" }, { meal: null, duty: "OPD" }, { meal: 1, duty: "MP(FS)" }, { meal: 2, duty: "OPD%/MP" }, { meal: 1, duty: "MP" }, null, { meal: null, duty: "OPD" }],
+        // Row 9: 8-4*, 9-6*, 10-5, 1-11*, N, R, W
+        [{ meal: 1, duty: "d" }, { meal: 1, duty: "a" }, { meal: 2, duty: "c" }, { meal: 1, duty: "f" }, null, null, null],
+        // Row 10: 2-11*, 3-10, 9-1, 9-6, 8-4*, 9-4*, W
+        [{ meal: 1, duty: "MP" }, { meal: 2, duty: "OPD/MP" }, { meal: null, duty: "OPD" }, { meal: 2, duty: "a" }, { meal: 1, duty: "d" }, { meal: 1, duty: "b" }, null],
+        // Row 11: 9-5*, 9-4, 9-6*, W, 1-11*, N, R
+        [{ meal: 1, duty: "OPD (#2)" }, { meal: 2, duty: "b" }, { meal: 1, duty: "a" }, null, { meal: 1, duty: "f" }, null, null],
+        // Row 12: W, 8-4*, 9-4*, 9-5, 9-4, 8-4*, 4-10
+        [null, { meal: 1, duty: "d (#2)" }, { meal: 1, duty: "b (#2)" }, { meal: 2, duty: "d (#2)" }, { meal: 2, duty: "MP/R (#2)" }, { meal: 1, duty: "OPD (#2)" }, { meal: 2, duty: "OPD/MP" }],
+        // Row 13: 1-10*, W, 9-4*, 9-4, 10-5, 9-1, N
+        [{ meal: 1, duty: "%/MP" }, null, { meal: 1, duty: "NW" }, { meal: 2, duty: "c" }, { meal: 2, duty: "g/%" }, { meal: null, duty: "MP" }, null],
+        // Row 14: R, W, 8-4*, 8-4*, 9-6, 1-10*, 1-11
+        [null, null, { meal: 1, duty: "OPD" }, { meal: 1, duty: "b" }, { meal: 2, duty: "a" }, { meal: 1, duty: "%/MP" }, { meal: 2, duty: "f" }]
+      ]
+    };
+
+    function getRosterDutyMeta(groupId, rowIdxZeroBased, dayIdx) {
+      const grpRows = ROSTER_DUTY_META[groupId];
+      if (!grpRows || !grpRows[rowIdxZeroBased]) return null;
+      return grpRows[rowIdxZeroBased][dayIdx] || null;
+    }
+
+    function renderDutyCapsuleHtml(meta, compact = false) {
+      if (!meta || (!meta.meal && !meta.duty)) return "";
+      const fs = compact ? "0.60rem" : "0.70rem";
+      const padL = compact ? "1px 4px" : "1px 6px";
+      const padR = compact ? "1px 4px" : "1px 6px";
+      const bd = meta.meal === 1 ? "#d97706" : (meta.meal === 2 ? "#0369a1" : "#94a3b8");
+      const mealBg = meta.meal === 1 ? "#f59e0b" : "#0284c7";
+      const leftHtml = (meta.meal === 1 || meta.meal === 2)
+        ? `<span style="background:${mealBg}; color:#fff; font-weight:800; padding:${padL}; line-height:1.2;">${meta.meal}</span>`
+        : "";
+      const rightHtml = meta.duty
+        ? `<span style="background:#f8fafc; color:#334155; font-weight:800; padding:${padR}; line-height:1.2;">${escapeHtml(meta.duty)}</span>`
+        : "";
+      return `<span style="display:inline-flex; align-items:stretch; border-radius:999px; overflow:hidden; border:1px solid ${bd}; font-size:${fs}; vertical-align:middle; white-space:nowrap; flex-shrink:0;">${leftHtml}${rightHtml}</span>`;
+    }
+
         const ALL_SHIFT_OPTIONS = [ "AL", "9-1", "8-1", "8-4", "8-5", "9-4", "9-5", "9-6", "10-5", "10-6", "1-9", "1-10", "1-11", "2-10", "2-11", "3-10", "3-11", "4-10", "4-11", "5-10", "5-11", "N (10-8)", "N (10-9)", "R", "W" ];
     
     const ANCHOR_DATE = new Date(2026, 0, 5); 
@@ -1861,6 +1918,21 @@
       }
 
       document.getElementById("modalDateTitle").innerHTML = `📅 ${dk} <span style="font-size:0.8rem; color:#70757a; font-weight:normal;">(原定: ${def||'無'})</span>`;
+      const capEl = document.getElementById("modalDutyCapsule");
+      if (capEl) {
+        let capHtml = "";
+        try {
+          const pDk = dk.split("-").map(Number);
+          const dtDk = new Date(pDk[0], pDk[1] - 1, pDk[2]);
+          const stDk = getWeekShiftState(getAbsoluteWeekIndex(dtDk));
+          if (stDk && !stDk.isVacation && !stDk.isCleared && !stDk.isPending && stDk.group && stDk.rowNum) {
+            const dIdx = (dtDk.getDay() === 0) ? 6 : dtDk.getDay() - 1;
+            const dMeta = getRosterDutyMeta(stDk.group, stDk.rowNum - 1, dIdx);
+            capHtml = renderDutyCapsuleHtml(dMeta, false);
+          }
+        } catch (e) {}
+        capEl.innerHTML = capHtml;
+      }
       const savedPhH = userPhUsage[dk] || 0;
       const savedPhR = userPhRanges[dk] || "";
       document.getElementById("phHourSelect").value = savedPhH;
@@ -2165,8 +2237,9 @@
         const shift = (roster.data[r] && roster.data[r][dayIdx]) || "";
         const alStatus = getDayColALStatus(name, targetAbs, cpOnLeave);
         const priorAL = !alStatus ? getDayColPriorAL(name, targetAbs, cp.absWeek, cp.onLeave) : null;
+        const dutyMeta = getRosterDutyMeta(dayColActiveGroup, r, dayIdx);
         const bKey = getDayColShiftBucket(shift, alStatus);
-        buckets[bKey].push({ name, shift, alStatus, priorAL });
+        buckets[bKey].push({ name, shift, alStatus, priorAL, dutyMeta });
       }
 
       const bucketMeta = [
@@ -2185,7 +2258,7 @@
         const topSep = renderedSections > 0 ? "border-top:1px dashed #cbd5e1; padding-top:7px;" : "";
         renderedSections++;
 
-        const cardsHtml = items.map(({ name, shift, alStatus, priorAL }) => {
+        const cardsHtml = items.map(({ name, shift, alStatus, priorAL, dutyMeta }) => {
           let shiftColor = "#1e293b";
           let shiftBg = "#f1f5f9";
           if (shift === "W" || shift === "R") { shiftColor = "#b91c1c"; shiftBg = "#fee2e2"; }
@@ -2202,10 +2275,11 @@
                 ? `<span style="font-size:0.60rem;background:#ffedd5;color:#c2410c;border:1px solid #fdba74;padding:0px 4px;border-radius:999px;margin-left:2px;white-space:nowrap;">已${escapeHtml(priorAL)} AL</span>`
                 : ""));
 
+          const capHtml = renderDutyCapsuleHtml(dutyMeta, true);
           return `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; background:${cardBg}; border:1px solid ${cardBd}; border-radius:7px; padding:5px 6px; min-width:0;">
-              <span style="font-size:0.74rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(name)}">${escapeHtml(getDayColShortName(name))}${alBadge}</span>
-              <span style="font-size:0.72rem; font-weight:800; color:${shiftColor}; background:${shiftBg}; padding:2px 5px; border-radius:5px; white-space:nowrap; flex-shrink:0;">${escapeHtml(shift)}</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:3px; background:${cardBg}; border:1px solid ${cardBd}; border-radius:7px; padding:5px 5px; min-width:0;">
+              <span style="font-size:0.72rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;" title="${escapeHtml(name)}">${escapeHtml(getDayColShortName(name))}${alBadge}</span>
+              <span style="display:inline-flex; align-items:center; gap:3px; flex-shrink:0;">${capHtml}<span style="font-size:0.70rem; font-weight:800; color:${shiftColor}; background:${shiftBg}; padding:2px 4px; border-radius:5px; white-space:nowrap;">${escapeHtml(shift)}</span></span>
             </div>
           `;
         }).join("");
@@ -3595,8 +3669,11 @@
   <div id="combinedModal" class="modal-overlay">
     <div class="modal-card">
       <div id="modalHolidayBanner" style="display:none; background:#fadbd8; border-left:4px solid #c0392b; padding:6px 10px; border-radius:4px; font-size:0.85rem; color:#922b21; font-weight:bold; margin-bottom:8px;"></div>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-        <h3 class="modal-title" id="modalDateTitle" style="margin:0; font-size:0.95rem;">📅 設定紀錄</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-width:0;">
+          <h3 class="modal-title" id="modalDateTitle" style="margin:0; font-size:0.92rem;">📅 設定紀錄</h3>
+          <span id="modalDutyCapsule"></span>
+        </div>
         <button type="button" onclick="openDayColleaguesModal()" style="background:#0f766e; color:#fff; border:none; border-radius:999px; padding:4px 10px; font-size:0.73rem; font-weight:800; cursor:pointer; white-space:nowrap; flex-shrink:0; box-shadow:0 1px 4px rgba(15,118,110,0.28);">👥 當日同事</button>
       </div>
       
