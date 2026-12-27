@@ -2006,13 +2006,47 @@
       }
     };
     const DAY_COL_GROUP_META = [
-      { id: "group3", label: "3組" },
-      { id: "group2", label: "2組" },
-      { id: "group4", label: "4組" },
       { id: "groupPharm", label: "Pharm" },
       { id: "groupSenior", label: "Senior" },
-      { id: "groupCell", label: "Cell" }
+      { id: "groupCell", label: "Cell" },
+      { id: "group2", label: "2組" },
+      { id: "group3", label: "3組" },
+      { id: "group4", label: "4組" }
     ];
+
+    function getDayColUserGroupForDate(dt) {
+      try {
+        const targetAbs = getAbsoluteWeekIndex(dt);
+        const st = getWeekShiftState(targetAbs);
+        if (st && st.group && ROSTERS[st.group]) return st.group;
+        if (Array.isArray(timelineAnchors) && timelineAnchors.length > 0) {
+          const active = timelineAnchors.filter(a => a.absWeek <= targetAbs).sort((a, b) => b.absWeek - a.absWeek)[0]
+            || timelineAnchors.find(a => a.manual)
+            || timelineAnchors[0];
+          if (active && active.group && ROSTERS[active.group]) return active.group;
+        }
+        const qg = document.getElementById("quickGroupSelect")?.value;
+        if (qg && ROSTERS[qg]) return qg;
+      } catch (e) {}
+      return null;
+    }
+
+    function getDayColOrderedGroups(dt) {
+      const ownGrp = getDayColUserGroupForDate(dt);
+      if (!ownGrp) return DAY_COL_GROUP_META;
+      const ownItem = DAY_COL_GROUP_META.find(g => g.id === ownGrp);
+      if (!ownItem) return DAY_COL_GROUP_META;
+      return [ownItem, ...DAY_COL_GROUP_META.filter(g => g.id !== ownGrp)];
+    }
+
+    function getDayColShiftBucket(shift, alStatus) {
+      if (alStatus === "AL") return "AL";
+      const s = String(shift || "").trim();
+      if (s === "W" || s === "R") return "W";
+      if (s.startsWith("N")) return "N";
+      if (/^[1-6]-/.test(s)) return "P";
+      return "A";
+    }
     let dayColAdminAnchors = JSON.parse(JSON.stringify(DAY_COL_DEFAULT_ANCHORS));
     let dayColUserCheckpoints = {};
     let dayColActiveGroup = "group3";
@@ -2082,10 +2116,11 @@
         titleEl.textContent = `👥 ${parts[2]}/${parts[1]}/${parts[0]}（${wkLabels[dt.getDay()]}）同事更期`;
       }
 
-      // Render group tabs
+      // 依 Pharm → Senior → Cell → 2組 → 3組 → 4組 排序；若當日自己屬於某組，將該組置頂第一
+      const orderedGroups = getDayColOrderedGroups(dt);
       const tabsEl = document.getElementById("dayColleaguesGroupTabs");
       if (tabsEl) {
-        tabsEl.innerHTML = DAY_COL_GROUP_META.map(g => {
+        tabsEl.innerHTML = orderedGroups.map(g => {
           const active = (g.id === dayColActiveGroup);
           return `<button type="button" onclick="selectDayColleaguesGroup('${g.id}')" style="padding:5px 2px; border-radius:7px; border:1px solid ${active ? '#0f766e' : '#cbd5e1'}; background:${active ? '#0f766e' : '#f8fafc'}; color:${active ? '#fff' : '#334155'}; font-size:0.72rem; font-weight:800; cursor:pointer; white-space:nowrap;">${g.label}</button>`;
         }).join("");
@@ -2102,29 +2137,60 @@
       const weekDiff = targetAbs - cp.absWeek;
       const total = roster.totalRows;
 
-      let html = "";
+      // 僅在此彈窗按 A → P → N → W/R (→ AL) 分層歸類，不影響 swap.html 原始順序
+      const buckets = { A: [], P: [], N: [], W: [], AL: [] };
       for (let r = 0; r < total; r++) {
         const targetIdx = ((r - (weekDiff % total)) + total) % total;
         const name = cp.names[targetIdx] || `第${r + 1}行`;
         const shift = (roster.data[r] && roster.data[r][dayIdx]) || "";
         const alStatus = getDayColALStatus(name, targetAbs);
+        const bKey = getDayColShiftBucket(shift, alStatus);
+        buckets[bKey].push({ name, shift, alStatus });
+      }
 
-        let shiftColor = "#1e293b";
-        let shiftBg = "#f1f5f9";
-        if (shift === "W" || shift === "R") { shiftColor = "#b91c1c"; shiftBg = "#fee2e2"; }
-        else if (shift.startsWith("N")) { shiftColor = "#6d28d9"; shiftBg = "#ede9fe"; }
-        else if (/^[1-5]-/.test(shift)) { shiftColor = "#1d4ed8"; shiftBg = "#dbeafe"; }
+      const bucketMeta = [
+        { key: "A",  label: "A 更",   color: "#0f766e", bg: "#f0fdfa", bd: "#99f6e4" },
+        { key: "P",  label: "P 更",   color: "#1d4ed8", bg: "#eff6ff", bd: "#bfdbfe" },
+        { key: "N",  label: "N 更",   color: "#6d28d9", bg: "#f5f3ff", bd: "#ddd6fe" },
+        { key: "W",  label: "W / R",  color: "#b91c1c", bg: "#fef2f2", bd: "#fecaca" },
+        { key: "AL", label: "🏖️ AL", color: "#7c3aed", bg: "#faf5ff", bd: "#c4b5fd" }
+      ];
 
-        const cardBg = alStatus === "AL" ? "#faf5ff" : (alStatus === "待抽" ? "#fffbeb" : "#fff");
-        const cardBd = alStatus === "AL" ? "#c4b5fd" : (alStatus === "待抽" ? "#fcd34d" : "#e2e8f0");
-        const alBadge = alStatus === "AL"
-          ? `<span style="font-size:0.62rem;background:#7c3aed;color:#fff;padding:1px 4px;border-radius:999px;margin-left:2px;">AL</span>`
-          : (alStatus === "待抽" ? `<span style="font-size:0.62rem;background:#fef3c7;color:#b45309;padding:1px 4px;border-radius:999px;margin-left:2px;">待抽</span>` : "");
+      let html = "";
+      let renderedSections = 0;
+      for (const bm of bucketMeta) {
+        const items = buckets[bm.key];
+        if (!items || items.length === 0) continue;
+        const topSep = renderedSections > 0 ? "border-top:1px dashed #cbd5e1; padding-top:7px;" : "";
+        renderedSections++;
+
+        const cardsHtml = items.map(({ name, shift, alStatus }) => {
+          let shiftColor = "#1e293b";
+          let shiftBg = "#f1f5f9";
+          if (shift === "W" || shift === "R") { shiftColor = "#b91c1c"; shiftBg = "#fee2e2"; }
+          else if (shift.startsWith("N")) { shiftColor = "#6d28d9"; shiftBg = "#ede9fe"; }
+          else if (/^[1-6]-/.test(shift)) { shiftColor = "#1d4ed8"; shiftBg = "#dbeafe"; }
+
+          const cardBg = alStatus === "AL" ? "#faf5ff" : (alStatus === "待抽" ? "#fffbeb" : "#fff");
+          const cardBd = alStatus === "AL" ? "#c4b5fd" : (alStatus === "待抽" ? "#fcd34d" : "#e2e8f0");
+          const alBadge = alStatus === "AL"
+            ? `<span style="font-size:0.62rem;background:#7c3aed;color:#fff;padding:1px 4px;border-radius:999px;margin-left:2px;">AL</span>`
+            : (alStatus === "待抽" ? `<span style="font-size:0.62rem;background:#fef3c7;color:#b45309;padding:1px 4px;border-radius:999px;margin-left:2px;">待抽</span>` : "");
+
+          return `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; background:${cardBg}; border:1px solid ${cardBd}; border-radius:7px; padding:5px 6px; min-width:0;">
+              <span style="font-size:0.74rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(name)}">${escapeHtml(getDayColShortName(name))}${alBadge}</span>
+              <span style="font-size:0.72rem; font-weight:800; color:${shiftColor}; background:${shiftBg}; padding:2px 5px; border-radius:5px; white-space:nowrap; flex-shrink:0;">${escapeHtml(shift)}</span>
+            </div>
+          `;
+        }).join("");
 
         html += `
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; background:${cardBg}; border:1px solid ${cardBd}; border-radius:7px; padding:5px 6px; min-width:0;">
-            <span style="font-size:0.74rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(name)}">${escapeHtml(getDayColShortName(name))}${alBadge}</span>
-            <span style="font-size:0.72rem; font-weight:800; color:${shiftColor}; background:${shiftBg}; padding:2px 5px; border-radius:5px; white-space:nowrap; flex-shrink:0;">${escapeHtml(shift)}</span>
+          <div style="${topSep}">
+            <div style="display:flex; align-items:center; gap:6px; margin-bottom:5px;">
+              <span style="font-size:0.71rem; font-weight:800; color:${bm.color}; background:${bm.bg}; border:1px solid ${bm.bd}; padding:1px 7px; border-radius:999px;">${bm.label}（${items.length}）</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">${cardsHtml}</div>
           </div>
         `;
       }
@@ -2146,6 +2212,13 @@
 
     window.openDayColleaguesModal = async () => {
       loadDayColCaches();
+      if (activeModalDateKey) {
+        const p = activeModalDateKey.split("-").map(Number);
+        const dt = new Date(p[0], p[1] - 1, p[2]);
+        const ownGrp = getDayColUserGroupForDate(dt);
+        if (ownGrp && ROSTERS[ownGrp]) dayColActiveGroup = ownGrp;
+        else if (!ROSTERS[dayColActiveGroup]) dayColActiveGroup = "groupPharm";
+      }
       const modal = document.getElementById("dayColleaguesModal");
       if (!modal) return;
       // 先即時渲染本地緩存（0.01秒秒開）
@@ -3799,7 +3872,7 @@
         <button type="button" onclick="closeDayColleaguesModal()" style="background:#e2e8f0; color:#334155; border:none; border-radius:6px; padding:4px 9px; font-weight:700; font-size:0.76rem; cursor:pointer;">關閉</button>
       </div>
       <div id="dayColleaguesGroupTabs" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:4px; margin-bottom:9px;"></div>
-      <div id="dayColleaguesList" style="display:grid; grid-template-columns:1fr 1fr; gap:5px;"></div>
+      <div id="dayColleaguesList" style="display:flex; flex-direction:column; gap:7px;"></div>
       <div id="dayColleaguesMeta" style="margin-top:8px; font-size:0.71rem; color:#64748b; text-align:center;"></div>
     </div>
   </div>
