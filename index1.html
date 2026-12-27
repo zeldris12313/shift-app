@@ -2072,7 +2072,8 @@
       const gAbs = (dayColAdminAnchors.groupAbsWeeks && dayColAdminAnchors.groupAbsWeeks[grp] !== undefined)
         ? dayColAdminAnchors.groupAbsWeeks[grp]
         : (dayColAdminAnchors.absWeek ?? DAY_COL_DEFAULT_BASE_ABS);
-      const adminEntry = { absWeek: gAbs, names: gNames, source: "admin" };
+      const gOnLeave = (dayColAdminAnchors.groupOnLeave && Array.isArray(dayColAdminAnchors.groupOnLeave[grp])) ? dayColAdminAnchors.groupOnLeave[grp] : [];
+      const adminEntry = { absWeek: gAbs, names: gNames, onLeave: gOnLeave, source: "admin" };
       const merged = userList.filter(cp => cp && cp.source !== "admin" && cp.absWeek !== gAbs);
       merged.push(adminEntry);
       merged.sort((a, b) => a.absWeek - b.absWeek);
@@ -2089,11 +2090,14 @@
       return parts[0] + " " + parts.slice(1).map(p => p[0].toUpperCase()).join(" ");
     }
 
-    function getDayColALStatus(name, targetAbs) {
-      if (!dayColLeaveData || !Array.isArray(dayColLeaveData.sections)) return null;
+    function getDayColALStatus(name, targetAbs, checkpointOnLeave) {
       const wInfo = getWeekInfoFromAbsIndex(targetAbs);
       if (wInfo.year < 2027) return null;
       const low = String(name || "").trim().toLowerCase();
+      if (Array.isArray(checkpointOnLeave) && checkpointOnLeave.some(x => String(x || "").trim().toLowerCase() === low)) {
+        return "AL";
+      }
+      if (!dayColLeaveData || !Array.isArray(dayColLeaveData.sections)) return null;
       for (const sec of dayColLeaveData.sections) {
         for (const m of (sec.members || [])) {
           if (String(m.name || "").trim().toLowerCase() === low) {
@@ -2103,6 +2107,21 @@
         }
       }
       return null;
+    }
+
+    function getDayColPriorAL(name, targetAbs, checkpointAbs, checkpointOnLeave) {
+      if (targetAbs <= checkpointAbs) return null;
+      let latestLabel = null;
+      for (let w = checkpointAbs; w < targetAbs; w++) {
+        const wInfo = getWeekInfoFromAbsIndex(w);
+        if (wInfo.year < 2027) continue;
+        const ol = (w === checkpointAbs) ? (checkpointOnLeave || []) : [];
+        const st = getDayColALStatus(name, w, ol);
+        if (st === "AL") {
+          latestLabel = `W${wInfo.weekNum}`;
+        }
+      }
+      return latestLabel;
     }
 
     function renderDayColleaguesModalContent() {
@@ -2138,14 +2157,16 @@
       const total = roster.totalRows;
 
       // 僅在此彈窗按 A → P → N → W/R (→ AL) 分層歸類，不影響 swap.html 原始順序
+      const cpOnLeave = (targetAbs === cp.absWeek && Array.isArray(cp.onLeave)) ? cp.onLeave : [];
       const buckets = { A: [], P: [], N: [], W: [], AL: [] };
       for (let r = 0; r < total; r++) {
         const targetIdx = ((r - (weekDiff % total)) + total) % total;
         const name = cp.names[targetIdx] || `第${r + 1}行`;
         const shift = (roster.data[r] && roster.data[r][dayIdx]) || "";
-        const alStatus = getDayColALStatus(name, targetAbs);
+        const alStatus = getDayColALStatus(name, targetAbs, cpOnLeave);
+        const priorAL = !alStatus ? getDayColPriorAL(name, targetAbs, cp.absWeek, cp.onLeave) : null;
         const bKey = getDayColShiftBucket(shift, alStatus);
-        buckets[bKey].push({ name, shift, alStatus });
+        buckets[bKey].push({ name, shift, alStatus, priorAL });
       }
 
       const bucketMeta = [
@@ -2164,18 +2185,22 @@
         const topSep = renderedSections > 0 ? "border-top:1px dashed #cbd5e1; padding-top:7px;" : "";
         renderedSections++;
 
-        const cardsHtml = items.map(({ name, shift, alStatus }) => {
+        const cardsHtml = items.map(({ name, shift, alStatus, priorAL }) => {
           let shiftColor = "#1e293b";
           let shiftBg = "#f1f5f9";
           if (shift === "W" || shift === "R") { shiftColor = "#b91c1c"; shiftBg = "#fee2e2"; }
           else if (shift.startsWith("N")) { shiftColor = "#6d28d9"; shiftBg = "#ede9fe"; }
           else if (/^[1-6]-/.test(shift)) { shiftColor = "#1d4ed8"; shiftBg = "#dbeafe"; }
 
-          const cardBg = alStatus === "AL" ? "#faf5ff" : (alStatus === "待抽" ? "#fffbeb" : "#fff");
-          const cardBd = alStatus === "AL" ? "#c4b5fd" : (alStatus === "待抽" ? "#fcd34d" : "#e2e8f0");
+          const cardBg = alStatus === "AL" ? "#faf5ff" : (alStatus === "待抽" ? "#fffbeb" : (priorAL ? "#fff7ed" : "#fff"));
+          const cardBd = alStatus === "AL" ? "#c4b5fd" : (alStatus === "待抽" ? "#fcd34d" : (priorAL ? "#fdba74" : "#e2e8f0"));
           const alBadge = alStatus === "AL"
             ? `<span style="font-size:0.62rem;background:#7c3aed;color:#fff;padding:1px 4px;border-radius:999px;margin-left:2px;">AL</span>`
-            : (alStatus === "待抽" ? `<span style="font-size:0.62rem;background:#fef3c7;color:#b45309;padding:1px 4px;border-radius:999px;margin-left:2px;">待抽</span>` : "");
+            : (alStatus === "待抽"
+              ? `<span style="font-size:0.62rem;background:#fef3c7;color:#b45309;padding:1px 4px;border-radius:999px;margin-left:2px;">待抽</span>`
+              : (priorAL
+                ? `<span style="font-size:0.60rem;background:#ffedd5;color:#c2410c;border:1px solid #fdba74;padding:0px 4px;border-radius:999px;margin-left:2px;white-space:nowrap;">已${escapeHtml(priorAL)} AL</span>`
+                : ""));
 
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; background:${cardBg}; border:1px solid ${cardBd}; border-radius:7px; padding:5px 6px; min-width:0;">
