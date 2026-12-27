@@ -1992,6 +1992,200 @@
       const cmCard = cm.querySelector(".modal-card");
       if (cmCard) { cmCard.scrollTop = 0; requestAnimationFrame(() => { cmCard.scrollTop = 0; }); }
     };
+    // ================= 👥 當日同事更期速查（實時連動 swap.html + 大假表） =================
+    const DAY_COL_DEFAULT_BASE_ABS = getAbsoluteWeekIndex(new Date(2026, 11, 14));
+    const DAY_COL_DEFAULT_ANCHORS = {
+      absWeek: DAY_COL_DEFAULT_BASE_ABS,
+      groups: {
+        groupPharm: ["Ho Wing Him", "Li Wai Chun", "Lam Chi Tak", "Kwong Kwing Chung", "Tam Weng Heng", "Lam Tsz Yin", "Tou Wai Kio", "Yeong Chung Yan", "Jiang Yizhen", "Ho Chun Man", "Lee Hau Yin", "Kei Hoi Wing", "Wong Chun", "Ng Ka Wing"],
+        groupSenior: ["Leung Po Kuen", "Chan Pui Shan", "So Man Wai", "Lam Sze Wan", "Tam Wai Kin", "Au Lai Ping"],
+        groupCell: ["Fong Pik Lin", "Wu Yuen Ni", "Ngan Lai Shan", "Ip Ka Chun", "Lee Chi Sik", "Chang Chung Man"],
+        group3: ["Yuen Mei I", "Mak Ho Ka", "Ching Chui Yee", "Ku Ki Yiu", "Tam Yuen Kam", "Leung Wing Yee", "Kwong Wai Yuen", "Chan Ka Him", "Lai Ming Yan", "Wong Shun Shing", "Chum Chiu Tung", "Ng Sze Hoi", "Mak Siu Hong", "Chan Sin Man"],
+        group2: ["Kwong Wai Nam", "Chow Yuen Man", "Cheng Mun Yin", "So Wai Ling", "Lai Tsz", "Cheung Yuk Yee", "Che Wai Ip", "Wong Ka Yan", "Yeung Chi Shing", "Yip Ka Sin", "Cheng Hiu Chui", "Lau Yip Shing"],
+        group4: ["Choi Ming Yeung", "Ching Wing Han", "Law Chi Hong", "Yeung Tsz Wing", "Chu Tsun Kai"]
+      }
+    };
+    const DAY_COL_GROUP_META = [
+      { id: "group3", label: "3組" },
+      { id: "group2", label: "2組" },
+      { id: "group4", label: "4組" },
+      { id: "groupPharm", label: "Pharm" },
+      { id: "groupSenior", label: "Senior" },
+      { id: "groupCell", label: "Cell" }
+    ];
+    let dayColAdminAnchors = JSON.parse(JSON.stringify(DAY_COL_DEFAULT_ANCHORS));
+    let dayColUserCheckpoints = {};
+    let dayColActiveGroup = "group3";
+    let dayColLeaveData = null;
+
+    function loadDayColCaches() {
+      try {
+        const localSwap = JSON.parse(localStorage.getItem("swap_rota_data_v2") || "null");
+        if (localSwap) {
+          if (localSwap.selectedGroup && ROSTERS[localSwap.selectedGroup]) dayColActiveGroup = localSwap.selectedGroup;
+          if (localSwap.groupCheckpoints) dayColUserCheckpoints = localSwap.groupCheckpoints;
+        }
+      } catch (e) {}
+      try {
+        const ltRaw = JSON.parse(localStorage.getItem("annual_leave_2026_27_final_r2") || "null");
+        if (ltRaw && Array.isArray(ltRaw.sections)) dayColLeaveData = ltRaw;
+      } catch (e) {}
+    }
+
+    function getDayColActiveCheckpoint(grp, targetAbs) {
+      const userList = Array.isArray(dayColUserCheckpoints[grp]) ? dayColUserCheckpoints[grp] : [];
+      const gNames = (dayColAdminAnchors.groups && dayColAdminAnchors.groups[grp]) || DAY_COL_DEFAULT_ANCHORS.groups[grp] || [];
+      const gAbs = (dayColAdminAnchors.groupAbsWeeks && dayColAdminAnchors.groupAbsWeeks[grp] !== undefined)
+        ? dayColAdminAnchors.groupAbsWeeks[grp]
+        : (dayColAdminAnchors.absWeek ?? DAY_COL_DEFAULT_BASE_ABS);
+      const adminEntry = { absWeek: gAbs, names: gNames, source: "admin" };
+      const merged = userList.filter(cp => cp && cp.source !== "admin" && cp.absWeek !== gAbs);
+      merged.push(adminEntry);
+      merged.sort((a, b) => a.absWeek - b.absWeek);
+      let chosen = merged[0];
+      for (const cp of merged) {
+        if (cp.absWeek <= targetAbs) chosen = cp;
+      }
+      return chosen;
+    }
+
+    function getDayColShortName(name) {
+      const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+      if (parts.length <= 1) return parts[0] || "";
+      return parts[0] + " " + parts.slice(1).map(p => p[0].toUpperCase()).join(" ");
+    }
+
+    function getDayColALStatus(name, targetAbs) {
+      if (!dayColLeaveData || !Array.isArray(dayColLeaveData.sections)) return null;
+      const wInfo = getWeekInfoFromAbsIndex(targetAbs);
+      if (wInfo.year < 2027) return null;
+      const low = String(name || "").trim().toLowerCase();
+      for (const sec of dayColLeaveData.sections) {
+        for (const m of (sec.members || [])) {
+          if (String(m.name || "").trim().toLowerCase() === low) {
+            if ((m.must || []).includes(wInfo.weekNum) || (m.ticks || []).includes(wInfo.weekNum)) return "AL";
+            if ((m.pending || []).includes(wInfo.weekNum)) return "待抽";
+          }
+        }
+      }
+      return null;
+    }
+
+    function renderDayColleaguesModalContent() {
+      const dk = activeModalDateKey;
+      if (!dk) return;
+      const parts = dk.split("-").map(Number);
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      const wkLabels = ["日", "一", "二", "三", "四", "五", "六"];
+      const titleEl = document.getElementById("dayColleaguesTitle");
+      if (titleEl) {
+        titleEl.textContent = `👥 ${parts[2]}/${parts[1]}/${parts[0]}（${wkLabels[dt.getDay()]}）同事更期`;
+      }
+
+      // Render group tabs
+      const tabsEl = document.getElementById("dayColleaguesGroupTabs");
+      if (tabsEl) {
+        tabsEl.innerHTML = DAY_COL_GROUP_META.map(g => {
+          const active = (g.id === dayColActiveGroup);
+          return `<button type="button" onclick="selectDayColleaguesGroup('${g.id}')" style="padding:5px 2px; border-radius:7px; border:1px solid ${active ? '#0f766e' : '#cbd5e1'}; background:${active ? '#0f766e' : '#f8fafc'}; color:${active ? '#fff' : '#334155'}; font-size:0.72rem; font-weight:800; cursor:pointer; white-space:nowrap;">${g.label}</button>`;
+        }).join("");
+      }
+
+      const roster = ROSTERS[dayColActiveGroup];
+      const listEl = document.getElementById("dayColleaguesList");
+      const metaEl = document.getElementById("dayColleaguesMeta");
+      if (!roster || !listEl) return;
+
+      const targetAbs = getAbsoluteWeekIndex(dt);
+      const dayIdx = (dt.getDay() === 0) ? 6 : dt.getDay() - 1;
+      const cp = getDayColActiveCheckpoint(dayColActiveGroup, targetAbs);
+      const weekDiff = targetAbs - cp.absWeek;
+      const total = roster.totalRows;
+
+      let html = "";
+      for (let r = 0; r < total; r++) {
+        const targetIdx = ((r - (weekDiff % total)) + total) % total;
+        const name = cp.names[targetIdx] || `第${r + 1}行`;
+        const shift = (roster.data[r] && roster.data[r][dayIdx]) || "";
+        const alStatus = getDayColALStatus(name, targetAbs);
+
+        let shiftColor = "#1e293b";
+        let shiftBg = "#f1f5f9";
+        if (shift === "W" || shift === "R") { shiftColor = "#b91c1c"; shiftBg = "#fee2e2"; }
+        else if (shift.startsWith("N")) { shiftColor = "#6d28d9"; shiftBg = "#ede9fe"; }
+        else if (/^[1-5]-/.test(shift)) { shiftColor = "#1d4ed8"; shiftBg = "#dbeafe"; }
+
+        const cardBg = alStatus === "AL" ? "#faf5ff" : (alStatus === "待抽" ? "#fffbeb" : "#fff");
+        const cardBd = alStatus === "AL" ? "#c4b5fd" : (alStatus === "待抽" ? "#fcd34d" : "#e2e8f0");
+        const alBadge = alStatus === "AL"
+          ? `<span style="font-size:0.62rem;background:#7c3aed;color:#fff;padding:1px 4px;border-radius:999px;margin-left:2px;">AL</span>`
+          : (alStatus === "待抽" ? `<span style="font-size:0.62rem;background:#fef3c7;color:#b45309;padding:1px 4px;border-radius:999px;margin-left:2px;">待抽</span>` : "");
+
+        html += `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; background:${cardBg}; border:1px solid ${cardBd}; border-radius:7px; padding:5px 6px; min-width:0;">
+            <span style="font-size:0.74rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(name)}">${escapeHtml(getDayColShortName(name))}${alBadge}</span>
+            <span style="font-size:0.72rem; font-weight:800; color:${shiftColor}; background:${shiftBg}; padding:2px 5px; border-radius:5px; white-space:nowrap; flex-shrink:0;">${escapeHtml(shift)}</span>
+          </div>
+        `;
+      }
+      listEl.innerHTML = html;
+
+      if (metaEl) {
+        const ts = dayColAdminAnchors.updatedAt ? new Date(dayColAdminAnchors.updatedAt) : null;
+        const tsStr = (ts && !Number.isNaN(ts.getTime()))
+          ? `${String(ts.getDate()).padStart(2, "0")}/${String(ts.getMonth() + 1).padStart(2, "0")}/${ts.getFullYear()} ${String(ts.getHours()).padStart(2, "0")}:${String(ts.getMinutes()).padStart(2, "0")}`
+          : "預設基準";
+        metaEl.textContent = `同步自「實體更表與調更」｜更新：${tsStr}`;
+      }
+    }
+
+    window.selectDayColleaguesGroup = (grp) => {
+      dayColActiveGroup = grp;
+      renderDayColleaguesModalContent();
+    };
+
+    window.openDayColleaguesModal = async () => {
+      loadDayColCaches();
+      const modal = document.getElementById("dayColleaguesModal");
+      if (!modal) return;
+      // 先即時渲染本地緩存（0.01秒秒開）
+      renderDayColleaguesModalContent();
+      modal.style.display = "flex";
+      const card = modal.querySelector(".modal-card");
+      if (card) { card.scrollTop = 0; }
+
+      // 再於背景拉取最新雲端管理員基準、個人微調與大假表，有更新即時刷新
+      try {
+        const [aSnap, uSnap, ltSnap] = await Promise.all([
+          getDoc(doc(db, "system_meta", "swap_admin_anchors")).catch(() => null),
+          currentUser ? getDoc(doc(db, "users", currentUser.uid, "swap_config", "main")).catch(() => null) : Promise.resolve(null),
+          getDoc(doc(db, "system_meta", "annual_leave_2026_27_final_r2")).catch(() => null)
+        ]);
+        let changed = false;
+        if (aSnap && aSnap.exists() && aSnap.data()?.groups) {
+          dayColAdminAnchors = aSnap.data();
+          changed = true;
+        }
+        if (uSnap && uSnap.exists() && uSnap.data()?.groupCheckpoints) {
+          dayColUserCheckpoints = uSnap.data().groupCheckpoints;
+          changed = true;
+        }
+        if (ltSnap && ltSnap.exists() && Array.isArray(ltSnap.data()?.sections)) {
+          dayColLeaveData = ltSnap.data();
+          try { localStorage.setItem("annual_leave_2026_27_final_r2", JSON.stringify(dayColLeaveData)); } catch (e) {}
+          changed = true;
+        }
+        if (changed && modal.style.display === "flex") {
+          renderDayColleaguesModalContent();
+        }
+      } catch (e) {}
+    };
+
+    window.closeDayColleaguesModal = () => {
+      const modal = document.getElementById("dayColleaguesModal");
+      if (modal) modal.style.display = "none";
+    };
+
     window.closeCombinedModal = () => document.getElementById("combinedModal").style.display="none";
 
     window.saveCombinedData = async () => {
@@ -3303,7 +3497,10 @@
   <div id="combinedModal" class="modal-overlay">
     <div class="modal-card">
       <div id="modalHolidayBanner" style="display:none; background:#fadbd8; border-left:4px solid #c0392b; padding:6px 10px; border-radius:4px; font-size:0.85rem; color:#922b21; font-weight:bold; margin-bottom:8px;"></div>
-      <h3 class="modal-title" id="modalDateTitle">📅 設定紀錄</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <h3 class="modal-title" id="modalDateTitle" style="margin:0; font-size:0.95rem;">📅 設定紀錄</h3>
+        <button type="button" onclick="openDayColleaguesModal()" style="background:#0f766e; color:#fff; border:none; border-radius:999px; padding:4px 10px; font-size:0.73rem; font-weight:800; cursor:pointer; white-space:nowrap; flex-shrink:0; box-shadow:0 1px 4px rgba(15,118,110,0.28);">👥 當日同事</button>
+      </div>
       
       <!-- 區塊 1: 扣減 PH 時數（一左一右模式切換：直接揀時數 ／ 輸入時段 X-X） -->
       <div class="modal-section">
@@ -3592,6 +3789,20 @@
   </div>
 
 
+
+
+  <!-- 👥 當日同事更期速查彈窗（實時連動 swap.html，可切換組別） -->
+  <div id="dayColleaguesModal" class="modal-overlay" style="z-index: 10004;" onclick="if(event.target===this) closeDayColleaguesModal()">
+    <div class="modal-card" style="max-width: 400px; max-height: 82vh; overflow-y: auto; padding: 13px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <h3 id="dayColleaguesTitle" style="margin:0; font-size:0.94rem; color:#0f766e;">👥 當日同事更期</h3>
+        <button type="button" onclick="closeDayColleaguesModal()" style="background:#e2e8f0; color:#334155; border:none; border-radius:6px; padding:4px 9px; font-weight:700; font-size:0.76rem; cursor:pointer;">關閉</button>
+      </div>
+      <div id="dayColleaguesGroupTabs" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:4px; margin-bottom:9px;"></div>
+      <div id="dayColleaguesList" style="display:grid; grid-template-columns:1fr 1fr; gap:5px;"></div>
+      <div id="dayColleaguesMeta" style="margin-top:8px; font-size:0.71rem; color:#64748b; text-align:center;"></div>
+    </div>
+  </div>
 
   <!-- 🔄 永遠置頂的班次選擇視窗（避免 iOS 原生 select 滾走頂部選項） -->
   <div id="shiftPickerModal" class="modal-overlay" style="z-index: 10003;" onclick="if(event.target===this) closeShiftPickerModal()">
