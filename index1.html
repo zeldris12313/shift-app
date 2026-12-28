@@ -2210,7 +2210,7 @@
     function getDayColShiftBucket(shift, alStatus) {
       if (alStatus === "AL") return "AL";
       const s = String(shift || "").trim();
-      if (s === "W" || s === "R") return "W";
+      if (s === "W" || s === "R" || /\(W\)/i.test(s)) return "W";
       if (s.startsWith("N")) return "N";
       if (/^[1-6]-/.test(s)) return "P";
       return "A";
@@ -2353,6 +2353,12 @@
         const low = String(nm || "").trim().toLowerCase();
         return Array.isArray(wkPhMap[low]) && wkPhMap[low].includes(dayIdx);
       };
+      const getPhLabelOnDay = (nm) => {
+        if (!wkWJ || !wkWJ.phLabels) return "PH";
+        const low = String(nm || "").trim().toLowerCase();
+        const lbl = wkWJ.phLabels[low] && wkWJ.phLabels[low][String(dayIdx)];
+        return (typeof lbl === "string" && lbl.trim()) ? lbl.trim() : "PH";
+      };
       const getWjShiftOv = (nm) => {
         if (!wkWJ || !wkWJ.shiftOverrides) return null;
         const low = String(nm || "").trim().toLowerCase();
@@ -2456,7 +2462,7 @@
             ? `<span style="font-size:0.58rem;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;padding:0px 3px;border-radius:4px;margin-left:2px;">浮</span>`
             : "";
           const phBadge = isPH
-            ? `<span style="font-size:0.58rem;background:#dc2626;color:#fff;padding:0px 4px;border-radius:999px;margin-left:2px;font-weight:800;">PH</span>`
+            ? `<span style="font-size:0.58rem;background:#dc2626;color:#fff;padding:0px 4px;border-radius:999px;margin-left:2px;font-weight:800;">${escapeHtml(getPhLabelOnDay(name))}</span>`
             : "";
           const alBadge = alStatus === "AL"
             ? `<span style="font-size:0.62rem;background:#7c3aed;color:#fff;padding:1px 4px;border-radius:999px;margin-left:2px;">AL</span>`
