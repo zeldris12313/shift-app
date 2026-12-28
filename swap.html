@@ -137,8 +137,8 @@
       font-family: "Times New Roman", Times, serif;
     }
     .rota-table {
-      width: 618px;
-      min-width: 618px;
+      width: 652px;
+      min-width: 652px;
       table-layout: fixed;
       border-collapse: collapse;
       font-size: 0.76rem;
@@ -168,9 +168,9 @@
       white-space: nowrap;
       padding-left: 7px !important;
       padding-right: 6px !important;
-      width: 128px;
-      min-width: 128px;
-      max-width: 128px;
+      width: 162px;
+      min-width: 162px;
+      max-width: 162px;
       background: #fdfbf6;
       color: #0f172a;
       position: sticky;
@@ -1388,9 +1388,35 @@
         });
       }
 
-      // 更新大假表偵測摘要
+      // 更新大假表偵測摘要（同時掃描大假表本組全部成員，即使已從實更名單移走一樣照顯示）
       const alBox = document.getElementById("alSummaryBox");
       if (alBox) {
+        const curYWCheck = getYearWeekFromAbsIndex(currentViewAbsWeek);
+        if (curYWCheck.year >= 2027 && leaveTableData && Array.isArray(leaveTableData.sections)) {
+          const grpToSecTitle = {
+            groupPharm: "Pharm",
+            groupSenior: "Senior",
+            groupCell: "Cell",
+            group2: "2組",
+            group3: "3組",
+            group4: "4組"
+          };
+          const targetSecTitle = grpToSecTitle[selectedGroup];
+          const secObj = leaveTableData.sections.find(s => String(s.title || "").trim() === targetSecTitle);
+          if (secObj && Array.isArray(secObj.members)) {
+            for (const m of secObj.members) {
+              const nm = String(m && m.name ? m.name : "").trim();
+              if (!nm) continue;
+              const alreadyListed = awayNotes.some(a => a.toLowerCase().startsWith(nm.toLowerCase() + "（"));
+              if (alreadyListed) continue;
+              const isConf = (Array.isArray(m.must) && m.must.includes(curYWCheck.weekNum))
+                || (Array.isArray(m.ticks) && m.ticks.includes(curYWCheck.weekNum));
+              const isPend = Array.isArray(m.pending) && m.pending.includes(curYWCheck.weekNum);
+              if (isConf) awayNotes.push(`${nm}（W${curYWCheck.weekNum} 大假）`);
+              else if (isPend) awayNotes.push(`${nm}（W${curYWCheck.weekNum} 待抽）`);
+            }
+          }
+        }
         const extraOnLeave = checkpointOnLeave.filter(ol => {
           const oc = resolveCanonicalName(ol) || ol;
           return !awayNotes.some(a => a.toLowerCase().includes(oc.toLowerCase()));
