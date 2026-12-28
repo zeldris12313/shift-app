@@ -1108,7 +1108,7 @@
           try { localStorage.setItem(FLOAT_PH_CACHE_KEY, JSON.stringify(floatPhData)); } catch (e) {}
         }
         try {
-          const wjRes = await fetch("./weekly_rota_data.json", { cache: "no-cache" });
+          const wjRes = await fetch("./weekly_rota_data.json?t=" + Date.now(), { cache: "no-store" });
           if (wjRes.ok) {
             const wj = await wjRes.json();
             if (wj && wj.weeks) {
@@ -2648,7 +2648,34 @@
         alert("掃描 PH 失敗：" + (err.message || err));
       }
     };
-  </script>
+  
+    let lastWeeklyAutoCheckTs = 0;
+    async function refreshWeeklyRotaSilently() {
+      const nowTs = Date.now();
+      if (nowTs - lastWeeklyAutoCheckTs < 15000) return;
+      lastWeeklyAutoCheckTs = nowTs;
+      try {
+        const res = await fetch("./weekly_rota_data.json?t=" + nowTs, { cache: "no-store" });
+        if (!res.ok) return;
+        const wj = await res.json();
+        if (wj && wj.weeks && wj.updatedAt && wj.updatedAt !== weeklyRotaJson.updatedAt) {
+          weeklyRotaJson = wj;
+          try { localStorage.setItem(WEEKLY_ROTA_CACHE_KEY, JSON.stringify(wj)); } catch (e) {}
+          applyWeeklyRotaJsonToState();
+          try {
+            localStorage.setItem("swap_rota_data_v2", JSON.stringify({
+              isLocked, selectedGroup, mySelfCanonicalName, groupCheckpoints
+            }));
+          } catch (e) {}
+          renderUI();
+        }
+      } catch (e) {}
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") refreshWeeklyRotaSilently();
+    });
+    window.addEventListener("focus", () => refreshWeeklyRotaSilently());
+</script>
 </head>
 <body>
   <div class="container">
