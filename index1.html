@@ -2554,7 +2554,7 @@
           changed = true;
         }
         try {
-          const wjRes = await fetch("./weekly_rota_data.json", { cache: "no-cache" });
+          const wjRes = await fetch("./weekly_rota_data.json?t=" + Date.now(), { cache: "no-store" });
           if (wjRes.ok) {
             const wj = await wjRes.json();
             if (wj && wj.weeks) {
