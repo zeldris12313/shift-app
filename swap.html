@@ -823,7 +823,7 @@
           for (const gKey of Object.keys(ROSTERS)) {
             if (Array.isArray(wd.groups[gKey]) && wd.groups[gKey].length === ROSTERS[gKey].totalRows) {
               ensureGroupCheckpoints(gKey);
-              upsertCheckpoint(gKey, w, wd.groups[gKey], wd.onLeave || [], "weekly_json");
+              upsertCheckpoint(gKey, w, wd.groups[gKey], (wd.groupOnLeave && wd.groupOnLeave[gKey]) || wd.onLeave || [], "weekly_json");
             }
           }
         }
