@@ -1236,11 +1236,24 @@
       const wkBadge = (yw.year >= 2027) ? `（${yw.year}年 W${yw.weekNum}）` : "";
       document.getElementById("rotaDateTitle").innerText = `${formatDateDMY(currentMon)} - ${formatDateDMY(sunDate)} ${wkBadge}`;
 
-      // 顯示管理員上次更新時間與提醒按鈕狀態
+      // 顯示管理員上次更新時間、最新已更新週期範圍（例如 11/1-17/1）與提醒按鈕狀態
       const cpInfoText = document.getElementById("adminUpdatedTimeText");
       if (cpInfoText) {
-        const hasCustom = groupCheckpoints[selectedGroup].length > 1 && cp.source !== "admin";
-        cpInfoText.innerHTML = `🕒 管理員更新時間：<b>${formatAdminUpdatedTime(adminAnchors.updatedAt)}</b>` +
+        const hasCustom = groupCheckpoints[selectedGroup].length > 1 && cp.source !== "admin" && cp.source !== "weekly_json";
+        let latestWkShort = "";
+        if (weeklyRotaJson && weeklyRotaJson.weeks) {
+          const wNums = Object.keys(weeklyRotaJson.weeks).map(Number).filter(n => !Number.isNaN(n));
+          if (wNums.length > 0) {
+            const maxW = Math.max(...wNums);
+            const monD = getMondayOfWeek(maxW);
+            const sunD = new Date(monD); sunD.setDate(monD.getDate() + 6);
+            latestWkShort = `${monD.getDate()}/${monD.getMonth() + 1}-${sunD.getDate()}/${sunD.getMonth() + 1}`;
+          }
+        }
+        const updTimeStr = formatAdminUpdatedTime(adminAnchors.updatedAt);
+        cpInfoText.innerHTML = (latestWkShort
+          ? `🕒 已更新至 <b>${latestWkShort}</b> <span style="color:#64748b;font-weight:600;">(${updTimeStr})</span>`
+          : `🕒 管理員更新時間：<b>${updTimeStr}</b>`) +
           (hasCustom ? ` <button type="button" onclick="deleteActiveCheckpoint()" style="margin-left:5px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 5px;font-size:0.68rem;font-weight:700;cursor:pointer;">撤銷自訂</button>` : "");
       }
       const remBtn = document.getElementById("btnRemindAdmin");
