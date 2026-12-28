@@ -187,6 +187,7 @@
     /* 更期顏色 */
     .shift-w { color: #dc2626; font-weight: 800; }
     .shift-p { color: #2563eb; font-weight: 700; }
+    .shift-red { color: #dc2626 !important; font-weight: 800; }
     .shift-n { color: #7c3aed; font-weight: 800; }
     .col-highlight {
       background-color: #fef08a !important;
@@ -813,10 +814,7 @@
           for (const gKey of Object.keys(ROSTERS)) {
             if (Array.isArray(wd.groups[gKey]) && wd.groups[gKey].length === ROSTERS[gKey].totalRows) {
               ensureGroupCheckpoints(gKey);
-              const existsAdmin = (groupCheckpoints[gKey] || []).some(cp => cp.absWeek === w && cp.source === "admin");
-              if (!existsAdmin) {
-                upsertCheckpoint(gKey, w, wd.groups[gKey], wd.onLeave || [], "weekly_json");
-              }
+              upsertCheckpoint(gKey, w, wd.groups[gKey], wd.onLeave || [], "weekly_json");
             }
           }
         }
@@ -941,12 +939,15 @@
     }
 
     function getColleaguePhDays(absW, name) {
-      const wk = (floatPhData && floatPhData.weeks && floatPhData.weeks[String(absW)]) || null;
-      if (!wk || !wk.ph) return [];
       const canon = (resolveCanonicalName(name) || String(name || "")).trim().toLowerCase();
       if (!canon) return [];
-      const arr = wk.ph[canon];
-      return Array.isArray(arr) ? arr : [];
+      const wkFP = (floatPhData && floatPhData.weeks && floatPhData.weeks[String(absW)]) || null;
+      const wkWJ = (weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(absW)]) || null;
+      const fromFP = (wkFP && wkFP.ph && Array.isArray(wkFP.ph[canon])) ? wkFP.ph[canon] : null;
+      const fromWJ = (wkWJ && wkWJ.ph && Array.isArray(wkWJ.ph[canon])) ? wkWJ.ph[canon] : null;
+      if (fromFP && fromFP.length > 0) return fromFP;
+      if (fromWJ && fromWJ.length > 0) return fromWJ;
+      return [];
     }
 
     async function saveFloatPhToCloud() {
@@ -1333,7 +1334,8 @@
           const ovShift = isUndetected ? null : getWeeklyShiftOverride(currentViewAbsWeek, effectiveName, d);
           const shift = ovShift || shiftRow[d];
           let shiftClass = "";
-          if (shift === "W") shiftClass = "shift-w";
+          if (ovShift) shiftClass = "shift-red";
+          else if (shift === "W") shiftClass = "shift-w";
           else if (/^[1-5]-/.test(shift)) shiftClass = "shift-p";
           else if (shift && shift.startsWith("N")) shiftClass = "shift-n";
 
@@ -1578,7 +1580,8 @@
         });
         swapUpdateReqMap = curMap;
         hasRemindedAdmin = true;
-        renderUI();
+        applyWeeklyRotaJsonToState();
+      renderUI();
         alert("已經通知管理員更新");
       } catch (e) {
         alert("通知失敗：" + (e.message || "請稍後再試"));
