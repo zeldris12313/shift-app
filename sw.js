@@ -10,6 +10,7 @@ const CORE_ASSETS = [
   "./calc.html",
   "./dinner.html",
   "./swap.html",
+  "./weekly_rota_data.json",
   "./leave_table.html",
   "./manifest.json",
   "./icon.png"
