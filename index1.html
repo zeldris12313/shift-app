@@ -2220,6 +2220,7 @@
     let dayColActiveGroup = "group3";
     let dayColLeaveData = null;
     let dayColFloatPhData = { weeks: {} };
+    let dayColWeeklyRotaJson = { updatedAt: "", weeks: {} };
 
     function loadDayColCaches() {
       try {
@@ -2237,6 +2238,10 @@
         const fpRaw = JSON.parse(localStorage.getItem("swap_float_ph_v1") || "null");
         if (fpRaw && fpRaw.weeks) dayColFloatPhData = fpRaw;
       } catch (e) {}
+      try {
+        const wjRaw = JSON.parse(localStorage.getItem("weekly_rota_data_v1") || "null");
+        if (wjRaw && wjRaw.weeks) dayColWeeklyRotaJson = wjRaw;
+      } catch (e) {}
     }
 
     function getDayColActiveCheckpoint(grp, targetAbs) {
@@ -2248,6 +2253,16 @@
       const gOnLeave = (dayColAdminAnchors.groupOnLeave && Array.isArray(dayColAdminAnchors.groupOnLeave[grp])) ? dayColAdminAnchors.groupOnLeave[grp] : [];
       const adminEntry = { absWeek: gAbs, names: gNames, onLeave: gOnLeave, source: "admin" };
       const merged = userList.filter(cp => cp && cp.source !== "admin" && cp.absWeek !== gAbs);
+      if (dayColWeeklyRotaJson && dayColWeeklyRotaJson.weeks) {
+        for (const [wkStr, wd] of Object.entries(dayColWeeklyRotaJson.weeks)) {
+          const wNum = Number(wkStr);
+          if (!Number.isNaN(wNum) && wd && wd.groups && Array.isArray(wd.groups[grp]) && wd.groups[grp].length === (ROSTERS[grp]?.totalRows || 0)) {
+            if (wNum !== gAbs && !merged.some(cp => cp.absWeek === wNum)) {
+              merged.push({ absWeek: wNum, names: wd.groups[grp], onLeave: wd.onLeave || [], source: "weekly_json" });
+            }
+          }
+        }
+      }
       merged.push(adminEntry);
       merged.sort((a, b) => a.absWeek - b.absWeek);
       let chosen = merged[0];
@@ -2332,17 +2347,24 @@
       // 僅在此彈窗按 A → P → N → W/R (→ AL) 分層歸類，不影響 swap.html 原始順序
       const cpOnLeave = (targetAbs === cp.absWeek && Array.isArray(cp.onLeave)) ? cp.onLeave : [];
       const wkFP = (dayColFloatPhData && dayColFloatPhData.weeks && dayColFloatPhData.weeks[String(targetAbs)]) || null;
-      const wkPhMap = (wkFP && wkFP.ph) || {};
+      const wkWJ = (dayColWeeklyRotaJson && dayColWeeklyRotaJson.weeks && dayColWeeklyRotaJson.weeks[String(targetAbs)]) || null;
+      const wkPhMap = { ...((wkWJ && wkWJ.ph) || {}), ...((wkFP && wkFP.ph) || {}) };
       const hasPhOnDay = (nm) => {
         const low = String(nm || "").trim().toLowerCase();
         return Array.isArray(wkPhMap[low]) && wkPhMap[low].includes(dayIdx);
+      };
+      const getWjShiftOv = (nm) => {
+        if (!wkWJ || !wkWJ.shiftOverrides) return null;
+        const low = String(nm || "").trim().toLowerCase();
+        const ov = wkWJ.shiftOverrides[low] && wkWJ.shiftOverrides[low][String(dayIdx)];
+        return (typeof ov === "string" && ov.trim()) ? ov.trim() : null;
       };
 
       const buckets = { A: [], P: [], N: [], W: [], AL: [] };
       for (let r = 0; r < total; r++) {
         const targetIdx = ((r - (weekDiff % total)) + total) % total;
         const name = cp.names[targetIdx] || `第${r + 1}行`;
-        const shift = (roster.data[r] && roster.data[r][dayIdx]) || "";
+        const shift = getWjShiftOv(name) || (roster.data[r] && roster.data[r][dayIdx]) || "";
         const alStatus = getDayColALStatus(name, targetAbs, cpOnLeave);
         const priorAL = !alStatus ? getDayColPriorAL(name, targetAbs, cp.absWeek, cp.onLeave) : null;
         const dutyMeta = getRosterDutyMeta(dayColActiveGroup, r, dayIdx);
@@ -2355,7 +2377,25 @@
       const effFpList = (() => {
         const poolKey = (dayColActiveGroup === "groupPharm") ? "floatPharm" : "floatSer";
         const removedKey = (dayColActiveGroup === "groupPharm") ? "removedFloatPharm" : "removedFloatSer";
-        const weeksObj = (dayColFloatPhData && dayColFloatPhData.weeks) || {};
+        const fpWeeks = (dayColFloatPhData && dayColFloatPhData.weeks) || {};
+        const wjWeeks = (dayColWeeklyRotaJson && dayColWeeklyRotaJson.weeks) || {};
+        const allWKeys = new Set([...Object.keys(wjWeeks), ...Object.keys(fpWeeks)]);
+        const weeksObj = {};
+        for (const wkK of allWKeys) {
+          const a = wjWeeks[wkK] || {};
+          const b = fpWeeks[wkK] || {};
+          const mergedPool = [...(Array.isArray(a[poolKey]) ? a[poolKey] : [])];
+          for (const item of (Array.isArray(b[poolKey]) ? b[poolKey] : [])) {
+            const low = String(item?.name || "").trim().toLowerCase();
+            const idxExist = mergedPool.findIndex(x => String(x?.name || "").trim().toLowerCase() === low);
+            if (idxExist >= 0) mergedPool[idxExist] = item;
+            else mergedPool.push(item);
+          }
+          weeksObj[wkK] = {
+            [poolKey]: mergedPool,
+            [removedKey]: Array.isArray(b[removedKey]) ? b[removedKey] : []
+          };
+        }
         const sortedWeeks = Object.keys(weeksObj).map(Number).filter(w => !Number.isNaN(w) && w <= targetAbs).sort((a, b) => a - b);
         const map = new Map();
         for (const w of sortedWeeks) {
@@ -2504,6 +2544,17 @@
           try { localStorage.setItem("swap_float_ph_v1", JSON.stringify(dayColFloatPhData)); } catch (e) {}
           changed = true;
         }
+        try {
+          const wjRes = await fetch("./weekly_rota_data.json", { cache: "no-cache" });
+          if (wjRes.ok) {
+            const wj = await wjRes.json();
+            if (wj && wj.weeks) {
+              dayColWeeklyRotaJson = wj;
+              try { localStorage.setItem("weekly_rota_data_v1", JSON.stringify(wj)); } catch (e) {}
+              changed = true;
+            }
+          }
+        } catch (e) {}
         if (changed && modal.style.display === "flex") {
           renderDayColleaguesModalContent();
         }
