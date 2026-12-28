@@ -2088,64 +2088,34 @@
     // =========================================================
     // 📌 管理員功能：獨立本週浮位（Pharm / Ser 共用）+ 手動加 PH + AI 掃描 PH
     // =========================================================
-    function buildGroupedColleagueOptionsHtml(mode) {
-      // 按組別分組，每組內依英文字母 A → Z 排序
-      const used = new Set();
-      const takeUniqueSorted = (arr) => {
-        const out = [];
-        for (const raw of (arr || [])) {
-          const nm = String(raw || "").trim();
-          if (!nm) continue;
-          const low = nm.toLowerCase();
-          if (!used.has(low)) {
-            used.add(low);
-            out.push(nm);
-          }
-        }
-        return out.sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-      };
+    // 與大假表完全一致的 6 組分組（每組內依 A → Z 排序，無需手打或下拉選單）
+    const AL_DEFAULT_SECTIONS = [
+      { id: "groupPharm",  title: "Pharm",  members: ["Deng Ho Him", "Ho Chun Man", "Ho Wing Him", "Jiang Yizhen", "Kei Hoi Wing", "Kwong Kwing Chung", "Lam Chi Tak", "Lam Tsz Yin", "Lee Hau Yin", "Li Wai Chun", "Luk Siu Hung", "Ng Ka Wing", "So Tony", "Tam Weng Heng", "Tou Wai Kio", "Wong Chun", "Yeong Chung Yan", "Yuen Ho Ching"] },
+      { id: "groupSenior", title: "Senior", members: ["Au Lai Ping", "Chan Pui Shan", "Ip Fong Fong", "Lam Sze Wan", "Leung Po Kuen", "So Man Wai", "Tam Wai Kin", "Wong Ying Fai"] },
+      { id: "groupCell",   title: "Cell",   members: ["Cheng Hiu Chui", "Cheung Yuk Yee", "Ching Chui Yee", "Choi Wang Chung", "Fong Pik Lin", "Ip Ka Chun", "Lai Tsz", "Lau Yip Shing", "Ngan Lai Shan", "Wu Yuen Ni", "Yeung Chi Shing", "Yip Ka Sin"] },
+      { id: "group2",      title: "2組",    members: ["Chang Chung Man", "Che Wai Ip", "Cheng Mun Yin", "Ching Wing Han", "Chow Yuen Man", "Kwong Wai Nam", "So Wai Ling", "Wong Ka Yan", "Wong Shun Shing"] },
+      { id: "group3",      title: "3組",    members: ["Chan Ka Him", "Chan Ka Po", "Chan Ka Wing", "Chan Sin Man", "Chum Chiu Tung", "Ku Ki Yiu", "Kwong Wai Yuen", "Lai Ming Yan", "Lee Chi Sik", "Leung Wing Yee", "Mak Ho Ka", "Mak Siu Hong", "Ng Sze Hoi", "Tam Yuen Kam", "Wong Kwan Ming", "Yuen Mei I"] },
+      { id: "group4",      title: "4組",    members: ["Choi Ming Yeung", "Chu Tsun Kai", "Law Chi Hong", "Yeung Tsz Wing"] }
+    ];
+    let phSelectedColleague = "";
 
-      const grpNames = (gId) => {
-        try {
-          const cp = getActiveCheckpoint(gId, currentViewAbsWeek);
-          const fromCp = (cp && Array.isArray(cp.names)) ? cp.names : [];
-          const fromDef = (DEFAULT_ADMIN_ANCHORS.groups && DEFAULT_ADMIN_ANCHORS.groups[gId]) || [];
-          return [...fromCp, ...fromDef];
-        } catch (e) {
-          return (DEFAULT_ADMIN_ANCHORS.groups && DEFAULT_ADMIN_ANCHORS.groups[gId]) || [];
-        }
-      };
-
-      const allSections = [
-        { id: "groupPharm",  label: "Pharm 組",  names: [...grpNames("groupPharm"), ...PHARM_SET] },
-        { id: "groupSenior", label: "Senior 組", names: [...grpNames("groupSenior"), ...SENIOR_SET] },
-        { id: "groupCell",   label: "Cell 組",   names: grpNames("groupCell") },
-        { id: "group2",      label: "2 組",      names: grpNames("group2") },
-        { id: "group3",      label: "3 組",      names: grpNames("group3") },
-        { id: "group4",      label: "4 組",      names: grpNames("group4") }
-      ];
-
-      let ordered = [...allSections];
-      if (mode === "float_pharm") {
-        ordered = [allSections[0], ...allSections.slice(1)];
-      } else if (mode === "float_ser") {
-        ordered = [...allSections.slice(1), allSections[0]];
-      } else if (mode === "ph") {
-        const cur = allSections.find(s => s.id === selectedGroup);
-        if (cur) ordered = [cur, ...allSections.filter(s => s.id !== selectedGroup)];
+    function getLeaveTableGroupedSections() {
+      const titleToId = { "Pharm": "groupPharm", "Senior": "groupSenior", "Cell": "groupCell", "2組": "group2", "3組": "group3", "4組": "group4" };
+      if (leaveTableData && Array.isArray(leaveTableData.sections) && leaveTableData.sections.length > 0) {
+        return leaveTableData.sections.map(sec => {
+          const title = String(sec.title || "").trim();
+          const names = (sec.members || [])
+            .map(m => String(m && m.name ? m.name : "").trim())
+            .filter(Boolean)
+            .sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+          return { id: titleToId[title] || title, title, members: names };
+        });
       }
-
-      let html = `<option value="">-- 按組別揀同事 (A-Z) --</option>`;
-      for (const sec of ordered) {
-        const list = takeUniqueSorted(sec.names);
-        if (list.length === 0) continue;
-        html += `<optgroup label="${sec.label}">${list.map(n => `<option value="${n}">${n}</option>`).join("")}</optgroup>`;
-      }
-      const others = takeUniqueSorted(KNOWN_COLLEAGUES);
-      if (others.length > 0) {
-        html += `<optgroup label="其他同事">${others.map(n => `<option value="${n}">${n}</option>`).join("")}</optgroup>`;
-      }
-      return html;
+      return AL_DEFAULT_SECTIONS.map(sec => ({
+        id: sec.id,
+        title: sec.title,
+        members: [...sec.members].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }))
+      }));
     }
 
     window.openFloatManageModal = () => {
@@ -2183,20 +2153,37 @@
         tSer.style.color = floatModalTab === "ser" ? "#fff" : "#334155";
       }
 
-      const sel = document.getElementById("floatColleagueSelect");
-      if (sel) {
-        const prev = sel.value;
-        sel.innerHTML = buildGroupedColleagueOptionsHtml(floatModalTab === "pharm" ? "float_pharm" : "float_ser");
-        if (prev) sel.value = prev;
-      }
-
       const poolKey = floatModalTab === "pharm" ? "floatPharm" : "floatSer";
       const list = getEffectiveFloatList(poolKey, currentViewAbsWeek);
+      const activeSet = new Set(list.map(x => String(x.name || "").trim().toLowerCase()));
+
+      // 直接一字排開各組別人名按鈕（跟大假表分組 + A-Z 排序）
+      const pickerBox = document.getElementById("floatNamePickerGrid");
+      if (pickerBox) {
+        const allSecs = getLeaveTableGroupedSections();
+        const showSecs = (floatModalTab === "pharm")
+          ? allSecs.filter(s => s.id === "groupPharm")
+          : allSecs.filter(s => s.id !== "groupPharm");
+        pickerBox.innerHTML = showSecs.map(sec => {
+          const chips = sec.members.map(nm => {
+            const isAdded = activeSet.has(nm.toLowerCase());
+            const safeNm = nm.replace(/'/g, "\'");
+            return `<button type="button" onclick="quickAddFloatByName('${safeNm}')" style="padding:4px 7px; border-radius:999px; border:1px solid ${isAdded ? '#0284c7' : '#cbd5e1'}; background:${isAdded ? '#0284c7' : '#fff'}; color:${isAdded ? '#fff' : '#1e293b'}; font-size:0.71rem; font-weight:700; cursor:pointer; white-space:nowrap;">${isAdded ? '✓ ' : ''}${nm}</button>`;
+          }).join("");
+          return `
+            <div style="margin-bottom:7px;">
+              <div style="font-size:0.70rem; font-weight:800; color:#0369a1; margin-bottom:4px;">${sec.title}（${sec.members.length}）</div>
+              <div style="display:flex; flex-wrap:wrap; gap:4px;">${chips}</div>
+            </div>
+          `;
+        }).join("");
+      }
+
       const box = document.getElementById("floatListContainer");
       if (!box) return;
 
       if (list.length === 0) {
-        box.innerHTML = `<div style="text-align:center; padding:14px; color:#64748b; font-size:0.8rem; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">本週暫無${floatModalTab === "pharm" ? " Pharm " : " Ser 共用"}浮位（前台唔會顯示）</div>`;
+        box.innerHTML = `<div style="text-align:center; padding:12px; color:#64748b; font-size:0.78rem; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">本週暫無${floatModalTab === "pharm" ? " Pharm " : " Ser 共用"}浮位（前台唔會顯示）</div>`;
         return;
       }
 
@@ -2258,30 +2245,24 @@
       return entry;
     }
 
-    window.addFloatPerson = async () => {
+    window.quickAddFloatByName = async (name) => {
       if (!isAdmin) return;
-      const sel = document.getElementById("floatColleagueSelect");
-      const custom = document.getElementById("floatCustomName");
-      const rawName = (custom && custom.value.trim()) || (sel && sel.value.trim()) || "";
-      if (!rawName) { showToast("請先揀同事或輸入人名"); return; }
-      const canon = resolveCanonicalName(rawName) || rawName;
+      const canon = resolveCanonicalName(name) || String(name || "").trim();
+      if (!canon) return;
       const poolKey = floatModalTab === "pharm" ? "floatPharm" : "floatSer";
       const removedKey = floatModalTab === "pharm" ? "removedFloatPharm" : "removedFloatSer";
-
       const effList = getEffectiveFloatList(poolKey, currentViewAbsWeek);
       if (effList.some(x => (x.name || "").toLowerCase() === canon.toLowerCase())) {
-        showToast("呢位同事已經喺本週浮位名單入面");
+        await window.removeFloatPersonByName(canon);
         return;
       }
       const wk = getWeekFloatPh(currentViewAbsWeek);
       wk[removedKey] = (wk[removedKey] || []).filter(x => String(x || "").toLowerCase() !== canon.toLowerCase());
       wk[poolKey].push({ id: "fp_" + Date.now(), name: canon, shifts: [...FLOAT_DEFAULT_SHIFTS], locked: false });
-      if (sel) sel.value = "";
-      if (custom) custom.value = "";
       renderFloatManageModal();
       renderUI();
       await saveFloatPhToCloud();
-      showToast(`✅ 已新增 ${canon} 到${floatModalTab === "pharm" ? " Pharm " : " Ser 共用"}浮位`);
+      showToast(`✅ 已加入 ${canon} 到${floatModalTab === "pharm" ? " Pharm " : " Ser 共用"}浮位`);
     };
 
     window.toggleFloatLockByName = async (name) => {
@@ -2325,9 +2306,10 @@
       showToast(`已由本週起移除浮位：${name}`);
     };
 
-    // ---- 手動加 PH ----
+    // ---- 手動加 PH（一字排開大假表分組按鈕，即點即存）----
     window.openPhManageModal = () => {
       if (!isAdmin) return;
+      phSelectedColleague = "";
       const modal = document.getElementById("phManageModal");
       if (!modal) return;
       renderPhManageModal();
@@ -2339,6 +2321,29 @@
       if (modal) modal.style.display = "none";
     };
 
+    window.selectPhColleagueChip = (name) => {
+      phSelectedColleague = name;
+      renderPhManageModal();
+    };
+
+    window.togglePhDayForSelected = async (dayIdx) => {
+      if (!isAdmin) return;
+      if (!phSelectedColleague) { showToast("請先喺上面點選一位同事"); return; }
+      const canon = (resolveCanonicalName(phSelectedColleague) || phSelectedColleague).trim();
+      const key = canon.toLowerCase();
+      const wk = getWeekFloatPh(currentViewAbsWeek);
+      const cur = Array.isArray(wk.ph[key]) ? [...wk.ph[key]] : [];
+      const pos = cur.indexOf(dayIdx);
+      if (pos >= 0) cur.splice(pos, 1);
+      else cur.push(dayIdx);
+      cur.sort((a, b) => a - b);
+      if (cur.length === 0) delete wk.ph[key];
+      else wk.ph[key] = cur;
+      renderPhManageModal();
+      renderUI();
+      await saveFloatPhToCloud();
+    };
+
     function renderPhManageModal() {
       const titleEl = document.getElementById("phModalWeekLabel");
       const yw = getYearWeekFromAbsIndex(currentViewAbsWeek);
@@ -2346,19 +2351,59 @@
         titleEl.textContent = `${getWeekRangeLabel(currentViewAbsWeek)}（${yw.year} W${yw.weekNum}）`;
       }
 
-      const sel = document.getElementById("phColleagueSelect");
-      if (sel) {
-        const prev = sel.value;
-        sel.innerHTML = buildGroupedColleagueOptionsHtml("ph");
-        if (prev) sel.value = prev;
+      const wk = getWeekFloatPh(currentViewAbsWeek);
+      const phMap = wk.ph || {};
+
+      // 一字排開大假表 6 組（目前瀏覽組別排最頂，每組 A-Z）
+      const pickerBox = document.getElementById("phNamePickerGrid");
+      if (pickerBox) {
+        const allSecs = getLeaveTableGroupedSections();
+        const curSec = allSecs.find(s => s.id === selectedGroup);
+        const ordered = curSec ? [curSec, ...allSecs.filter(s => s.id !== selectedGroup)] : allSecs;
+        pickerBox.innerHTML = ordered.map(sec => {
+          const chips = sec.members.map(nm => {
+            const low = nm.toLowerCase();
+            const hasPh = Array.isArray(phMap[low]) && phMap[low].length > 0;
+            const isSel = phSelectedColleague && phSelectedColleague.toLowerCase() === low;
+            const safeNm = nm.replace(/'/g, "\'");
+            const bg = isSel ? "#dc2626" : (hasPh ? "#fee2e2" : "#fff");
+            const color = isSel ? "#fff" : (hasPh ? "#b91c1c" : "#1e293b");
+            const bd = isSel ? "#dc2626" : (hasPh ? "#f87171" : "#cbd5e1");
+            return `<button type="button" onclick="selectPhColleagueChip('${safeNm}')" style="padding:4px 7px; border-radius:999px; border:1px solid ${bd}; background:${bg}; color:${color}; font-size:0.71rem; font-weight:700; cursor:pointer; white-space:nowrap;">${nm}${hasPh ? ' ●' : ''}</button>`;
+          }).join("");
+          return `
+            <div style="margin-bottom:7px;">
+              <div style="font-size:0.70rem; font-weight:800; color:#b91c1c; margin-bottom:4px;">${sec.title}（${sec.members.length}）</div>
+              <div style="display:flex; flex-wrap:wrap; gap:4px;">${chips}</div>
+            </div>
+          `;
+        }).join("");
       }
 
-      const wk = getWeekFloatPh(currentViewAbsWeek);
+      // 星期一至日即時切換按鈕
+      const dayPanel = document.getElementById("phDayTogglePanel");
+      if (dayPanel) {
+        if (!phSelectedColleague) {
+          dayPanel.innerHTML = `<div style="text-align:center; font-size:0.76rem; color:#991b1b; padding:6px 0;">👆 請先點選上面任何一位同事，再揀 PH 日子</div>`;
+        } else {
+          const dayLabels = ["一", "二", "三", "四", "五", "六", "日"];
+          const curDays = getColleaguePhDays(currentViewAbsWeek, phSelectedColleague);
+          const btns = dayLabels.map((dl, dIdx) => {
+            const on = curDays.includes(dIdx);
+            return `<button type="button" onclick="togglePhDayForSelected(${dIdx})" style="padding:7px 2px; border-radius:7px; border:1px solid ${on ? '#dc2626' : '#fca5a5'}; background:${on ? '#dc2626' : '#fff'}; color:${on ? '#fff' : '#991b1b'}; font-size:0.76rem; font-weight:800; cursor:pointer;">${dl}</button>`;
+          }).join("");
+          dayPanel.innerHTML = `
+            <div style="font-size:0.78rem; font-weight:800; color:#991b1b; margin-bottom:6px;">已選：${phSelectedColleague}（點選日子即自動儲存）</div>
+            <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:4px;">${btns}</div>
+          `;
+        }
+      }
+
       const listBox = document.getElementById("phExistingList");
       if (!listBox) return;
-      const entries = Object.entries(wk.ph || {}).filter(([, days]) => Array.isArray(days) && days.length > 0);
+      const entries = Object.entries(phMap).filter(([, days]) => Array.isArray(days) && days.length > 0);
       if (entries.length === 0) {
-        listBox.innerHTML = `<div style="text-align:center; padding:12px; color:#64748b; font-size:0.78rem; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">本週暫無 PH 紀錄</div>`;
+        listBox.innerHTML = `<div style="text-align:center; padding:10px; color:#64748b; font-size:0.78rem; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">本週暫無 PH 紀錄</div>`;
         return;
       }
       const dayLabels = ["一", "二", "三", "四", "五", "六", "日"];
@@ -2373,48 +2418,6 @@
         `;
       }).join("");
     }
-
-    window.onPhColleagueChange = () => {
-      const sel = document.getElementById("phColleagueSelect");
-      const raw = (sel && sel.value) || "";
-      const existing = raw ? getColleaguePhDays(currentViewAbsWeek, raw) : [];
-      for (let d = 0; d < 7; d++) {
-        const cb = document.getElementById("phDayCb_" + d);
-        if (cb) cb.checked = existing.includes(d);
-      }
-    };
-
-    window.saveManualPhEntry = async () => {
-      if (!isAdmin) return;
-      const sel = document.getElementById("phColleagueSelect");
-      const custom = document.getElementById("phCustomName");
-      const rawName = (custom && custom.value.trim()) || (sel && sel.value.trim()) || "";
-      if (!rawName) { showToast("請先揀同事或輸入人名"); return; }
-      const canon = (resolveCanonicalName(rawName) || rawName).trim();
-      const key = canon.toLowerCase();
-
-      const checkedDays = [];
-      for (let d = 0; d < 7; d++) {
-        const cb = document.getElementById("phDayCb_" + d);
-        if (cb && cb.checked) checkedDays.push(d);
-      }
-      const wk = getWeekFloatPh(currentViewAbsWeek);
-      if (checkedDays.length === 0) {
-        delete wk.ph[key];
-      } else {
-        wk.ph[key] = checkedDays;
-      }
-      if (sel) sel.value = "";
-      if (custom) custom.value = "";
-      for (let d = 0; d < 7; d++) {
-        const cb = document.getElementById("phDayCb_" + d);
-        if (cb) cb.checked = false;
-      }
-      renderPhManageModal();
-      renderUI();
-      await saveFloatPhToCloud();
-      showToast(`✅ 已更新 ${canon} 本週 PH`);
-    };
 
     window.deletePhForColleague = async (lowKey) => {
       if (!isAdmin) return;
@@ -2644,56 +2647,39 @@
   </div>
 
 
-  <!-- 📌 管理員：管理本週浮位彈窗（Pharm / Ser 共用，與旋轉基準及 AI 掃描完全獨立） -->
+  <!-- 📌 管理員：管理本週浮位彈窗（大假表分組 A-Z 一字排開即點即加，支援鎖定續浮） -->
   <div class="modal-overlay" id="floatManageModal" onclick="if(event.target===this) closeFloatManageModal()">
-    <div class="modal-card" style="max-width:440px; max-height:85vh; overflow-y:auto;">
+    <div class="modal-card" style="max-width:440px; max-height:86vh; overflow-y:auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
         <h3 style="margin:0; font-size:0.95rem; color:#0369a1;">📌 管理本週浮位</h3>
         <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:0.75rem;" onclick="closeFloatManageModal()">關閉</button>
       </div>
       <div id="floatModalWeekLabel" style="font-size:0.76rem; color:#64748b; margin-bottom:8px;"></div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px;">
         <button type="button" id="floatTabPharm" onclick="switchFloatModalTab('pharm')" style="padding:6px; border-radius:7px; border:1px solid #0284c7; font-size:0.78rem; font-weight:800; cursor:pointer;">Pharm 浮位</button>
         <button type="button" id="floatTabSer" onclick="switchFloatModalTab('ser')" style="padding:6px; border-radius:7px; border:1px solid #0284c7; font-size:0.78rem; font-weight:800; cursor:pointer;">Ser 共用浮位（全組顯示）</button>
       </div>
-      <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px; background:#f0f9ff; padding:8px; border-radius:8px; border:1px solid #bae6fd;">
-        <select id="floatColleagueSelect" style="flex:1; min-width:130px; padding:5px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.78rem;">
-          <option value="">-- 揀現有同事 --</option>
-        </select>
-        <input type="text" id="floatCustomName" placeholder="或直接打人名" style="flex:1; min-width:110px; padding:5px 7px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.78rem;">
-        <button type="button" onclick="addFloatPerson()" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:0.78rem; font-weight:800; cursor:pointer;">➕ 加入</button>
-        <div style="width:100%; font-size:0.7rem; color:#0369a1;">預設自動填入一至五 9-5、星期六 9-1、星期日 W，可隨時逐格改其他更。</div>
+      <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:8px; margin-bottom:10px; max-height:220px; overflow-y:auto;">
+        <div style="font-size:0.71rem; color:#0369a1; font-weight:700; margin-bottom:6px;">👆 點選同事即加入／取消（預設一至五 9-5、六 9-1、日 W）：</div>
+        <div id="floatNamePickerGrid"></div>
       </div>
+      <div style="font-size:0.76rem; font-weight:800; color:#334155; margin-bottom:5px;">本週浮位名單與更期：</div>
       <div id="floatListContainer"></div>
     </div>
   </div>
 
-  <!-- 🔴 管理員：手動管理本週 PH 彈窗 -->
+  <!-- 🔴 管理員：手動管理本週 PH 彈窗（大假表分組 A-Z 一字排開即點即存） -->
   <div class="modal-overlay" id="phManageModal" onclick="if(event.target===this) closePhManageModal()">
-    <div class="modal-card" style="max-width:420px; max-height:85vh; overflow-y:auto;">
+    <div class="modal-card" style="max-width:440px; max-height:86vh; overflow-y:auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
         <h3 style="margin:0; font-size:0.95rem; color:#dc2626;">🔴 管理本週 PH 標記</h3>
         <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:0.75rem;" onclick="closePhManageModal()">關閉</button>
       </div>
       <div id="phModalWeekLabel" style="font-size:0.76rem; color:#64748b; margin-bottom:8px;"></div>
-      <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:9px; margin-bottom:10px;">
-        <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:7px;">
-          <select id="phColleagueSelect" onchange="onPhColleagueChange()" style="flex:1; min-width:130px; padding:5px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.78rem;">
-            <option value="">-- 揀同事 --</option>
-          </select>
-          <input type="text" id="phCustomName" placeholder="或直接打人名" style="flex:1; min-width:105px; padding:5px 7px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.78rem;">
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; margin-bottom:8px; text-align:center;">
-          <label style="font-size:0.74rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:2px;">一<input type="checkbox" id="phDayCb_0"></label>
-          <label style="font-size:0.74rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:2px;">二<input type="checkbox" id="phDayCb_1"></label>
-          <label style="font-size:0.74rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:2px;">三<input type="checkbox" id="phDayCb_2"></label>
-          <label style="font-size:0.74rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:2px;">四<input type="checkbox" id="phDayCb_3"></label>
-          <label style="font-size:0.74rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:2px;">五<input type="checkbox" id="phDayCb_4"></label>
-          <label style="font-size:0.74rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:2px;">六<input type="checkbox" id="phDayCb_5"></label>
-          <label style="font-size:0.74rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:2px;">日<input type="checkbox" id="phDayCb_6"></label>
-        </div>
-        <button type="button" onclick="saveManualPhEntry()" style="width:100%; background:#dc2626; color:#fff; border:none; border-radius:7px; padding:6px; font-size:0.8rem; font-weight:800; cursor:pointer;">✅ 儲存此同事本週 PH</button>
+      <div style="background:#fff5f5; border:1px solid #fecaca; border-radius:8px; padding:8px; margin-bottom:8px; max-height:240px; overflow-y:auto;">
+        <div id="phNamePickerGrid"></div>
       </div>
+      <div id="phDayTogglePanel" style="background:#fef2f2; border:1px solid #fca5a5; border-radius:8px; padding:8px; margin-bottom:10px;"></div>
       <div style="font-size:0.76rem; font-weight:800; color:#334155; margin-bottom:5px;">本週已標記 PH 名單：</div>
       <div id="phExistingList"></div>
     </div>
