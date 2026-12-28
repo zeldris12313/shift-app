@@ -2253,17 +2253,18 @@
       const gOnLeave = (dayColAdminAnchors.groupOnLeave && Array.isArray(dayColAdminAnchors.groupOnLeave[grp])) ? dayColAdminAnchors.groupOnLeave[grp] : [];
       const adminEntry = { absWeek: gAbs, names: gNames, onLeave: gOnLeave, source: "admin" };
       const merged = userList.filter(cp => cp && cp.source !== "admin" && cp.absWeek !== gAbs);
+      merged.push(adminEntry);
       if (dayColWeeklyRotaJson && dayColWeeklyRotaJson.weeks) {
         for (const [wkStr, wd] of Object.entries(dayColWeeklyRotaJson.weeks)) {
           const wNum = Number(wkStr);
           if (!Number.isNaN(wNum) && wd && wd.groups && Array.isArray(wd.groups[grp]) && wd.groups[grp].length === (ROSTERS[grp]?.totalRows || 0)) {
-            if (wNum !== gAbs && !merged.some(cp => cp.absWeek === wNum)) {
-              merged.push({ absWeek: wNum, names: wd.groups[grp], onLeave: wd.onLeave || [], source: "weekly_json" });
-            }
+            const existIdx = merged.findIndex(cp => cp.absWeek === wNum);
+            const wjEntry = { absWeek: wNum, names: wd.groups[grp], onLeave: wd.onLeave || [], source: "weekly_json" };
+            if (existIdx >= 0) merged[existIdx] = wjEntry;
+            else merged.push(wjEntry);
           }
         }
       }
-      merged.push(adminEntry);
       merged.sort((a, b) => a.absWeek - b.absWeek);
       let chosen = merged[0];
       for (const cp of merged) {
@@ -2370,13 +2371,14 @@
       for (let r = 0; r < total; r++) {
         const targetIdx = ((r - (weekDiff % total)) + total) % total;
         const name = cp.names[targetIdx] || `第${r + 1}行`;
-        const shift = getWjShiftOv(name) || (roster.data[r] && roster.data[r][dayIdx]) || "";
+        const ovShift = getWjShiftOv(name);
+        const shift = ovShift || (roster.data[r] && roster.data[r][dayIdx]) || "";
         const alStatus = getDayColALStatus(name, targetAbs, cpOnLeave);
         const priorAL = !alStatus ? getDayColPriorAL(name, targetAbs, cp.absWeek, cp.onLeave) : null;
         const dutyMeta = getRosterDutyMeta(dayColActiveGroup, r, dayIdx);
         const isPH = hasPhOnDay(name);
         const bKey = getDayColShiftBucket(shift, alStatus);
-        buckets[bKey].push({ name, shift, alStatus, priorAL, dutyMeta, isFloat: false, isPH });
+        buckets[bKey].push({ name, shift, alStatus, priorAL, dutyMeta, isFloat: false, isPH, isRedShift: Boolean(ovShift) });
       }
 
       // 📌 加入本週浮位（Pharm 專屬浮位 ／ Ser 全組共用浮位，含鎖定續浮；無則唔顯示）
@@ -2449,10 +2451,11 @@
         const topSep = renderedSections > 0 ? "border-top:1px dashed #cbd5e1; padding-top:7px;" : "";
         renderedSections++;
 
-        const cardsHtml = items.map(({ name, shift, alStatus, priorAL, dutyMeta, isFloat, isPH }) => {
+        const cardsHtml = items.map(({ name, shift, alStatus, priorAL, dutyMeta, isFloat, isPH, isRedShift }) => {
           let shiftColor = "#1e293b";
           let shiftBg = "#f1f5f9";
-          if (shift === "W" || shift === "R") { shiftColor = "#b91c1c"; shiftBg = "#fee2e2"; }
+          if (isRedShift) { shiftColor = "#dc2626"; shiftBg = "#fee2e2"; }
+          else if (shift === "W" || shift === "R") { shiftColor = "#b91c1c"; shiftBg = "#fee2e2"; }
           else if (shift.startsWith("N")) { shiftColor = "#6d28d9"; shiftBg = "#ede9fe"; }
           else if (/^[1-6]-/.test(shift)) { shiftColor = "#1d4ed8"; shiftBg = "#dbeafe"; }
 
