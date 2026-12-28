@@ -1,4 +1,163 @@
 {
-  "updatedAt": "2026-12-28T16:25:00.183202+00:00",
-  "weeks": {}
+  "updatedAt": "2026-12-28T16:37:13.982895+00:00",
+  "weeks": {
+    "51": {
+      "label": "28/12/2026 - 03/01/2027",
+      "groups": {
+        "groupPharm": [
+          "Wong Chun",
+          "Ng Ka Wing",
+          "Ho Wing Him",
+          "Kwong Kwing Chung",
+          "Lam Chi Tak",
+          "Deng Ho Him",
+          "Tam Weng Heng",
+          "Lam Tsz Yin",
+          "Tou Wai Kio",
+          "Yeong Chung Yan",
+          "Li Wai Chun",
+          "Ho Chun Man",
+          "Lee Hau Yin",
+          "Kei Hoi Wing"
+        ],
+        "groupSenior": [
+          "Tam Wai Kin",
+          "Au Lai Ping",
+          "Leung Po Kuen",
+          "Chan Pui Shan",
+          "So Man Wai",
+          "Lam Sze Wan"
+        ],
+        "groupCell": [
+          "Lee Chi Sik",
+          "Wong Kwan Ming",
+          "Fong Pik Lin",
+          "Wu Yuen Ni",
+          "Ngan Lai Shan",
+          "Ip Ka Chun"
+        ]
+      },
+      "floatPharm": [
+        {
+          "id": "wj_51_luk_siu_hung",
+          "name": "Luk Siu Hung",
+          "shifts": [
+            "1-9",
+            "1-10",
+            "10-5",
+            "9-5",
+            "9-1",
+            "10-6",
+            "W"
+          ],
+          "locked": false
+        },
+        {
+          "id": "wj_51_yuen_ho_ching",
+          "name": "Yuen Ho Ching",
+          "shifts": [
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-1",
+            "W"
+          ],
+          "locked": false
+        }
+      ],
+      "floatSer": [
+        {
+          "id": "wj_51_choi_wang_chung",
+          "name": "Choi Wang Chung",
+          "shifts": [
+            "9-5",
+            "1-9",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-1",
+            "W"
+          ],
+          "locked": false
+        }
+      ],
+      "ph": {
+        "ng ka wing": [
+          0
+        ],
+        "ho wing him": [
+          3
+        ],
+        "kwong kwing chung": [
+          4
+        ],
+        "deng ho him": [
+          4
+        ],
+        "tam weng heng": [
+          4
+        ],
+        "tou wai kio": [
+          1
+        ],
+        "kei hoi wing": [
+          4
+        ],
+        "luk siu hung": [
+          4
+        ],
+        "yuen ho ching": [
+          4
+        ],
+        "choi wang chung": [
+          4
+        ],
+        "tam wai kin": [
+          5
+        ],
+        "so man wai": [
+          1,
+          6
+        ],
+        "lee chi sik": [
+          1,
+          2
+        ],
+        "ngan lai shan": [
+          4
+        ]
+      },
+      "shiftOverrides": {
+        "ng ka wing": {
+          "2": "9-5"
+        },
+        "ho wing him": {
+          "3": "9-5"
+        },
+        "lam chi tak": {
+          "0": "8-4",
+          "1": "8-4"
+        },
+        "yeong chung yan": {
+          "2": "9-6",
+          "4": "9-4"
+        },
+        "ho chun man": {
+          "2": "8-5",
+          "3": "8-4",
+          "5": "W"
+        },
+        "lee hau yin": {
+          "1": "9-4",
+          "5": "8-5"
+        },
+        "kei hoi wing": {
+          "2": "3-11",
+          "3": "3-11"
+        }
+      }
+    }
+  }
 }
