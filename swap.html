@@ -811,8 +811,56 @@
       const wk = floatPhData.weeks[k];
       if (!Array.isArray(wk.floatPharm)) wk.floatPharm = [];
       if (!Array.isArray(wk.floatSer)) wk.floatSer = [];
+      if (!Array.isArray(wk.removedFloatPharm)) wk.removedFloatPharm = [];
+      if (!Array.isArray(wk.removedFloatSer)) wk.removedFloatSer = [];
       if (!wk.ph || typeof wk.ph !== "object") wk.ph = {};
       return wk;
+    }
+
+    function getEffectiveFloatList(poolKey, targetAbs) {
+      const removedKey = (poolKey === "floatPharm") ? "removedFloatPharm" : "removedFloatSer";
+      const weeksObj = (floatPhData && floatPhData.weeks) || {};
+      const sortedWeeks = Object.keys(weeksObj)
+        .map(Number)
+        .filter(w => !Number.isNaN(w) && w <= targetAbs)
+        .sort((a, b) => a - b);
+
+      const map = new Map();
+      for (const w of sortedWeeks) {
+        const wk = weeksObj[String(w)];
+        if (!wk) continue;
+        const removed = Array.isArray(wk[removedKey]) ? wk[removedKey] : [];
+        for (const rm of removed) {
+          map.delete(String(rm || "").trim().toLowerCase());
+        }
+        const arr = Array.isArray(wk[poolKey]) ? wk[poolKey] : [];
+        for (const item of arr) {
+          if (!item || !item.name) continue;
+          const low = String(item.name).trim().toLowerCase();
+          if (w === targetAbs) {
+            map.set(low, {
+              id: item.id || ("fp_" + w + "_" + low),
+              name: item.name,
+              shifts: (Array.isArray(item.shifts) && item.shifts.length === 7) ? [...item.shifts] : [...FLOAT_DEFAULT_SHIFTS],
+              locked: Boolean(item.locked),
+              inherited: false,
+              fromAbs: w
+            });
+          } else if (item.locked) {
+            map.set(low, {
+              id: item.id || ("fp_" + w + "_" + low),
+              name: item.name,
+              shifts: [...FLOAT_DEFAULT_SHIFTS],
+              locked: true,
+              inherited: true,
+              fromAbs: w
+            });
+          } else {
+            map.delete(low);
+          }
+        }
+      }
+      return Array.from(map.values());
     }
 
     function getColleaguePhDays(absW, name) {
@@ -1205,10 +1253,9 @@
         tbody.innerHTML += rowHtml;
       }
 
-      // 📌 渲染本週浮位（Pharm 專屬浮位 ／ Ser 全組共用浮位；無浮位則完全唔顯示）
-      const wkFP = (floatPhData && floatPhData.weeks && floatPhData.weeks[String(currentViewAbsWeek)]) || null;
+      // 📌 渲染本週浮位（Pharm 專屬浮位 ／ Ser 全組共用浮位，含上週鎖定續浮；無浮位則完全唔顯示）
       const isPharmGrp = (selectedGroup === "groupPharm");
-      const floatList = wkFP ? (isPharmGrp ? (wkFP.floatPharm || []) : (wkFP.floatSer || [])) : [];
+      const floatList = getEffectiveFloatList(isPharmGrp ? "floatPharm" : "floatSer", currentViewAbsWeek);
       if (floatList.length > 0) {
         const secTitle = isPharmGrp ? "📌 Pharm 浮位" : "📌 Ser 共用浮位";
         tbody.innerHTML += `<tr class="float-section-row"><td colspan="8">${secTitle}（${floatList.length} 人）</td></tr>`;
@@ -1221,7 +1268,7 @@
           const fpShifts = Array.isArray(fp.shifts) && fp.shifts.length === 7 ? fp.shifts : FLOAT_DEFAULT_SHIFTS;
 
           let fRowHtml = `<tr class="float-row${isMyFp ? ' my-row-highlight' : ''}">`;
-          fRowHtml += `<td class="name-col">${fpName}${isMyFp ? " 📍" : ""}<span class="float-tag-badge">浮</span>${fpPhBadge}</td>`;
+          fRowHtml += `<td class="name-col">${fpName}${isMyFp ? " 📍" : ""}<span class="float-tag-badge">${fp.locked ? "🔒浮" : "浮"}</span>${fpPhBadge}</td>`;
           for (let d = 0; d < 7; d++) {
             const sh = fpShifts[d] || "";
             let shiftClass = "";
@@ -2042,9 +2089,9 @@
     // 📌 管理員功能：獨立本週浮位（Pharm / Ser 共用）+ 手動加 PH + AI 掃描 PH
     // =========================================================
     function buildGroupedColleagueOptionsHtml(mode) {
-      // 根據目前各組最新名單 + PHARM_SET / SENIOR_SET / KNOWN_COLLEAGUES 分組排列
+      // 按組別分組，每組內依英文字母 A → Z 排序
       const used = new Set();
-      const takeUnique = (arr) => {
+      const takeUniqueSorted = (arr) => {
         const out = [];
         for (const raw of (arr || [])) {
           const nm = String(raw || "").trim();
@@ -2055,14 +2102,18 @@
             out.push(nm);
           }
         }
-        return out;
+        return out.sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
       };
 
       const grpNames = (gId) => {
-        const cp = getActiveCheckpoint(gId, currentViewAbsWeek);
-        const fromCp = (cp && Array.isArray(cp.names)) ? cp.names : [];
-        const fromDef = (DEFAULT_ADMIN_ANCHORS.groups && DEFAULT_ADMIN_ANCHORS.groups[gId]) || [];
-        return [...fromCp, ...fromDef];
+        try {
+          const cp = getActiveCheckpoint(gId, currentViewAbsWeek);
+          const fromCp = (cp && Array.isArray(cp.names)) ? cp.names : [];
+          const fromDef = (DEFAULT_ADMIN_ANCHORS.groups && DEFAULT_ADMIN_ANCHORS.groups[gId]) || [];
+          return [...fromCp, ...fromDef];
+        } catch (e) {
+          return (DEFAULT_ADMIN_ANCHORS.groups && DEFAULT_ADMIN_ANCHORS.groups[gId]) || [];
+        }
       };
 
       const allSections = [
@@ -2084,13 +2135,13 @@
         if (cur) ordered = [cur, ...allSections.filter(s => s.id !== selectedGroup)];
       }
 
-      let html = `<option value="">-- 按組別揀同事 --</option>`;
+      let html = `<option value="">-- 按組別揀同事 (A-Z) --</option>`;
       for (const sec of ordered) {
-        const list = takeUnique(sec.names);
+        const list = takeUniqueSorted(sec.names);
         if (list.length === 0) continue;
         html += `<optgroup label="${sec.label}">${list.map(n => `<option value="${n}">${n}</option>`).join("")}</optgroup>`;
       }
-      const others = takeUnique(KNOWN_COLLEAGUES);
+      const others = takeUniqueSorted(KNOWN_COLLEAGUES);
       if (others.length > 0) {
         html += `<optgroup label="其他同事">${others.map(n => `<option value="${n}">${n}</option>`).join("")}</optgroup>`;
       }
@@ -2139,8 +2190,8 @@
         if (prev) sel.value = prev;
       }
 
-      const wk = getWeekFloatPh(currentViewAbsWeek);
-      const list = floatModalTab === "pharm" ? wk.floatPharm : wk.floatSer;
+      const poolKey = floatModalTab === "pharm" ? "floatPharm" : "floatSer";
+      const list = getEffectiveFloatList(poolKey, currentViewAbsWeek);
       const box = document.getElementById("floatListContainer");
       if (!box) return;
 
@@ -2150,7 +2201,8 @@
       }
 
       const dayLabels = ["一", "二", "三", "四", "五", "六", "日"];
-      box.innerHTML = list.map((item, idx) => {
+      box.innerHTML = list.map((item) => {
+        const safeNameAttr = String(item.name || "").replace(/'/g, "\'");
         const shifts = Array.isArray(item.shifts) && item.shifts.length === 7 ? item.shifts : [...FLOAT_DEFAULT_SHIFTS];
         const dayInputs = dayLabels.map((dl, dIdx) => {
           const cur = shifts[dIdx] || "";
@@ -2158,7 +2210,7 @@
           return `
             <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
               <span style="font-size:0.65rem; font-weight:700; color:#64748b;">${dl}</span>
-              <select onchange="updateFloatShift(${idx}, ${dIdx}, this.value)" style="width:100%; font-size:0.68rem; padding:3px 1px; border:1px solid #cbd5e1; border-radius:5px; background:#fff; font-weight:700;">
+              <select onchange="updateFloatShiftByName('${safeNameAttr}', ${dIdx}, this.value)" style="width:100%; font-size:0.68rem; padding:3px 1px; border:1px solid #cbd5e1; border-radius:5px; background:#fff; font-weight:700;">
                 ${opts.map(o => `<option value="${o}" ${o === cur ? "selected" : ""}>${o}</option>`).join("")}
                 <option value="__CUSTOM__">✏️ 自訂...</option>
               </select>
@@ -2166,16 +2218,44 @@
           `;
         }).join("");
 
+        const lockBtnBg = item.locked ? "#0f766e" : "#f1f5f9";
+        const lockBtnColor = item.locked ? "#fff" : "#334155";
+        const lockBtnBd = item.locked ? "#0f766e" : "#cbd5e1";
+        const lockBtnTxt = item.locked ? "🔒 已鎖定續浮" : "🔓 鎖定下週續浮";
+        const inhTag = item.inherited ? `<span style="font-size:0.64rem; color:#0f766e; background:#ccfbf1; padding:1px 5px; border-radius:999px; margin-left:4px; font-weight:700;">續浮中</span>` : "";
+
         return `
-          <div style="background:#f8fafc; border:1px solid #bae6fd; border-radius:8px; padding:8px; margin-bottom:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <span style="font-weight:800; color:#0f172a; font-size:0.84rem;">${item.name}</span>
-              <button type="button" onclick="removeFloatPerson(${idx})" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:2px 7px; font-size:0.72rem; font-weight:700; cursor:pointer;">🗑️ 移除</button>
+          <div style="background:#f8fafc; border:1px solid ${item.locked ? '#5eead4' : '#bae6fd'}; border-radius:8px; padding:8px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+              <span style="font-weight:800; color:#0f172a; font-size:0.84rem;">${item.name}${inhTag}</span>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <button type="button" onclick="toggleFloatLockByName('${safeNameAttr}')" style="background:${lockBtnBg}; color:${lockBtnColor}; border:1px solid ${lockBtnBd}; border-radius:6px; padding:2px 7px; font-size:0.70rem; font-weight:700; cursor:pointer;">${lockBtnTxt}</button>
+                <button type="button" onclick="removeFloatPersonByName('${safeNameAttr}')" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:2px 7px; font-size:0.70rem; font-weight:700; cursor:pointer;">🗑️ 移除</button>
+              </div>
             </div>
             <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:3px;">${dayInputs}</div>
           </div>
         `;
       }).join("");
+    }
+
+    function ensureMaterializedFloatInCurrentWeek(poolKey, canonName) {
+      const removedKey = (poolKey === "floatPharm") ? "removedFloatPharm" : "removedFloatSer";
+      const wk = getWeekFloatPh(currentViewAbsWeek);
+      const low = canonName.toLowerCase();
+      wk[removedKey] = (wk[removedKey] || []).filter(x => String(x || "").toLowerCase() !== low);
+      let entry = wk[poolKey].find(x => (x.name || "").toLowerCase() === low);
+      if (!entry) {
+        const eff = getEffectiveFloatList(poolKey, currentViewAbsWeek).find(x => (x.name || "").toLowerCase() === low);
+        entry = {
+          id: (eff && eff.id) || ("fp_" + Date.now()),
+          name: canonName,
+          shifts: (eff && Array.isArray(eff.shifts) && eff.shifts.length === 7) ? [...eff.shifts] : [...FLOAT_DEFAULT_SHIFTS],
+          locked: Boolean(eff && eff.locked)
+        };
+        wk[poolKey].push(entry);
+      }
+      return entry;
     }
 
     window.addFloatPerson = async () => {
@@ -2185,14 +2265,17 @@
       const rawName = (custom && custom.value.trim()) || (sel && sel.value.trim()) || "";
       if (!rawName) { showToast("請先揀同事或輸入人名"); return; }
       const canon = resolveCanonicalName(rawName) || rawName;
+      const poolKey = floatModalTab === "pharm" ? "floatPharm" : "floatSer";
+      const removedKey = floatModalTab === "pharm" ? "removedFloatPharm" : "removedFloatSer";
 
-      const wk = getWeekFloatPh(currentViewAbsWeek);
-      const list = floatModalTab === "pharm" ? wk.floatPharm : wk.floatSer;
-      if (list.some(x => (x.name || "").toLowerCase() === canon.toLowerCase())) {
-        showToast("呢位同事已經喺浮位名單入面");
+      const effList = getEffectiveFloatList(poolKey, currentViewAbsWeek);
+      if (effList.some(x => (x.name || "").toLowerCase() === canon.toLowerCase())) {
+        showToast("呢位同事已經喺本週浮位名單入面");
         return;
       }
-      list.push({ id: "fp_" + Date.now(), name: canon, shifts: [...FLOAT_DEFAULT_SHIFTS] });
+      const wk = getWeekFloatPh(currentViewAbsWeek);
+      wk[removedKey] = (wk[removedKey] || []).filter(x => String(x || "").toLowerCase() !== canon.toLowerCase());
+      wk[poolKey].push({ id: "fp_" + Date.now(), name: canon, shifts: [...FLOAT_DEFAULT_SHIFTS], locked: false });
       if (sel) sel.value = "";
       if (custom) custom.value = "";
       renderFloatManageModal();
@@ -2201,7 +2284,18 @@
       showToast(`✅ 已新增 ${canon} 到${floatModalTab === "pharm" ? " Pharm " : " Ser 共用"}浮位`);
     };
 
-    window.updateFloatShift = async (idx, dayIdx, val) => {
+    window.toggleFloatLockByName = async (name) => {
+      if (!isAdmin) return;
+      const poolKey = floatModalTab === "pharm" ? "floatPharm" : "floatSer";
+      const entry = ensureMaterializedFloatInCurrentWeek(poolKey, name);
+      entry.locked = !entry.locked;
+      renderFloatManageModal();
+      renderUI();
+      await saveFloatPhToCloud();
+      showToast(entry.locked ? `🔒 已鎖定 ${name}，下週自動繼續浮` : `🔓 已解除 ${name} 續浮（只浮到本週）`);
+    };
+
+    window.updateFloatShiftByName = async (name, dayIdx, val) => {
       if (!isAdmin) return;
       let finalVal = val;
       if (val === "__CUSTOM__") {
@@ -2209,29 +2303,26 @@
         if (entered === null || !entered.trim()) { renderFloatManageModal(); return; }
         finalVal = entered.trim();
       }
-      const wk = getWeekFloatPh(currentViewAbsWeek);
-      const list = floatModalTab === "pharm" ? wk.floatPharm : wk.floatSer;
-      if (!list[idx]) return;
-      if (!Array.isArray(list[idx].shifts) || list[idx].shifts.length !== 7) {
-        list[idx].shifts = [...FLOAT_DEFAULT_SHIFTS];
-      }
-      list[idx].shifts[dayIdx] = finalVal;
+      const poolKey = floatModalTab === "pharm" ? "floatPharm" : "floatSer";
+      const entry = ensureMaterializedFloatInCurrentWeek(poolKey, name);
+      entry.shifts[dayIdx] = finalVal;
       renderFloatManageModal();
       renderUI();
       await saveFloatPhToCloud();
     };
 
-    window.removeFloatPerson = async (idx) => {
+    window.removeFloatPersonByName = async (name) => {
       if (!isAdmin) return;
+      const poolKey = floatModalTab === "pharm" ? "floatPharm" : "floatSer";
+      const removedKey = floatModalTab === "pharm" ? "removedFloatPharm" : "removedFloatSer";
       const wk = getWeekFloatPh(currentViewAbsWeek);
-      const list = floatModalTab === "pharm" ? wk.floatPharm : wk.floatSer;
-      if (!list[idx]) return;
-      const nm = list[idx].name;
-      list.splice(idx, 1);
+      const low = String(name || "").trim().toLowerCase();
+      wk[poolKey] = (wk[poolKey] || []).filter(x => String(x.name || "").trim().toLowerCase() !== low);
+      if (!wk[removedKey].includes(low)) wk[removedKey].push(low);
       renderFloatManageModal();
       renderUI();
       await saveFloatPhToCloud();
-      showToast(`已移除浮位：${nm}`);
+      showToast(`已由本週起移除浮位：${name}`);
     };
 
     // ---- 手動加 PH ----
