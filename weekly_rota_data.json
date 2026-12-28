@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T18:48:48.540570+00:00",
+  "updatedAt": "2026-12-28T21:34:38.079563+00:00",
   "weeks": {
     "51": {
       "label": "28/12/2026 - 03/01/2027",
@@ -451,6 +451,184 @@
       "shiftOverrides": {
         "lee hau yin": {
           "0": "9-5 (8-4) CYCLO"
+        }
+      }
+    },
+    "53": {
+      "label": "11/01/2027 - 17/01/2027",
+      "groups": {
+        "groupPharm": [
+          "Lee Hau Yin",
+          "Kei Hoi Wing",
+          "Wong Chun",
+          "Ng Ka Wing",
+          "Ho Wing Him",
+          "Kwong Kwing Chung",
+          "Lam Chi Tak",
+          "Deng Ho Him",
+          "Tam Weng Heng",
+          "Lam Tsz Yin",
+          "Tou Wai Kio",
+          "Yeong Chung Yan",
+          "Jiang Yizhen",
+          "Ho Chun Man"
+        ],
+        "groupSenior": [
+          "So Man Wai",
+          "Lam Sze Wan",
+          "Tam Wai Kin",
+          "Au Lai Ping",
+          "Leung Po Kuen",
+          "Wong Ying Fai"
+        ],
+        "groupCell": [
+          "Ngan Lai Shan",
+          "Ip Ka Chun",
+          "Lee Chi Sik",
+          "Wong Kwan Ming",
+          "Fong Pik Lin",
+          "Wu Yuen Ni"
+        ],
+        "group3": [
+          "Chum Chiu Tung",
+          "Ng Sze Hoi",
+          "Mak Siu Hong",
+          "Chan Sin Man",
+          "Yuen Mei I",
+          "Mak Ho Ka",
+          "Ching Chui Yee",
+          "Ku Ki Yiu",
+          "Tam Yuen Kam",
+          "Leung Wing Yee",
+          "Kwong Wai Yuen",
+          "Chan Ka Him",
+          "Lai Ming Yan",
+          "Chan Ka Wing"
+        ],
+        "group2": [
+          "Yeung Chi Shing",
+          "Yip Ka Sin",
+          "Cheng Hiu Chui",
+          "Che Wai Ip",
+          "Wong Shun Shing",
+          "Chow Yuen Man",
+          "Cheng Mun Yin",
+          "So Wai Ling",
+          "Lai Tsz",
+          "Chang Chung Man",
+          "Kwong Wai Nam",
+          "Wong Ka Yan"
+        ],
+        "group4": [
+          "Chan Ka Po",
+          "Law Chi Hong",
+          "Yeung Tsz Wing",
+          "Ching Wing Han",
+          "Choi Ming Yeung"
+        ]
+      },
+      "groupOnLeave": {
+        "groupPharm": [
+          "Li Wai Chun"
+        ],
+        "groupSenior": [
+          "Chan Pui Shan (AL/BREAK)"
+        ],
+        "group2": [
+          "Cheung Yuk Yee",
+          "Lau Yip Shing"
+        ],
+        "group4": [
+          "Chu Tsun Kai"
+        ]
+      },
+      "floatPharm": [
+        {
+          "id": "wj_53_so_tony",
+          "name": "So Tony",
+          "shifts": [
+            "1-9",
+            "1-10",
+            "10-5",
+            "9-5",
+            "9-1",
+            "10-6",
+            "W"
+          ],
+          "locked": false
+        },
+        {
+          "id": "wj_53_yuen_ho_ching",
+          "name": "Yuen Ho Ching",
+          "shifts": [
+            "9-5",
+            "1-9",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-1",
+            "W"
+          ],
+          "locked": false
+        }
+      ],
+      "floatSer": [
+        {
+          "id": "wj_53_choi_wang_chung",
+          "name": "Choi Wang Chung",
+          "shifts": [
+            "9-5",
+            "9-5",
+            "1-9",
+            "1-9",
+            "9-5",
+            "9-1",
+            "W"
+          ],
+          "locked": false
+        }
+      ],
+      "ph": {
+        "kei hoi wing": [
+          0,
+          1,
+          2
+        ],
+        "tam weng heng": [
+          1
+        ],
+        "leung po kuen": [
+          1
+        ],
+        "fong pik lin": [
+          5
+        ],
+        "chan sin man": [
+          3
+        ],
+        "mak ho ka": [
+          6
+        ],
+        "leung wing yee": [
+          4
+        ],
+        "cheng hiu chui": [
+          5
+        ]
+      },
+      "phLabels": {
+        "kei hoi wing": {
+          "0": "1-5 PH",
+          "1": "1-5 PH",
+          "2": "3-5 PH"
+        },
+        "fong pik lin": {
+          "5": "1-5 PH"
+        }
+      },
+      "shiftOverrides": {
+        "ho chun man": {
+          "5": "9-1 (8-12) CYCLO"
         }
       }
     }
