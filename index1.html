@@ -2219,6 +2219,7 @@
     let dayColUserCheckpoints = {};
     let dayColActiveGroup = "group3";
     let dayColLeaveData = null;
+    let dayColFloatPhData = { weeks: {} };
 
     function loadDayColCaches() {
       try {
@@ -2231,6 +2232,10 @@
       try {
         const ltRaw = JSON.parse(localStorage.getItem("annual_leave_2026_27_final_r2") || "null");
         if (ltRaw && Array.isArray(ltRaw.sections)) dayColLeaveData = ltRaw;
+      } catch (e) {}
+      try {
+        const fpRaw = JSON.parse(localStorage.getItem("swap_float_ph_v1") || "null");
+        if (fpRaw && fpRaw.weeks) dayColFloatPhData = fpRaw;
       } catch (e) {}
     }
 
@@ -2326,6 +2331,13 @@
 
       // 僅在此彈窗按 A → P → N → W/R (→ AL) 分層歸類，不影響 swap.html 原始順序
       const cpOnLeave = (targetAbs === cp.absWeek && Array.isArray(cp.onLeave)) ? cp.onLeave : [];
+      const wkFP = (dayColFloatPhData && dayColFloatPhData.weeks && dayColFloatPhData.weeks[String(targetAbs)]) || null;
+      const wkPhMap = (wkFP && wkFP.ph) || {};
+      const hasPhOnDay = (nm) => {
+        const low = String(nm || "").trim().toLowerCase();
+        return Array.isArray(wkPhMap[low]) && wkPhMap[low].includes(dayIdx);
+      };
+
       const buckets = { A: [], P: [], N: [], W: [], AL: [] };
       for (let r = 0; r < total; r++) {
         const targetIdx = ((r - (weekDiff % total)) + total) % total;
@@ -2334,8 +2346,23 @@
         const alStatus = getDayColALStatus(name, targetAbs, cpOnLeave);
         const priorAL = !alStatus ? getDayColPriorAL(name, targetAbs, cp.absWeek, cp.onLeave) : null;
         const dutyMeta = getRosterDutyMeta(dayColActiveGroup, r, dayIdx);
+        const isPH = hasPhOnDay(name);
         const bKey = getDayColShiftBucket(shift, alStatus);
-        buckets[bKey].push({ name, shift, alStatus, priorAL, dutyMeta });
+        buckets[bKey].push({ name, shift, alStatus, priorAL, dutyMeta, isFloat: false, isPH });
+      }
+
+      // 📌 加入本週浮位（Pharm 專屬浮位 ／ Ser 全組共用浮位；無則唔顯示）
+      if (wkFP) {
+        const fpList = (dayColActiveGroup === "groupPharm") ? (wkFP.floatPharm || []) : (wkFP.floatSer || []);
+        for (const fp of fpList) {
+          const name = fp.name || "";
+          if (!name) continue;
+          const shifts = Array.isArray(fp.shifts) && fp.shifts.length === 7 ? fp.shifts : ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"];
+          const shift = shifts[dayIdx] || "";
+          const isPH = hasPhOnDay(name);
+          const bKey = getDayColShiftBucket(shift, null);
+          buckets[bKey].push({ name, shift, alStatus: null, priorAL: null, dutyMeta: null, isFloat: true, isPH });
+        }
       }
 
       const bucketMeta = [
@@ -2354,15 +2381,21 @@
         const topSep = renderedSections > 0 ? "border-top:1px dashed #cbd5e1; padding-top:7px;" : "";
         renderedSections++;
 
-        const cardsHtml = items.map(({ name, shift, alStatus, priorAL, dutyMeta }) => {
+        const cardsHtml = items.map(({ name, shift, alStatus, priorAL, dutyMeta, isFloat, isPH }) => {
           let shiftColor = "#1e293b";
           let shiftBg = "#f1f5f9";
           if (shift === "W" || shift === "R") { shiftColor = "#b91c1c"; shiftBg = "#fee2e2"; }
           else if (shift.startsWith("N")) { shiftColor = "#6d28d9"; shiftBg = "#ede9fe"; }
           else if (/^[1-6]-/.test(shift)) { shiftColor = "#1d4ed8"; shiftBg = "#dbeafe"; }
 
-          const cardBg = alStatus === "AL" ? "#faf5ff" : (alStatus === "待抽" ? "#fffbeb" : (priorAL ? "#fff7ed" : "#fff"));
-          const cardBd = alStatus === "AL" ? "#c4b5fd" : (alStatus === "待抽" ? "#fcd34d" : (priorAL ? "#fdba74" : "#e2e8f0"));
+          const cardBg = isPH ? "#fef2f2" : (alStatus === "AL" ? "#faf5ff" : (alStatus === "待抽" ? "#fffbeb" : (priorAL ? "#fff7ed" : (isFloat ? "#f0f9ff" : "#fff"))));
+          const cardBd = isPH ? "#fca5a5" : (alStatus === "AL" ? "#c4b5fd" : (alStatus === "待抽" ? "#fcd34d" : (priorAL ? "#fdba74" : (isFloat ? "#7dd3fc" : "#e2e8f0"))));
+          const floatBadge = isFloat
+            ? `<span style="font-size:0.58rem;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;padding:0px 3px;border-radius:4px;margin-left:2px;">浮</span>`
+            : "";
+          const phBadge = isPH
+            ? `<span style="font-size:0.58rem;background:#dc2626;color:#fff;padding:0px 4px;border-radius:999px;margin-left:2px;font-weight:800;">PH</span>`
+            : "";
           const alBadge = alStatus === "AL"
             ? `<span style="font-size:0.62rem;background:#7c3aed;color:#fff;padding:1px 4px;border-radius:999px;margin-left:2px;">AL</span>`
             : (alStatus === "待抽"
@@ -2374,7 +2407,7 @@
           const capHtml = renderDutyCapsuleHtml(dutyMeta, true);
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:3px; background:${cardBg}; border:1px solid ${cardBd}; border-radius:7px; padding:5px 5px; min-width:0;">
-              <span style="font-size:0.72rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;" title="${escapeHtml(name)}">${escapeHtml(getDayColShortName(name))}${alBadge}</span>
+              <span style="font-size:0.72rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;" title="${escapeHtml(name)}">${escapeHtml(getDayColShortName(name))}${floatBadge}${phBadge}${alBadge}</span>
               <span style="display:inline-flex; align-items:center; gap:3px; flex-shrink:0;">${capHtml}<span style="font-size:0.70rem; font-weight:800; color:${shiftColor}; background:${shiftBg}; padding:2px 4px; border-radius:5px; white-space:nowrap;">${escapeHtml(shift)}</span></span>
             </div>
           `;
@@ -2424,10 +2457,11 @@
 
       // 再於背景拉取最新雲端管理員基準、個人微調與大假表，有更新即時刷新
       try {
-        const [aSnap, uSnap, ltSnap] = await Promise.all([
+        const [aSnap, uSnap, ltSnap, fpSnap] = await Promise.all([
           getDoc(doc(db, "system_meta", "swap_admin_anchors")).catch(() => null),
           currentUser ? getDoc(doc(db, "users", currentUser.uid, "swap_config", "main")).catch(() => null) : Promise.resolve(null),
-          getDoc(doc(db, "system_meta", "annual_leave_2026_27_final_r2")).catch(() => null)
+          getDoc(doc(db, "system_meta", "annual_leave_2026_27_final_r2")).catch(() => null),
+          getDoc(doc(db, "system_meta", "swap_float_ph_v1")).catch(() => null)
         ]);
         let changed = false;
         if (aSnap && aSnap.exists() && aSnap.data()?.groups) {
@@ -2441,6 +2475,11 @@
         if (ltSnap && ltSnap.exists() && Array.isArray(ltSnap.data()?.sections)) {
           dayColLeaveData = ltSnap.data();
           try { localStorage.setItem("annual_leave_2026_27_final_r2", JSON.stringify(dayColLeaveData)); } catch (e) {}
+          changed = true;
+        }
+        if (fpSnap && fpSnap.exists() && fpSnap.data()?.weeks) {
+          dayColFloatPhData = fpSnap.data();
+          try { localStorage.setItem("swap_float_ph_v1", JSON.stringify(dayColFloatPhData)); } catch (e) {}
           changed = true;
         }
         if (changed && modal.style.display === "flex") {
