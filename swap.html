@@ -799,6 +799,74 @@
     const FLOAT_DEFAULT_SHIFTS = ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"];
     const FLOAT_SHIFT_OPTIONS = ["9-5", "9-6", "9-4", "8-4", "8-5", "9-1", "8-1", "10-5", "10-6", "1-9", "1-10", "1-11", "2-10", "2-11", "3-10", "3-11", "4-10", "4-11", "5-10", "5-11", "N (10-8)", "N (10-9)", "R", "W"];
     let floatPhData = { weeks: {} };
+    const WEEKLY_ROTA_CACHE_KEY = "weekly_rota_data_v1";
+    let weeklyRotaJson = { updatedAt: "", weeks: {} };
+
+    function applyWeeklyRotaJsonToState() {
+      if (!weeklyRotaJson || typeof weeklyRotaJson !== "object" || !weeklyRotaJson.weeks) return;
+      const wKeys = Object.keys(weeklyRotaJson.weeks).map(Number).filter(n => !Number.isNaN(n)).sort((a, b) => a - b);
+      for (const w of wKeys) {
+        const wd = weeklyRotaJson.weeks[String(w)];
+        if (!wd) continue;
+        // 1. 套用該週各組名單（若 Firestore admin checkpoint 同週未覆寫則加入）
+        if (wd.groups && typeof wd.groups === "object") {
+          for (const gKey of Object.keys(ROSTERS)) {
+            if (Array.isArray(wd.groups[gKey]) && wd.groups[gKey].length === ROSTERS[gKey].totalRows) {
+              ensureGroupCheckpoints(gKey);
+              const existsAdmin = (groupCheckpoints[gKey] || []).some(cp => cp.absWeek === w && cp.source === "admin");
+              if (!existsAdmin) {
+                upsertCheckpoint(gKey, w, wd.groups[gKey], wd.onLeave || [], "weekly_json");
+              }
+            }
+          }
+        }
+        // 2. 合併浮位與 PH（Firestore 手動調整優先，未調整則採用 weekly_rota_data.json）
+        const wk = getWeekFloatPh(w);
+        if (Array.isArray(wd.floatPharm)) {
+          for (const fp of wd.floatPharm) {
+            if (!fp || !fp.name) continue;
+            const low = fp.name.toLowerCase();
+            if (!(wk.removedFloatPharm || []).includes(low) && !wk.floatPharm.some(x => (x.name || "").toLowerCase() === low)) {
+              wk.floatPharm.push({ ...fp, shifts: Array.isArray(fp.shifts) && fp.shifts.length === 7 ? [...fp.shifts] : [...FLOAT_DEFAULT_SHIFTS] });
+            }
+          }
+        }
+        if (Array.isArray(wd.floatSer)) {
+          for (const fp of wd.floatSer) {
+            if (!fp || !fp.name) continue;
+            const low = fp.name.toLowerCase();
+            if (!(wk.removedFloatSer || []).includes(low) && !wk.floatSer.some(x => (x.name || "").toLowerCase() === low)) {
+              wk.floatSer.push({ ...fp, shifts: Array.isArray(fp.shifts) && fp.shifts.length === 7 ? [...fp.shifts] : [...FLOAT_DEFAULT_SHIFTS] });
+            }
+          }
+        }
+        if (wd.ph && typeof wd.ph === "object") {
+          for (const [k, days] of Object.entries(wd.ph)) {
+            const low = k.trim().toLowerCase();
+            if (!wk.ph[low] && Array.isArray(days) && days.length > 0) {
+              wk.ph[low] = [...days];
+            }
+          }
+        }
+      }
+      if (weeklyRotaJson.updatedAt) {
+        const curTs = adminAnchors.updatedAt ? new Date(adminAnchors.updatedAt).getTime() : 0;
+        const jsonTs = new Date(weeklyRotaJson.updatedAt).getTime();
+        if (!Number.isNaN(jsonTs) && jsonTs > curTs) {
+          adminAnchors.updatedAt = weeklyRotaJson.updatedAt;
+        }
+      }
+    }
+
+    function getWeeklyShiftOverride(absW, name, dayIdx) {
+      const wd = weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(absW)];
+      if (!wd || !wd.shiftOverrides) return null;
+      const canon = (resolveCanonicalName(name) || String(name || "")).trim().toLowerCase();
+      const map = wd.shiftOverrides[canon];
+      if (!map) return null;
+      const val = map[String(dayIdx)];
+      return (typeof val === "string" && val.trim()) ? val.trim() : null;
+    }
     let floatModalTab = "pharm"; // "pharm" | "ser"
 
     function getWeekFloatPh(absW) {
@@ -1000,6 +1068,10 @@
         const localFP = JSON.parse(localStorage.getItem(FLOAT_PH_CACHE_KEY) || "null");
         if (localFP && typeof localFP === "object" && localFP.weeks) floatPhData = localFP;
       } catch (e) {}
+      try {
+        const localWJ = JSON.parse(localStorage.getItem(WEEKLY_ROTA_CACHE_KEY) || "null");
+        if (localWJ && localWJ.weeks) weeklyRotaJson = localWJ;
+      } catch (e) {}
 
       // 2. 讀雲端設定（管理員基準週 + 大假表 + 週數設定 + 個人設定）
       try {
@@ -1016,6 +1088,16 @@
           floatPhData = fpSnap.data();
           try { localStorage.setItem(FLOAT_PH_CACHE_KEY, JSON.stringify(floatPhData)); } catch (e) {}
         }
+        try {
+          const wjRes = await fetch("./weekly_rota_data.json", { cache: "no-cache" });
+          if (wjRes.ok) {
+            const wj = await wjRes.json();
+            if (wj && wj.weeks) {
+              weeklyRotaJson = wj;
+              try { localStorage.setItem(WEEKLY_ROTA_CACHE_KEY, JSON.stringify(wj)); } catch (e) {}
+            }
+          }
+        } catch (e) {}
         if (reqSnap && reqSnap.exists() && reqSnap.data()) {
           swapUpdateReqMap = reqSnap.data().requests || {};
           const uidKey = currentUser ? currentUser.uid : "guest";
@@ -1239,7 +1321,8 @@
 
         const shiftRow = ROSTERS[selectedGroup].data[rowIdx];
         for (let d = 0; d < 7; d++) {
-          const shift = shiftRow[d];
+          const ovShift = isUndetected ? null : getWeeklyShiftOverride(currentViewAbsWeek, effectiveName, d);
+          const shift = ovShift || shiftRow[d];
           let shiftClass = "";
           if (shift === "W") shiftClass = "shift-w";
           else if (/^[1-5]-/.test(shift)) shiftClass = "shift-p";
@@ -1584,6 +1667,7 @@
     }
 
     window.openPhotoDetectFlow = () => {
+      if (!isAdmin) return;
       const currentRange = getWeekRangeLabel(currentViewAbsWeek);
       const ok = confirm(
         `📷 影相／上傳更表自動排人名（圖片絕不儲存）\n\n` +
@@ -2072,6 +2156,7 @@
       const grpSel = document.getElementById("groupSelect");
       if (grpSel) grpSel.value = selectedGroup;
       populateMySelfSelect();
+      applyWeeklyRotaJsonToState();
       updateAiStatusBadge();
       renderUI();
     })();
@@ -2565,7 +2650,7 @@
         </div>
       </div>
 
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:7px;">
+      <div id="photoUploadWrap" style="display:none; align-items:center; justify-content:space-between; gap:6px; margin-bottom:7px;">
         <button type="button" class="btn btn-teal" style="width:100%;" onclick="openPhotoDetectFlow()">📷 影相／上傳更表自動排人名</button>
         <input type="file" id="rotaPhotoInput" accept="image/*" style="display:none;" onchange="handleRotaPhotoSelected(this.files)">
       </div>
