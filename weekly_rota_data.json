@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T18:03:33.087262+00:00",
+  "updatedAt": "2026-12-28T18:35:13.046843+00:00",
   "weeks": {
     "51": {
       "label": "28/12/2026 - 03/01/2027",
@@ -271,6 +271,184 @@
           "5": "9-5 (8-5) CYCLO"
         }
       }
+    },
+    "52": {
+      "label": "04/01/2027 - 10/01/2027",
+      "groups": {
+        "groupPharm": [
+          "Kei Hoi Wing",
+          "Wong Chun",
+          "Ng Ka Wing",
+          "Ho Wing Him",
+          "Kwong Kwing Chung",
+          "Lam Chi Tak",
+          "Deng Ho Him",
+          "Tam Weng Heng",
+          "Lam Tsz Yin",
+          "Tou Wai Kio",
+          "Yeong Chung Yan",
+          "Jiang Yizhen",
+          "Ho Chun Man",
+          "Lee Hau Yin"
+        ],
+        "groupSenior": [
+          "Lam Sze Wan",
+          "Tam Wai Kin",
+          "Au Lai Ping",
+          "Leung Po Kuen",
+          "Wong Ying Fai",
+          "So Man Wai"
+        ],
+        "groupCell": [
+          "Ip Ka Chun",
+          "Lee Chi Sik",
+          "Wong Kwan Ming",
+          "Fong Pik Lin",
+          "Wu Yuen Ni",
+          "Ngan Lai Shan"
+        ],
+        "group3": [
+          "Ng Sze Hoi",
+          "Mak Siu Hong",
+          "Chan Sin Man",
+          "Yuen Mei I",
+          "Mak Ho Ka",
+          "Ching Chui Yee",
+          "Ku Ki Yiu",
+          "Tam Yuen Kam",
+          "Leung Wing Yee",
+          "Kwong Wai Yuen",
+          "Chan Ka Him",
+          "Lai Ming Yan",
+          "Chan Ka Wing",
+          "Chum Chiu Tung"
+        ],
+        "group2": [
+          "Yip Ka Sin",
+          "Cheng Hiu Chui",
+          "Lau Yip Shing",
+          "Wong Shun Shing",
+          "Chow Yuen Man",
+          "Cheng Mun Yin",
+          "So Wai Ling",
+          "Lai Tsz",
+          "Chang Chung Man",
+          "Kwong Wai Nam",
+          "Wong Ka Yan",
+          "Yeung Chi Shing"
+        ],
+        "group4": [
+          "Law Chi Hong",
+          "Yeung Tsz Wing",
+          "Che Wai Ip",
+          "Choi Ming Yeung",
+          "Chan Ka Po"
+        ]
+      },
+      "groupOnLeave": {
+        "groupSenior": [
+          "Chan Pui Shan"
+        ],
+        "group2": [
+          "Cheung Yuk Yee",
+          "Ching Wing Han (SICK-LEAVE)"
+        ],
+        "group4": [
+          "Chu Tsun Kai"
+        ]
+      },
+      "floatPharm": [
+        {
+          "id": "wj_52_so_tony",
+          "name": "So Tony",
+          "shifts": [
+            "1-9",
+            "1-10",
+            "10-5",
+            "9-5",
+            "9-1",
+            "10-6",
+            "W"
+          ],
+          "locked": false
+        },
+        {
+          "id": "wj_52_li_wai_chun",
+          "name": "Li Wai Chun",
+          "shifts": [
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-1",
+            "W"
+          ],
+          "locked": false
+        },
+        {
+          "id": "wj_52_yuen_ho_ching",
+          "name": "Yuen Ho Ching",
+          "shifts": [
+            "9-5",
+            "1-9",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-1",
+            "W"
+          ],
+          "locked": false
+        }
+      ],
+      "floatSer": [
+        {
+          "id": "wj_52_choi_wang_chung",
+          "name": "Choi Wang Chung",
+          "shifts": [
+            "9-5",
+            "9-5",
+            "1-9",
+            "1-9",
+            "9-5",
+            "9-1",
+            "W"
+          ],
+          "locked": false
+        }
+      ],
+      "ph": {
+        "kei hoi wing": [
+          5
+        ],
+        "lam tsz yin": [
+          1
+        ],
+        "wong ying fai": [
+          1
+        ],
+        "so man wai": [
+          0
+        ],
+        "fong pik lin": [
+          3,
+          6
+        ],
+        "mak siu hong": [
+          3
+        ],
+        "lau yip shing": [
+          3,
+          4,
+          5
+        ]
+      },
+      "phLabels": {
+        "fong pik lin": {
+          "3": "4-5 PH"
+        }
+      },
+      "shiftOverrides": {}
     }
   }
 }
