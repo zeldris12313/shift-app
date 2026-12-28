@@ -137,17 +137,24 @@
       font-family: "Times New Roman", Times, serif;
     }
     .rota-table {
-      width: 100%;
+      width: 618px;
+      min-width: 618px;
+      table-layout: fixed;
       border-collapse: collapse;
-      font-size: 0.78rem;
-      min-width: 560px;
+      font-size: 0.76rem;
     }
     .rota-table th, .rota-table td {
       border: 1px solid #475569;
       text-align: center;
-      padding: 4px 4px;
+      padding: 4px 3px;
       height: 34px;
       line-height: 1.15;
+      box-sizing: border-box;
+    }
+    .rota-table th:not(.name-col), .rota-table td:not(.name-col) {
+      width: 70px;
+      word-break: break-word;
+      overflow-wrap: anywhere;
     }
     .rota-table th {
       background: #e9e4d8;
@@ -161,7 +168,9 @@
       white-space: nowrap;
       padding-left: 7px !important;
       padding-right: 6px !important;
-      min-width: 126px;
+      width: 128px;
+      min-width: 128px;
+      max-width: 128px;
       background: #fdfbf6;
       color: #0f172a;
       position: sticky;
@@ -1174,6 +1183,7 @@
         }
       } catch (e) {}
 
+      applyWeeklyRotaJsonToState();
       const grpSel = document.getElementById("groupSelect");
       if (grpSel) grpSel.value = selectedGroup;
       populateMySelfSelect();
@@ -1315,7 +1325,7 @@
 
         let rowHtml = `<tr class="${trClass}">`;
         const phDays = isUndetected ? [] : getColleaguePhDays(currentViewAbsWeek, effectiveName);
-        const phNameBadge = phDays.length > 0 ? `<span class="ph-name-badge">PH</span>` : "";
+        const phNameBadge = "";
 
         if (isLocked) {
           let tagHtml = "";
@@ -1358,7 +1368,7 @@
           const fpCanon = resolveCanonicalName(fpName) || fpName;
           const isMyFp = Boolean(mySelfCanonicalName && fpCanon.toLowerCase() === mySelfCanonicalName.toLowerCase());
           const fpPhDays = getColleaguePhDays(currentViewAbsWeek, fpName);
-          const fpPhBadge = fpPhDays.length > 0 ? `<span class="ph-name-badge">PH</span>` : "";
+          const fpPhBadge = "";
           const fpShifts = Array.isArray(fp.shifts) && fp.shifts.length === 7 ? fp.shifts : FLOAT_DEFAULT_SHIFTS;
 
           let fRowHtml = `<tr class="float-row${isMyFp ? ' my-row-highlight' : ''}">`;
@@ -1580,8 +1590,7 @@
         });
         swapUpdateReqMap = curMap;
         hasRemindedAdmin = true;
-        applyWeeklyRotaJsonToState();
-      renderUI();
+        renderUI();
         alert("已經通知管理員更新");
       } catch (e) {
         alert("通知失敗：" + (e.message || "請稍後再試"));
