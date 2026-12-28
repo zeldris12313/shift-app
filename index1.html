@@ -2496,11 +2496,26 @@
       listEl.innerHTML = html;
 
       if (metaEl) {
-        const ts = dayColAdminAnchors.updatedAt ? new Date(dayColAdminAnchors.updatedAt) : null;
+        let latestWkShort = "";
+        if (dayColWeeklyRotaJson && dayColWeeklyRotaJson.weeks) {
+          const wNums = Object.keys(dayColWeeklyRotaJson.weeks).map(Number).filter(n => !Number.isNaN(n));
+          if (wNums.length > 0) {
+            const maxW = Math.max(...wNums);
+            const monD = new Date(ANCHOR_DATE); monD.setDate(ANCHOR_DATE.getDate() + maxW * 7);
+            const sunD = new Date(monD); sunD.setDate(monD.getDate() + 6);
+            latestWkShort = `${monD.getDate()}/${monD.getMonth() + 1}-${sunD.getDate()}/${sunD.getMonth() + 1}`;
+          }
+        }
+        const tsA = dayColAdminAnchors.updatedAt ? new Date(dayColAdminAnchors.updatedAt).getTime() : 0;
+        const tsW = dayColWeeklyRotaJson && dayColWeeklyRotaJson.updatedAt ? new Date(dayColWeeklyRotaJson.updatedAt).getTime() : 0;
+        const bestTs = Math.max(Number.isNaN(tsA) ? 0 : tsA, Number.isNaN(tsW) ? 0 : tsW);
+        const ts = bestTs > 0 ? new Date(bestTs) : null;
         const tsStr = (ts && !Number.isNaN(ts.getTime()))
           ? `${String(ts.getDate()).padStart(2, "0")}/${String(ts.getMonth() + 1).padStart(2, "0")}/${ts.getFullYear()} ${String(ts.getHours()).padStart(2, "0")}:${String(ts.getMinutes()).padStart(2, "0")}`
           : "預設基準";
-        metaEl.textContent = `同步自「實體更表與調更」｜更新：${tsStr}`;
+        metaEl.textContent = latestWkShort
+          ? `同步自「實體更表與調更」｜已更新至 ${latestWkShort}（${tsStr}）`
+          : `同步自「實體更表與調更」｜更新：${tsStr}`;
       }
     }
 
