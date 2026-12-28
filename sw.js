@@ -66,6 +66,22 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
+  // Network-First for weekly_rota_data.json so colleagues always get latest weekly rota without manual refresh
+  if (url.pathname.endsWith("/weekly_rota_data.json") || url.pathname === "/weekly_rota_data.json") {
+    event.respondWith(
+      fetch(req, { cache: "no-store" })
+        .then((netRes) => {
+          if (netRes && netRes.ok) {
+            const copy = netRes.clone();
+            caches.open(APP_CACHE).then((c) => c.put("./weekly_rota_data.json", copy)).catch(() => {});
+          }
+          return netRes;
+        })
+        .catch(() => caches.match("./weekly_rota_data.json"))
+    );
+    return;
+  }
+
   // Never intercept live Firestore / Firebase Auth API or external AI/Holiday APIs
   if (
     url.hostname.includes("firestore.googleapis.com") ||
