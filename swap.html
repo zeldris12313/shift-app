@@ -1184,6 +1184,11 @@
       } catch (e) {}
 
       applyWeeklyRotaJsonToState();
+      try {
+        localStorage.setItem("swap_rota_data_v2", JSON.stringify({
+          isLocked, selectedGroup, mySelfCanonicalName, groupCheckpoints
+        }));
+      } catch (e) {}
       const grpSel = document.getElementById("groupSelect");
       if (grpSel) grpSel.value = selectedGroup;
       populateMySelfSelect();
@@ -2200,10 +2205,18 @@
           if (p.groupCheckpoints) groupCheckpoints = p.groupCheckpoints;
         }
       } catch (e) {}
+      try {
+        const localFP = JSON.parse(localStorage.getItem(FLOAT_PH_CACHE_KEY) || "null");
+        if (localFP && typeof localFP === "object" && localFP.weeks) floatPhData = localFP;
+      } catch (e) {}
+      try {
+        const localWJ = JSON.parse(localStorage.getItem(WEEKLY_ROTA_CACHE_KEY) || "null");
+        if (localWJ && localWJ.weeks) weeklyRotaJson = localWJ;
+      } catch (e) {}
+      applyWeeklyRotaJsonToState();
       const grpSel = document.getElementById("groupSelect");
       if (grpSel) grpSel.value = selectedGroup;
       populateMySelfSelect();
-      applyWeeklyRotaJsonToState();
       updateAiStatusBadge();
       renderUI();
     })();
