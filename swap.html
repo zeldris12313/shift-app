@@ -2648,7 +2648,7 @@
 
 
   <!-- 📌 管理員：管理本週浮位彈窗（大假表分組 A-Z 一字排開即點即加，支援鎖定續浮） -->
-  <div class="modal-overlay" id="floatManageModal" onclick="if(event.target===this) closeFloatManageModal()">
+  <div class="modal-backdrop" id="floatManageModal" onclick="if(event.target===this) closeFloatManageModal()">
     <div class="modal-card" style="max-width:440px; max-height:86vh; overflow-y:auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
         <h3 style="margin:0; font-size:0.95rem; color:#0369a1;">📌 管理本週浮位</h3>
@@ -2669,7 +2669,7 @@
   </div>
 
   <!-- 🔴 管理員：手動管理本週 PH 彈窗（大假表分組 A-Z 一字排開即點即存） -->
-  <div class="modal-overlay" id="phManageModal" onclick="if(event.target===this) closePhManageModal()">
+  <div class="modal-backdrop" id="phManageModal" onclick="if(event.target===this) closePhManageModal()">
     <div class="modal-card" style="max-width:440px; max-height:86vh; overflow-y:auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
         <h3 style="margin:0; font-size:0.95rem; color:#dc2626;">🔴 管理本週 PH 標記</h3>
