@@ -858,6 +858,15 @@
       }
     }
 
+    function getWeeklyPhLabel(absW, name, dayIdx) {
+      const wd = weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(absW)];
+      if (!wd || !wd.phLabels) return "PH";
+      const canon = (resolveCanonicalName(name) || String(name || "")).trim().toLowerCase();
+      const map = wd.phLabels[canon];
+      const lbl = map && map[String(dayIdx)];
+      return (typeof lbl === "string" && lbl.trim()) ? lbl.trim() : "PH";
+    }
+
     function getWeeklyShiftOverride(absW, name, dayIdx) {
       const wd = weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(absW)];
       if (!wd || !wd.shiftOverrides) return null;
@@ -1329,7 +1338,7 @@
           else if (shift && shift.startsWith("N")) shiftClass = "shift-n";
 
           const isHighCol = (highlightDayIdx === d) ? "col-highlight" : "";
-          const phCellTag = phDays.includes(d) ? `<br><span class="ph-cell-badge">PH</span>` : "";
+          const phCellTag = phDays.includes(d) ? `<br><span class="ph-cell-badge">${getWeeklyPhLabel(currentViewAbsWeek, effectiveName, d)}</span>` : "";
           rowHtml += `<td class="${isHighCol} ${shiftClass}">${shift}${phCellTag}</td>`;
         }
         rowHtml += `</tr>`;
