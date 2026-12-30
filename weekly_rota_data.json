@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T21:34:38.079563+00:00",
+  "updatedAt": "2026-12-30T06:19:01.479160+00:00",
   "weeks": {
     "51": {
       "label": "28/12/2026 - 03/01/2027",
@@ -631,6 +631,171 @@
           "5": "9-1 (8-12) CYCLO"
         }
       }
+    },
+    "54": {
+      "label": "18/01/2027 - 24/01/2027",
+      "groups": {
+        "groupPharm": [
+          "Ho Chun Man",
+          "Lee Hau Yin",
+          "Kei Hoi Wing",
+          "Wong Chun",
+          "Ng Ka Wing",
+          "Ho Wing Him",
+          "Kwong Kwing Chung",
+          "Lam Chi Tak",
+          "Deng Ho Him",
+          "Tam Weng Heng",
+          "Lam Tsz Yin",
+          "Tou Wai Kio",
+          "Yeong Chung Yan",
+          "Jiang Yizhen"
+        ],
+        "groupSenior": [
+          "Wong Ying Fai",
+          "So Man Wai",
+          "Lam Sze Wan",
+          "Tam Wai Kin",
+          "Au Lai Ping",
+          "Leung Po Kuen"
+        ],
+        "groupCell": [
+          "Wu Yuen Ni",
+          "Ngan Lai Shan",
+          "Ip Ka Chun",
+          "Lee Chi Sik",
+          "Wong Kwan Ming",
+          "Fong Pik Lin"
+        ],
+        "group3": [
+          "Chan Ka Wing",
+          "Chum Chiu Tung",
+          "Ng Sze Hoi",
+          "Mak Siu Hong",
+          "Chan Sin Man",
+          "Yuen Mei I",
+          "Mak Ho Ka",
+          "Ching Chui Yee",
+          "Ku Ki Yiu",
+          "Tam Yuen Kam",
+          "Leung Wing Yee",
+          "Kwong Wai Yuen",
+          "Chan Ka Him",
+          "Lai Ming Yan"
+        ],
+        "group2": [
+          "Wong Ka Yan",
+          "Yeung Chi Shing",
+          "Yip Ka Sin",
+          "Cheng Hiu Chui",
+          "Che Wai Ip",
+          "Wong Shun Shing",
+          "Chow Yuen Man",
+          "Cheng Mun Yin",
+          "So Wai Ling",
+          "Lai Tsz",
+          "Chang Chung Man",
+          "Kwong Wai Nam"
+        ],
+        "group4": [
+          "Choi Ming Yeung",
+          "Chu Tsun Kai",
+          "Law Chi Hong",
+          "Yeung Tsz Wing",
+          "Ching Wing Han"
+        ]
+      },
+      "groupOnLeave": {
+        "groupSenior": [
+          "Chan Pui Shan (BREAK/AL)"
+        ],
+        "groupCell": [
+          "Choi Wang Chung"
+        ],
+        "group2": [
+          "Lau Yip Shing",
+          "Cheung Yuk Yee"
+        ]
+      },
+      "floatPharm": [
+        {
+          "id": "wj_54_so_tony",
+          "name": "So Tony",
+          "shifts": [
+            "1-9",
+            "1-10",
+            "10-5",
+            "9-5",
+            "9-1",
+            "10-6",
+            "W"
+          ],
+          "locked": false
+        },
+        {
+          "id": "wj_54_li_wai_chun",
+          "name": "Li Wai Chun",
+          "shifts": [
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-1",
+            "W"
+          ],
+          "locked": false
+        },
+        {
+          "id": "wj_54_yuen_ho_ching",
+          "name": "Yuen Ho Ching",
+          "shifts": [
+            "9-5",
+            "1-9",
+            "9-5",
+            "9-5",
+            "9-5",
+            "9-1",
+            "W"
+          ],
+          "locked": false
+        }
+      ],
+      "floatSer": [
+        {
+          "id": "wj_54_chan_ka_po",
+          "name": "Chan Ka Po",
+          "shifts": [
+            "9-5",
+            "9-5",
+            "1-9",
+            "1-9",
+            "9-5",
+            "W",
+            "9-1"
+          ],
+          "locked": false
+        }
+      ],
+      "ph": {
+        "deng ho him": [
+          1
+        ],
+        "yeong chung yan": [
+          5
+        ],
+        "au lai ping": [
+          1
+        ],
+        "yuen mei i": [
+          6
+        ],
+        "cheng mun yin": [
+          5
+        ]
+      },
+      "phLabels": {},
+      "shiftOverrides": {}
     }
   }
 }
