@@ -2252,8 +2252,7 @@
         : (dayColAdminAnchors.absWeek ?? DAY_COL_DEFAULT_BASE_ABS);
       const gOnLeave = (dayColAdminAnchors.groupOnLeave && Array.isArray(dayColAdminAnchors.groupOnLeave[grp])) ? dayColAdminAnchors.groupOnLeave[grp] : [];
       const adminEntry = { absWeek: gAbs, names: gNames, onLeave: gOnLeave, source: "admin" };
-      const merged = userList.filter(cp => cp && cp.source !== "admin" && cp.absWeek !== gAbs);
-      merged.push(adminEntry);
+      const merged = [adminEntry];
       if (dayColWeeklyRotaJson && dayColWeeklyRotaJson.weeks) {
         for (const [wkStr, wd] of Object.entries(dayColWeeklyRotaJson.weeks)) {
           const wNum = Number(wkStr);
@@ -2304,6 +2303,8 @@
       for (let w = checkpointAbs; w < targetAbs; w++) {
         const wInfo = getWeekInfoFromAbsIndex(w);
         if (wInfo.year < 2027) continue;
+        const wdCheck = dayColWeeklyRotaJson && dayColWeeklyRotaJson.weeks && dayColWeeklyRotaJson.weeks[String(w)];
+        if (wdCheck && wdCheck.groups && Array.isArray(wdCheck.groups[dayColActiveGroup])) continue;
         const ol = (w === checkpointAbs) ? (checkpointOnLeave || []) : [];
         const st = getDayColALStatus(name, w, ol);
         if (st === "AL") {
