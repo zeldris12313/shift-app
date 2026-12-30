@@ -796,6 +796,11 @@
     }
 
     // 查詢某位同事在「目前基準週 ~ 上一週」是否已經放過大假（返回最近一次已 AL 的週數標籤）
+    function isWeekUpdatedInJson(absW, grp) {
+      const wd = weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(absW)];
+      return Boolean(wd && wd.groups && Array.isArray(wd.groups[grp]));
+    }
+
     function getPriorLeaveInfo(name, currentAbsWeek, checkpointAbsWeek, checkpointOnLeave) {
       const startAbs = Math.min(checkpointAbsWeek, currentAbsWeek);
       if (currentAbsWeek <= startAbs) return null;
@@ -803,6 +808,8 @@
       for (let w = startAbs; w < currentAbsWeek; w++) {
         const ywCheck = getYearWeekFromAbsIndex(w);
         if (ywCheck.year < 2027) continue;
+        // 已更新實更嘅週唔再套用大假表作「之前已 AL」（實更已確認該同事當週有無放假）
+        if (isWeekUpdatedInJson(w, selectedGroup)) continue;
         const olList = (w === checkpointAbsWeek) ? (checkpointOnLeave || []) : [];
         const info = getLeaveStatusForPerson(name, w, olList);
         if (info && info.status === "confirmed") {
@@ -842,11 +849,12 @@
       for (const w of wKeys) {
         const wd = weeklyRotaJson.weeks[String(w)];
         if (!wd) continue;
-        // 1. 套用該週各組名單（若 Firestore admin checkpoint 同週未覆寫則加入）
+        // 1. 套用該週各組名單（移除所有舊自訂／殘留手動紀錄，只保留官方已更新週並由此自動順推後續）
         if (wd.groups && typeof wd.groups === "object") {
           for (const gKey of Object.keys(ROSTERS)) {
             if (Array.isArray(wd.groups[gKey]) && wd.groups[gKey].length === ROSTERS[gKey].totalRows) {
               ensureGroupCheckpoints(gKey);
+              groupCheckpoints[gKey] = (groupCheckpoints[gKey] || []).filter(cp => cp && (cp.source === "admin" || cp.source === "weekly_json"));
               upsertCheckpoint(gKey, w, wd.groups[gKey], (wd.groupOnLeave && wd.groupOnLeave[gKey]) || wd.onLeave || [], "weekly_json");
             }
           }
@@ -1236,19 +1244,11 @@
     // 4. 渲染主介面（含大假離位變色 ＋ 分段基準提示）
     // =========================================================
     function renderUI() {
+      isLocked = true;
       const lockBtn = document.getElementById("toggleLockBtn");
       const lockNotice = document.getElementById("lockNotice");
-      if (isLocked) {
-        lockBtn.innerHTML = "🔒 已鎖定名單（點擊手動微調）";
-        lockBtn.className = "btn btn-primary";
-        lockNotice.innerText = "✅ 名單已鎖定：翻週時依目前基準順著滾動，並自動比對大假表標示離位同事。";
-        lockNotice.style.color = "#15803d";
-      } else {
-        lockBtn.innerHTML = "🔓 手動微調中（點擊儲存並鎖定）";
-        lockBtn.className = "btn btn-warning";
-        lockNotice.innerText = "⚠️ 正在微調本週順序：改完按鎖定會將新順序套用於本週及之後（不影響之前週次）。";
-        lockNotice.style.color = "#b45309";
-      }
+      if (lockBtn) lockBtn.style.display = "none";
+      if (lockNotice) lockNotice.style.display = "none";
 
       const cp = getActiveCheckpoint(selectedGroup, currentViewAbsWeek);
       const weekDiff = currentViewAbsWeek - cp.absWeek;
@@ -1278,7 +1278,7 @@
         cpInfoText.innerHTML = (latestWkShort
           ? `🕒 已更新至 <b>${latestWkShort}</b> <span style="color:#64748b;font-weight:600;">(${updTimeStr})</span>`
           : `🕒 管理員更新時間：<b>${updTimeStr}</b>`) +
-          (hasCustom ? ` <button type="button" onclick="deleteActiveCheckpoint()" style="margin-left:5px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 5px;font-size:0.68rem;font-weight:700;cursor:pointer;">撤銷自訂</button>` : "");
+          "";
       }
       const remBtn = document.getElementById("btnRemindAdmin");
       if (remBtn) {
@@ -1464,51 +1464,47 @@
         });
       }
 
-      // 更新大假表偵測摘要（已更新週以實更 ON-LEAVE 為主；未更新週才用大假表推算）
+      // 更新大假表偵測摘要：
+      // - 已更新週：只顯示該週實更頁底 ON-LEAVE（以實更為準）
+      // - 未更新週（方案 A）：顯示全體 6 組本週大假總覽，避免跨組轉位遺漏
       const alBox = document.getElementById("alSummaryBox");
       if (alBox) {
         const isWeekUpdatedForSummary = Boolean(
           wkWJBreak && wkWJBreak.groups && Array.isArray(wkWJBreak.groups[selectedGroup])
         );
-        const curYWCheck = getYearWeekFromAbsIndex(currentViewAbsWeek);
-        if (!isWeekUpdatedForSummary && curYWCheck.year >= 2027 && leaveTableData && Array.isArray(leaveTableData.sections)) {
-          const grpToSecTitle = {
-            groupPharm: "Pharm",
-            groupSenior: "Senior",
-            groupCell: "Cell",
-            group2: "2組",
-            group3: "3組",
-            group4: "4組"
-          };
-          const targetSecTitle = grpToSecTitle[selectedGroup];
-          const secObj = leaveTableData.sections.find(s => String(s.title || "").trim() === targetSecTitle);
-          if (secObj && Array.isArray(secObj.members)) {
-            for (const m of secObj.members) {
-              const nm = String(m && m.name ? m.name : "").trim();
-              if (!nm) continue;
-              const alreadyListed = awayNotes.some(a => a.toLowerCase().startsWith(nm.toLowerCase() + "（"));
-              if (alreadyListed) continue;
-              const isConf = (Array.isArray(m.must) && m.must.includes(curYWCheck.weekNum))
-                || (Array.isArray(m.ticks) && m.ticks.includes(curYWCheck.weekNum));
-              const isPend = Array.isArray(m.pending) && m.pending.includes(curYWCheck.weekNum);
-              if (isConf) awayNotes.push(`${nm}（W${curYWCheck.weekNum} 大假）`);
-              else if (isPend) awayNotes.push(`${nm}（W${curYWCheck.weekNum} 待抽）`);
+        const curYW = getYearWeekFromAbsIndex(currentViewAbsWeek);
+        const parts = [];
+
+        if (isWeekUpdatedForSummary) {
+          const realOL = checkpointOnLeave.map(x => `${x}（ON-LEAVE）`);
+          if (realOL.length > 0) {
+            parts.push(`🏖️ <b>本週實更離位／ON-LEAVE：</b><br>${realOL.join("、")}`);
+          } else {
+            parts.push(`✅ 本組本週實更無 ON-LEAVE 離位紀錄。`);
+          }
+        } else {
+          const allDeptLeave = [];
+          if (curYW.year >= 2027 && leaveTableData && Array.isArray(leaveTableData.sections)) {
+            for (const secObj of leaveTableData.sections) {
+              const secTitle = String(secObj.title || "").trim();
+              for (const m of (secObj.members || [])) {
+                const nm = String(m && m.name ? m.name : "").trim();
+                if (!nm) continue;
+                const isConf = (Array.isArray(m.must) && m.must.includes(curYW.weekNum))
+                  || (Array.isArray(m.ticks) && m.ticks.includes(curYW.weekNum));
+                const isPend = Array.isArray(m.pending) && m.pending.includes(curYW.weekNum);
+                if (isConf) allDeptLeave.push(`${nm}（${secTitle} · W${curYW.weekNum} 大假）`);
+                else if (isPend) allDeptLeave.push(`${nm}（${secTitle} · W${curYW.weekNum} 待抽）`);
+              }
             }
           }
-        }
-        const extraOnLeave = checkpointOnLeave.filter(ol => {
-          const oc = resolveCanonicalName(ol) || ol;
-          return !awayNotes.some(a => a.toLowerCase().includes(oc.toLowerCase()));
-        });
-        const allItems = [...awayNotes, ...extraOnLeave.map(x => `${x}（ON-LEAVE）`)];
-        const parts = [];
-        const curYW = getYearWeekFromAbsIndex(currentViewAbsWeek);
-        if (allItems.length > 0) {
-          parts.push(`🏖️ <b>本週大假／離位偵測（已變色標示，推算仍照常順延）：</b><br>${allItems.join("、")}`);
-        } else if (curYW.year < 2027) {
-          parts.push(`ℹ️ 2026 年未匯入大假表（2026-27 大假表由 2027 年 W1 開始自動標示）。`);
-        } else {
-          parts.push(`✅ 本組本週暫無新大假離位紀錄。`);
+          if (allDeptLeave.length > 0) {
+            parts.push(`🏖️ <b>本週全體大假總覽（未更新週 · 大假表推算）：</b><br>${allDeptLeave.join("、")}`);
+          } else if (curYW.year < 2027) {
+            parts.push(`ℹ️ 2026 年未匯入大假表（2026-27 大假表由 2027 年 W1 開始自動標示）。`);
+          } else {
+            parts.push(`✅ 本週全體暫無大假紀錄。`);
+          }
         }
         if (pastAwayNotes.length > 0) {
           parts.push(`<div style="margin-top:5px;padding-top:5px;border-top:1px dashed #c4b5fd;color:#0369a1;">🔁 <b>之前已 AL（保持提醒，實際位置可能已調動）：</b><br>${pastAwayNotes.join("、")}</div>`);
