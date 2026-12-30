@@ -2367,14 +2367,17 @@
         return (typeof ov === "string" && ov.trim()) ? ov.trim() : null;
       };
 
+      const isWeekExplicitlyUpdated = Boolean(
+        wkWJ && wkWJ.groups && Array.isArray(wkWJ.groups[dayColActiveGroup])
+      );
       const buckets = { A: [], P: [], N: [], W: [], AL: [] };
       for (let r = 0; r < total; r++) {
         const targetIdx = ((r - (weekDiff % total)) + total) % total;
         const name = cp.names[targetIdx] || `第${r + 1}行`;
         const ovShift = getWjShiftOv(name);
         const shift = ovShift || (roster.data[r] && roster.data[r][dayIdx]) || "";
-        const alStatus = getDayColALStatus(name, targetAbs, cpOnLeave);
-        const priorAL = !alStatus ? getDayColPriorAL(name, targetAbs, cp.absWeek, cp.onLeave) : null;
+        const alStatus = isWeekExplicitlyUpdated ? null : getDayColALStatus(name, targetAbs, cpOnLeave);
+        const priorAL = (isWeekExplicitlyUpdated || alStatus) ? null : getDayColPriorAL(name, targetAbs, cp.absWeek, cp.onLeave);
         const dutyMeta = getRosterDutyMeta(dayColActiveGroup, r, dayIdx);
         const isPH = hasPhOnDay(name);
         const bKey = getDayColShiftBucket(shift, alStatus);
@@ -2434,6 +2437,18 @@
         const bKey = getDayColShiftBucket(shift, null);
         buckets[bKey].push({ name, shift, alStatus: null, priorAL: null, dutyMeta: null, isFloat: true, isPH });
       }
+      // ☕ 加入本週 BREAK（如有）
+      const bkList = (wkWJ && wkWJ.breakByGroup && Array.isArray(wkWJ.breakByGroup[dayColActiveGroup]))
+        ? wkWJ.breakByGroup[dayColActiveGroup]
+        : [];
+      for (const bk of bkList) {
+        const name = bk.name || "";
+        if (!name) continue;
+        const shift = (Array.isArray(bk.shifts) && bk.shifts[dayIdx]) || "";
+        const bkNote = (bk.notes && bk.notes[String(dayIdx)]) || "";
+        const bKey = (bkNote === "AL") ? "AL" : getDayColShiftBucket(shift, null);
+        buckets[bKey].push({ name, shift, alStatus: (bkNote === "AL" ? "AL" : null), priorAL: null, dutyMeta: null, isFloat: false, isBreak: true, breakNote: bkNote, isPH: false });
+      }
 
       const bucketMeta = [
         { key: "A",  label: "A 更",   color: "#0f766e", bg: "#f0fdfa", bd: "#99f6e4" },
@@ -2451,7 +2466,7 @@
         const topSep = renderedSections > 0 ? "border-top:1px dashed #cbd5e1; padding-top:7px;" : "";
         renderedSections++;
 
-        const cardsHtml = items.map(({ name, shift, alStatus, priorAL, dutyMeta, isFloat, isPH, isRedShift }) => {
+        const cardsHtml = items.map(({ name, shift, alStatus, priorAL, dutyMeta, isFloat, isBreak, breakNote, isPH, isRedShift }) => {
           let shiftColor = "#1e293b";
           let shiftBg = "#f1f5f9";
           if (isRedShift) { shiftColor = "#dc2626"; shiftBg = "#fee2e2"; }
@@ -2463,7 +2478,9 @@
           const cardBd = isPH ? "#fca5a5" : (alStatus === "AL" ? "#c4b5fd" : (alStatus === "待抽" ? "#fcd34d" : (priorAL ? "#fdba74" : (isFloat ? "#7dd3fc" : "#e2e8f0"))));
           const floatBadge = isFloat
             ? `<span style="font-size:0.58rem;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;padding:0px 3px;border-radius:4px;margin-left:2px;">浮</span>`
-            : "";
+            : (isBreak
+              ? `<span style="font-size:0.58rem;background:#fef3c7;color:#b45309;border:1px solid #f59e0b;padding:0px 3px;border-radius:4px;margin-left:2px;font-weight:800;">${escapeHtml(breakNote === "BREAK" ? "BREAK" : "BREAK")}</span>`
+              : "");
           const phBadge = isPH
             ? `<span style="font-size:0.58rem;background:#dc2626;color:#fff;padding:0px 4px;border-radius:999px;margin-left:2px;font-weight:800;">${escapeHtml(getPhLabelOnDay(name))}</span>`
             : "";
