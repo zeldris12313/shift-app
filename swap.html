@@ -422,6 +422,44 @@
     .float-row td {
       background: #f8fafc;
     }
+    .al-grid-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 5px;
+      font-size: 0.70rem;
+      table-layout: fixed;
+    }
+    .al-grid-table th {
+      border-bottom: 1.5px solid #cbd5e1;
+      border-left: none;
+      border-right: none;
+      padding: 3px 2px;
+      text-align: center;
+      font-weight: 800;
+      color: #475569;
+      background: rgba(255,255,255,0.65);
+    }
+    .al-grid-table td {
+      border: none;
+      padding: 4px 2px 2px 2px;
+      vertical-align: top;
+      text-align: center;
+      line-height: 1.35;
+      color: #1e293b;
+      word-break: break-word;
+    }
+    .fixed-section-row td {
+      background: #f1f5f9 !important;
+      color: #334155 !important;
+      font-size: 0.72rem !important;
+      font-weight: 800 !important;
+      text-align: left !important;
+      padding: 4px 8px !important;
+      border-top: 2px solid #94a3b8 !important;
+      border-bottom: 1px solid #cbd5e1 !important;
+    }
+    .name-clickable { cursor: pointer; }
+    .name-clickable:active { opacity: 0.65; }
     .break-section-row td {
       background: #fef3c7 !important;
       color: #92400e !important;
@@ -1381,7 +1419,7 @@
           else if (priorAL) tagHtml = `<span class="al-tag al-tag-past">已AL (${priorAL})</span>`;
           const nameSpanCls = (leaveInfo?.status === "confirmed") ? "al-name-strike" : "";
           const undetStyle = isUndetected ? 'color:#b91c1c;font-style:italic;' : '';
-          rowHtml += `<td class="name-col" style="${undetStyle}"><span class="${nameSpanCls}">${effectiveName}</span>${isMyRow ? " 📍" : ""}${tagHtml}${phNameBadge}</td>`;
+          rowHtml += `<td class="name-col name-clickable" style="${undetStyle}" onclick="openPersonAlCard('${String(effectiveName).replace(/'/g, "\\'")}')"><span class="${nameSpanCls}">${effectiveName}</span>${isMyRow ? " 📍" : ""}${tagHtml}${phNameBadge}</td>`;
         } else {
           rowHtml += `<td class="name-col"><input class="name-input" type="text" value="${effectiveName}" onchange="updateEditingName(${rowIdx}, this.value)">${phNameBadge}</td>`;
         }
@@ -1419,7 +1457,7 @@
           const fpShifts = Array.isArray(fp.shifts) && fp.shifts.length === 7 ? fp.shifts : FLOAT_DEFAULT_SHIFTS;
 
           let fRowHtml = `<tr class="float-row${isMyFp ? ' my-row-highlight' : ''}">`;
-          fRowHtml += `<td class="name-col">${fpName}${isMyFp ? " 📍" : ""}<span class="float-tag-badge">${fp.locked ? "🔒浮" : "浮"}</span>${fpPhBadge}</td>`;
+          fRowHtml += `<td class="name-col name-clickable" onclick="openPersonAlCard('${String(fpName).replace(/'/g, "\\'")}')">${fpName}${isMyFp ? " 📍" : ""}<span class="float-tag-badge">${fp.locked ? "🔒浮" : "浮"}</span>${fpPhBadge}</td>`;
           for (let d = 0; d < 7; d++) {
             const sh = fpShifts[d] || "";
             let shiftClass = "";
@@ -1447,7 +1485,7 @@
           const bkShifts = Array.isArray(bk.shifts) && bk.shifts.length === 7 ? bk.shifts : FLOAT_DEFAULT_SHIFTS;
           const bkNotes = (bk.notes && typeof bk.notes === "object") ? bk.notes : {};
           let bRowHtml = `<tr class="break-row">`;
-          bRowHtml += `<td class="name-col">${bkName}<span class="break-tag-badge">BREAK</span></td>`;
+          bRowHtml += `<td class="name-col name-clickable" onclick="openPersonAlCard('${String(bkName).replace(/'/g, "\\'")}')">${bkName}<span class="break-tag-badge">BREAK</span></td>`;
           for (let d = 0; d < 7; d++) {
             const sh = bkShifts[d] || "";
             const note = bkNotes[String(d)] || "";
@@ -1464,11 +1502,66 @@
         });
       }
 
-      // 更新大假表偵測摘要：
-      // - 已更新週：只顯示該週實更頁底 ON-LEAVE（以實更為準）
-      // - 未更新週（方案 A）：顯示全體 6 組本週大假總覽，避免跨組轉位遺漏
+      // 👤 Senior 專屬獨立固定行：Ip Fong Fong（唔參與 6 人輪轉；已更新週跟實更，未更新週預設 9-5×5 / 六 9-1 / 日 W）
+      if (selectedGroup === "groupSenior") {
+        const fixedList = (wkWJBreak && Array.isArray(wkWJBreak.fixedSenior) && wkWJBreak.fixedSenior.length > 0)
+          ? wkWJBreak.fixedSenior
+          : [{ name: "Ip Fong Fong", shifts: ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"] }];
+        tbody.innerHTML += `<tr class="fixed-section-row"><td colspan="8">👤 固定獨立更（不輪轉）</td></tr>`;
+        fixedList.forEach((fx) => {
+          const fxName = fx.name || "Ip Fong Fong";
+          const fxShifts = (Array.isArray(fx.shifts) && fx.shifts.length === 7) ? fx.shifts : FLOAT_DEFAULT_SHIFTS;
+          const fxPhDays = getColleaguePhDays(currentViewAbsWeek, fxName);
+          const fxUpdated = Boolean(wkWJBreak && wkWJBreak.groups && Array.isArray(wkWJBreak.groups["groupSenior"]));
+          const fxLeave = fxUpdated ? null : getLeaveStatusForPerson(fxName, currentViewAbsWeek, []);
+          let fxTag = "";
+          let fxRowCls = "";
+          let fxNameCls = "";
+          if (fxLeave?.status === "confirmed") { fxTag = `<span class="al-tag al-tag-confirmed">🏖️ AL</span>`; fxRowCls = "al-away-row"; fxNameCls = "al-name-strike"; }
+          else if (fxLeave?.status === "pending") { fxTag = `<span class="al-tag al-tag-pending">待抽</span>`; fxRowCls = "al-pending-row"; }
+          let fxHtml = `<tr class="${fxRowCls}">`;
+          fxHtml += `<td class="name-col name-clickable" onclick="openPersonAlCard('${String(fxName).replace(/'/g, "\'")}')"><span class="${fxNameCls}">${fxName}</span>${fxTag}</td>`;
+          for (let d = 0; d < 7; d++) {
+            const sh = fxShifts[d] || "";
+            let shiftClass = "";
+            if (sh === "W") shiftClass = "shift-w";
+            else if (/^[1-6]-/.test(sh)) shiftClass = "shift-p";
+            else if (sh && sh.startsWith("N")) shiftClass = "shift-n";
+            const isHighCol = (highlightDayIdx === d) ? "col-highlight" : "";
+            const phCellTag = fxPhDays.includes(d) ? `<br><span class="ph-cell-badge">${getWeeklyPhLabel(currentViewAbsWeek, fxName, d)}</span>` : "";
+            fxHtml += `<td class="${isHighCol} ${shiftClass}">${sh}${phCellTag}</td>`;
+          }
+          fxHtml += `</tr>`;
+          tbody.innerHTML += fxHtml;
+        });
+      }
+
+      // 更新大假表偵測摘要（6 欄橫向表格：Pharm | Senior | Cell | 2組 | 3組 | 4組，直不間線）
       const alBox = document.getElementById("alSummaryBox");
       if (alBox) {
+        const SIX_COLS = ["Pharm", "Senior", "Cell", "2組", "3組", "4組"];
+        const buildSixColTable = (colMap) => {
+          const ths = SIX_COLS.map(c => `<th>${c}</th>`).join("");
+          const tds = SIX_COLS.map(c => {
+            const arr = colMap[c] || [];
+            if (arr.length === 0) return `<td style="color:#cbd5e1;">—</td>`;
+            return `<td>${arr.map(txt => `<div style="margin-bottom:2px;">${txt}</div>`).join("")}</td>`;
+          }).join("");
+          return `<table class="al-grid-table"><thead><tr>${ths}</tr></thead><tbody><tr>${tds}</tr></tbody></table>`;
+        };
+        const getLeaveSecTitleForName = (nm) => {
+          const low = String(nm || "").trim().toLowerCase();
+          if (leaveTableData && Array.isArray(leaveTableData.sections)) {
+            for (const sec of leaveTableData.sections) {
+              if ((sec.members || []).some(m => String(m?.name || "").trim().toLowerCase() === low)) {
+                return String(sec.title || "").trim();
+              }
+            }
+          }
+          const grpToTitle = { groupPharm: "Pharm", groupSenior: "Senior", groupCell: "Cell", group2: "2組", group3: "3組", group4: "4組" };
+          return grpToTitle[selectedGroup] || "3組";
+        };
+
         const isWeekUpdatedForSummary = Boolean(
           wkWJBreak && wkWJBreak.groups && Array.isArray(wkWJBreak.groups[selectedGroup])
         );
@@ -1476,42 +1569,92 @@
         const parts = [];
 
         if (isWeekUpdatedForSummary) {
-          const realOL = checkpointOnLeave.map(x => `${x}（ON-LEAVE）`);
-          if (realOL.length > 0) {
-            parts.push(`🏖️ <b>本週實更離位／ON-LEAVE：</b><br>${realOL.join("、")}`);
-          } else {
-            parts.push(`✅ 本組本週實更無 ON-LEAVE 離位紀錄。`);
+          const olMap = { Pharm: [], Senior: [], Cell: [], "2組": [], "3組": [], "4組": [] };
+          const gOL = (wkWJBreak && wkWJBreak.groupOnLeave) || {};
+          const gKeyToCol = { groupPharm: "Pharm", groupSenior: "Senior", groupCell: "Cell", group2: "2組", group3: "3組", group4: "4組" };
+          let totalOL = 0;
+          for (const [gk, list] of Object.entries(gOL)) {
+            const col = gKeyToCol[gk];
+            if (!col || !Array.isArray(list)) continue;
+            for (const item of list) {
+              olMap[col].push(item);
+              totalOL++;
+            }
           }
+          if (totalOL > 0) {
+            parts.push(`<div>🏖️ <b>本週實更離位／ON-LEAVE：</b></div>${buildSixColTable(olMap)}`);
+          } else {
+            parts.push(`✅ 本週實更暫無 ON-LEAVE 離位紀錄。`);
+          }
+        } else if (curYW.year < 2027) {
+          parts.push(`ℹ️ 2026 年未匯入大假表（2026-27 大假表由 2027 年 W1 開始自動標示）。`);
         } else {
-          const allDeptLeave = [];
-          if (curYW.year >= 2027 && leaveTableData && Array.isArray(leaveTableData.sections)) {
+          // 本週全體大假（不寫 W 幾，純列人名）
+          const curMap = { Pharm: [], Senior: [], Cell: [], "2組": [], "3組": [], "4組": [] };
+          let curCount = 0;
+          if (leaveTableData && Array.isArray(leaveTableData.sections)) {
             for (const secObj of leaveTableData.sections) {
-              const secTitle = String(secObj.title || "").trim();
+              const col = String(secObj.title || "").trim();
+              if (!curMap[col]) continue;
               for (const m of (secObj.members || [])) {
                 const nm = String(m && m.name ? m.name : "").trim();
                 if (!nm) continue;
                 const isConf = (Array.isArray(m.must) && m.must.includes(curYW.weekNum))
                   || (Array.isArray(m.ticks) && m.ticks.includes(curYW.weekNum));
                 const isPend = Array.isArray(m.pending) && m.pending.includes(curYW.weekNum);
-                if (isConf) allDeptLeave.push(`${nm}（${secTitle} · W${curYW.weekNum} 大假）`);
-                else if (isPend) allDeptLeave.push(`${nm}（${secTitle} · W${curYW.weekNum} 待抽）`);
+                if (isConf) { curMap[col].push(nm); curCount++; }
+                else if (isPend) { curMap[col].push(`${nm}<span style="color:#b45309;font-size:0.62rem;">(待抽)</span>`); curCount++; }
               }
             }
           }
-          if (allDeptLeave.length > 0) {
-            parts.push(`🏖️ <b>本週全體大假總覽（未更新週 · 大假表推算）：</b><br>${allDeptLeave.join("、")}`);
-          } else if (curYW.year < 2027) {
-            parts.push(`ℹ️ 2026 年未匯入大假表（2026-27 大假表由 2027 年 W1 開始自動標示）。`);
+          if (curCount > 0) {
+            parts.push(`<div>🏖️ <b>本週全體大假（大假表推算）：</b></div>${buildSixColTable(curMap)}`);
           } else {
             parts.push(`✅ 本週全體暫無大假紀錄。`);
           }
-        }
-        if (pastAwayNotes.length > 0) {
-          parts.push(`<div style="margin-top:5px;padding-top:5px;border-top:1px dashed #c4b5fd;color:#0369a1;">🔁 <b>之前已 AL（保持提醒，實際位置可能已調動）：</b><br>${pastAwayNotes.join("、")}</div>`);
+
+          // 之前已 AL（全體 6 欄表格，保留 W 幾）
+          const priorMap = { Pharm: [], Senior: [], Cell: [], "2組": [], "3組": [], "4組": [] };
+          let priorCount = 0;
+          const seenPrior = new Set();
+          if (leaveTableData && Array.isArray(leaveTableData.sections)) {
+            // 找出最新已更新週次，僅掃描未更新且小於 currentViewAbsWeek 的週次
+            const wKeysNum = (weeklyRotaJson && weeklyRotaJson.weeks)
+              ? Object.keys(weeklyRotaJson.weeks).map(Number).filter(n => !Number.isNaN(n))
+              : [];
+            const maxUpdW = wKeysNum.length > 0 ? Math.max(...wKeysNum) : (cp.absWeek - 1);
+            const scanStart = Math.max(cp.absWeek, maxUpdW + 1);
+            if (currentViewAbsWeek > scanStart) {
+              for (const secObj of leaveTableData.sections) {
+                const col = String(secObj.title || "").trim();
+                if (!priorMap[col]) continue;
+                for (const m of (secObj.members || [])) {
+                  const nm = String(m && m.name ? m.name : "").trim();
+                  if (!nm || seenPrior.has(nm.toLowerCase())) continue;
+                  let latestW = null;
+                  for (let w = scanStart; w < currentViewAbsWeek; w++) {
+                    const ywW = getYearWeekFromAbsIndex(w);
+                    if (ywW.year < 2027) continue;
+                    const isConf = (Array.isArray(m.must) && m.must.includes(ywW.weekNum))
+                      || (Array.isArray(m.ticks) && m.ticks.includes(ywW.weekNum));
+                    if (isConf) latestW = `W${ywW.weekNum}`;
+                  }
+                  if (latestW) {
+                    seenPrior.add(nm.toLowerCase());
+                    priorMap[col].push(`${nm} <span style="color:#c2410c;font-weight:700;">(${latestW})</span>`);
+                    priorCount++;
+                  }
+                }
+              }
+            }
+          }
+          if (priorCount > 0) {
+            parts.push(`<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1;">🔁 <b>之前已 AL（未更新推算，實際位置可能已調動）：</b></div>${buildSixColTable(priorMap)}`);
+          }
         }
         alBox.innerHTML = parts.join("");
-        alBox.style.display = "block";
       }
+
     }
 
     // 暫存解鎖編輯中名單（鎖定時才會成為 currentViewAbsWeek 的新 Checkpoint）
@@ -2745,6 +2888,125 @@
       if (document.visibilityState === "visible") refreshWeeklyRotaSilently();
     });
     window.addEventListener("focus", () => refreshWeeklyRotaSilently());
+
+    // =========================================================
+    // 🏖️ 點擊人名查看個人 2027 大假總覽（已過灰字劃線、實更未放標示 (？)）
+    // =========================================================
+    function getAbsIndexForYearWeek(targetYear, weekNum) {
+      let startAbs = -1; // 2026 W1
+      for (let y = 2026; y < targetYear; y++) {
+        startAbs += getWeeksInYear(y);
+      }
+      return startAbs + (weekNum - 1);
+    }
+
+    function didColleagueWorkInUpdatedWeek(absW, name) {
+      const wd = weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(absW)];
+      if (!wd || !wd.groups) return false;
+      const low = String(name || "").trim().toLowerCase();
+      for (const arr of Object.values(wd.groups)) {
+        if (Array.isArray(arr) && arr.some(n => String(n || "").trim().toLowerCase() === low)) return true;
+      }
+      for (const fp of (wd.floatPharm || [])) {
+        if (String(fp?.name || "").trim().toLowerCase() === low) return true;
+      }
+      for (const fp of (wd.floatSer || [])) {
+        if (String(fp?.name || "").trim().toLowerCase() === low) return true;
+      }
+      for (const fx of (wd.fixedSenior || [])) {
+        if (String(fx?.name || "").trim().toLowerCase() === low) return true;
+      }
+      return false;
+    }
+
+    window.openPersonAlCard = (rawName) => {
+      const canon = resolveCanonicalName(rawName) || String(rawName || "").trim();
+      if (!canon || canon.includes("Detect 唔到")) return;
+      const modal = document.getElementById("personAlModal");
+      const titleEl = document.getElementById("personAlTitle");
+      const bodyEl = document.getElementById("personAlBody");
+      if (!modal || !titleEl || !bodyEl) return;
+
+      titleEl.textContent = `🏖️ ${canon} — 2027 大假表`;
+
+      // 從大假表找出此人所有 2027 大假週次
+      let memberObj = null;
+      let secTitle = "";
+      if (leaveTableData && Array.isArray(leaveTableData.sections)) {
+        for (const sec of leaveTableData.sections) {
+          const found = (sec.members || []).find(m => String(m?.name || "").trim().toLowerCase() === canon.toLowerCase());
+          if (found) { memberObj = found; secTitle = sec.title || ""; break; }
+        }
+      }
+
+      if (!memberObj) {
+        bodyEl.innerHTML = `<div style="text-align:center; padding:14px; color:#64748b; font-size:0.82rem;">大假表暫無 ${canon} 嘅紀錄</div>`;
+        modal.style.display = "flex";
+        return;
+      }
+
+      const weekItems = [];
+      const addW = (wNum, kind) => {
+        if (!weekItems.some(x => x.wNum === wNum)) weekItems.push({ wNum, kind });
+      };
+      (memberObj.must || []).forEach(w => addW(Number(w), "必放"));
+      (memberObj.ticks || []).forEach(w => addW(Number(w), "AL"));
+      (memberObj.pending || []).forEach(w => addW(Number(w), "待抽"));
+      weekItems.sort((a, b) => a.wNum - b.wNum);
+
+      if (weekItems.length === 0) {
+        bodyEl.innerHTML = `<div style="text-align:center; padding:14px; color:#64748b; font-size:0.82rem;">暫無已選 2027 大假週次</div>`;
+        modal.style.display = "flex";
+        return;
+      }
+
+      const todayMid = new Date();
+      todayMid.setHours(0, 0, 0, 0);
+
+      const rowsHtml = weekItems.map(({ wNum, kind }) => {
+        const absW = getAbsIndexForYearWeek(2027, wNum);
+        const mon = getMondayOfWeek(absW);
+        const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+        sun.setHours(23, 59, 59, 999);
+        const isPast = sun.getTime() < todayMid.getTime();
+        const workedInstead = didColleagueWorkInUpdatedWeek(absW, canon);
+        const dateStr = `${mon.getDate()}/${mon.getMonth() + 1} - ${sun.getDate()}/${sun.getMonth() + 1}`;
+
+        const textStyle = isPast
+          ? "color:#94a3b8; text-decoration:line-through;"
+          : "color:#0f172a; font-weight:700;";
+        const kindBadge = kind === "待抽"
+          ? `<span style="font-size:0.66rem; background:#fef3c7; color:#b45309; padding:1px 5px; border-radius:999px; margin-left:4px; text-decoration:none; display:inline-block;">待抽</span>`
+          : (kind === "必放" ? `<span style="font-size:0.66rem; background:#ede9fe; color:#6d28d9; padding:1px 5px; border-radius:999px; margin-left:4px; text-decoration:none; display:inline-block;">必放</span>` : "");
+        const qBadge = workedInstead
+          ? `<span style="font-size:0.74rem; font-weight:900; color:#d97706; background:#fef3c7; border:1px solid #f59e0b; padding:1px 6px; border-radius:999px; white-space:nowrap;">（？）</span>`
+          : "";
+
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 8px; border-bottom:1px solid #e2e8f0; background:${isPast ? '#f8fafc' : '#fff'};">
+            <div style="display:flex; align-items:center; gap:8px; ${textStyle}">
+              <span style="min-width:34px; font-weight:800; color:${isPast ? '#94a3b8' : '#7c3aed'};">W${wNum}</span>
+              <span style="font-size:0.82rem;">${dateStr}</span>
+              ${kindBadge}
+            </div>
+            <div>${qBadge}</div>
+          </div>
+        `;
+      }).join("");
+
+      const quotaStr = memberObj.quota ? `（全年 ${memberObj.quota} 週）` : "";
+      bodyEl.innerHTML = `
+        <div style="font-size:0.72rem; color:#64748b; margin-bottom:6px;">大假表組別：<b>${secTitle}</b> ${quotaStr}</div>
+        <div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">${rowsHtml}</div>
+        <div style="font-size:0.68rem; color:#64748b; margin-top:7px;">提示：已過期會灰字劃線；若實更已更新但當週未放假會標示 <b>（？）</b>。</div>
+      `;
+      modal.style.display = "flex";
+    };
+
+    window.closePersonAlModal = () => {
+      const modal = document.getElementById("personAlModal");
+      if (modal) modal.style.display = "none";
+    };
 </script>
 </head>
 <body>
@@ -2924,6 +3186,18 @@
       <div id="phDayTogglePanel" style="background:#fef2f2; border:1px solid #fca5a5; border-radius:8px; padding:8px; margin-bottom:10px;"></div>
       <div style="font-size:0.76rem; font-weight:800; color:#334155; margin-bottom:5px;">本週已標記 PH 名單：</div>
       <div id="phExistingList"></div>
+    </div>
+  </div>
+
+
+  <!-- 🏖️ 點擊人名：個人 2027 大假彈出小卡片（點空白處即關閉） -->
+  <div class="modal-backdrop" id="personAlModal" onclick="if(event.target===this) closePersonAlModal()">
+    <div class="modal-card" style="max-width:340px; padding:13px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <h3 id="personAlTitle" style="margin:0; font-size:0.92rem; color:#6d28d9;">🏖️ 個人大假表</h3>
+        <button type="button" class="btn btn-ghost" style="padding:3px 8px; font-size:0.74rem;" onclick="closePersonAlModal()">關閉</button>
+      </div>
+      <div id="personAlBody"></div>
     </div>
   </div>
 
