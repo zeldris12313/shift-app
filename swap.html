@@ -897,26 +897,8 @@
             }
           }
         }
-        // 2. 合併浮位與 PH（Firestore 手動調整優先，未調整則採用 weekly_rota_data.json）
+        // 2. 合併 PH（浮位已改由 getEffectiveFloatList 即時推算及對齊，不污染手動紀錄）
         const wk = getWeekFloatPh(w);
-        if (Array.isArray(wd.floatPharm)) {
-          for (const fp of wd.floatPharm) {
-            if (!fp || !fp.name) continue;
-            const low = fp.name.toLowerCase();
-            if (!(wk.removedFloatPharm || []).includes(low) && !wk.floatPharm.some(x => (x.name || "").toLowerCase() === low)) {
-              wk.floatPharm.push({ ...fp, shifts: Array.isArray(fp.shifts) && fp.shifts.length === 7 ? [...fp.shifts] : [...FLOAT_DEFAULT_SHIFTS] });
-            }
-          }
-        }
-        if (Array.isArray(wd.floatSer)) {
-          for (const fp of wd.floatSer) {
-            if (!fp || !fp.name) continue;
-            const low = fp.name.toLowerCase();
-            if (!(wk.removedFloatSer || []).includes(low) && !wk.floatSer.some(x => (x.name || "").toLowerCase() === low)) {
-              wk.floatSer.push({ ...fp, shifts: Array.isArray(fp.shifts) && fp.shifts.length === 7 ? [...fp.shifts] : [...FLOAT_DEFAULT_SHIFTS] });
-            }
-          }
-        }
         if (wd.ph && typeof wd.ph === "object") {
           for (const [k, days] of Object.entries(wd.ph)) {
             const low = k.trim().toLowerCase();
@@ -973,16 +955,55 @@
 
     function getEffectiveFloatList(poolKey, targetAbs) {
       const removedKey = (poolKey === "floatPharm") ? "removedFloatPharm" : "removedFloatSer";
+      const isTargetUpdated = Boolean(weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(targetAbs)]);
+      const map = new Map();
+
+      // 1. 來源一：weekly_rota_data.json
+      //    - 若該週已更新：嚴格採用該週嘅浮位名單
+      //    - 若該週未更新：自動由「最近已更新嗰週」順推浮位直落（直到下次更新為止）
+      if (weeklyRotaJson && weeklyRotaJson.weeks) {
+        let sourceW = null;
+        if (isTargetUpdated) {
+          sourceW = targetAbs;
+        } else {
+          const prevUpdated = Object.keys(weeklyRotaJson.weeks)
+            .map(Number)
+            .filter(w => !Number.isNaN(w) && w < targetAbs)
+            .sort((a, b) => b - a);
+          if (prevUpdated.length > 0) sourceW = prevUpdated[0];
+        }
+        if (sourceW !== null) {
+          const wd = weeklyRotaJson.weeks[String(sourceW)];
+          const arr = (wd && Array.isArray(wd[poolKey])) ? wd[poolKey] : [];
+          for (const item of arr) {
+            if (!item || !item.name) continue;
+            const low = String(item.name).trim().toLowerCase();
+            if (poolKey === "floatSer" && low === "ip fong fong") continue;
+            map.set(low, {
+              id: item.id || ("wj_" + sourceW + "_" + low),
+              name: item.name,
+              shifts: (sourceW === targetAbs && Array.isArray(item.shifts) && item.shifts.length === 7)
+                ? [...item.shifts]
+                : [...FLOAT_DEFAULT_SHIFTS],
+              locked: Boolean(item.locked),
+              inherited: (sourceW !== targetAbs),
+              fromAbs: sourceW
+            });
+          }
+        }
+      }
+
+      // 2. 來源二：管理員手動於 Firestore 微調（swap_float_ph_v1）
       const weeksObj = (floatPhData && floatPhData.weeks) || {};
       const sortedWeeks = Object.keys(weeksObj)
         .map(Number)
         .filter(w => !Number.isNaN(w) && w <= targetAbs)
         .sort((a, b) => a - b);
 
-      const map = new Map();
       for (const w of sortedWeeks) {
         const wk = weeksObj[String(w)];
         if (!wk) continue;
+        if (isTargetUpdated && w < targetAbs) continue;
         const removed = Array.isArray(wk[removedKey]) ? wk[removedKey] : [];
         for (const rm of removed) {
           map.delete(String(rm || "").trim().toLowerCase());
@@ -991,6 +1012,7 @@
         for (const item of arr) {
           if (!item || !item.name) continue;
           const low = String(item.name).trim().toLowerCase();
+          if (poolKey === "floatSer" && low === "ip fong fong") continue;
           if (w === targetAbs) {
             map.set(low, {
               id: item.id || ("fp_" + w + "_" + low),
@@ -1000,7 +1022,7 @@
               inherited: false,
               fromAbs: w
             });
-          } else if (item.locked) {
+          } else if (item.locked && !map.has(low)) {
             map.set(low, {
               id: item.id || ("fp_" + w + "_" + low),
               name: item.name,
@@ -1009,8 +1031,6 @@
               inherited: true,
               fromAbs: w
             });
-          } else {
-            map.delete(low);
           }
         }
       }
@@ -1456,8 +1476,15 @@
           const fpPhBadge = "";
           const fpShifts = Array.isArray(fp.shifts) && fp.shifts.length === 7 ? fp.shifts : FLOAT_DEFAULT_SHIFTS;
 
-          let fRowHtml = `<tr class="float-row${isMyFp ? ' my-row-highlight' : ''}">`;
-          fRowHtml += `<td class="name-col name-clickable" onclick="openPersonAlCard('${String(fpName).replace(/'/g, "\\'")}')">${fpName}${isMyFp ? " 📍" : ""}<span class="float-tag-badge">${fp.locked ? "🔒浮" : "浮"}</span>${fpPhBadge}</td>`;
+          const fpWeekUpdated = Boolean(weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(currentViewAbsWeek)]);
+          const fpLeave = fpWeekUpdated ? null : getLeaveStatusForPerson(fpName, currentViewAbsWeek, []);
+          let fpAlTag = "";
+          let fpRowExtra = "";
+          let fpNameCls = "";
+          if (fpLeave?.status === "confirmed") { fpAlTag = `<span class="al-tag al-tag-confirmed">🏖️ AL</span>`; fpRowExtra = " al-away-row"; fpNameCls = "al-name-strike"; }
+          else if (fpLeave?.status === "pending") { fpAlTag = `<span class="al-tag al-tag-pending">待抽</span>`; fpRowExtra = " al-pending-row"; }
+          let fRowHtml = `<tr class="float-row${isMyFp ? ' my-row-highlight' : ''}${fpRowExtra}">`;
+          fRowHtml += `<td class="name-col name-clickable" onclick="openPersonAlCard('${String(fpName).replace(/'/g, "\\'")}')"><span class="${fpNameCls}">${fpName}</span>${isMyFp ? " 📍" : ""}<span class="float-tag-badge">${fp.locked ? "🔒浮" : "浮"}</span>${fpAlTag}${fpPhBadge}</td>`;
           for (let d = 0; d < 7; d++) {
             const sh = fpShifts[d] || "";
             let shiftClass = "";
