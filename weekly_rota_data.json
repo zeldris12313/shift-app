@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T06:19:01.479160+00:00",
+  "updatedAt": "2026-12-30T06:54:31.089855+00:00",
   "weeks": {
     "51": {
       "label": "28/12/2026 - 03/01/2027",
@@ -531,9 +531,6 @@
         "groupPharm": [
           "Li Wai Chun"
         ],
-        "groupSenior": [
-          "Chan Pui Shan (AL/BREAK)"
-        ],
         "group2": [
           "Cheung Yuk Yee",
           "Lau Yip Shing"
@@ -630,6 +627,30 @@
         "ho chun man": {
           "5": "9-1 (8-12) CYCLO"
         }
+      },
+      "breakByGroup": {
+        "groupSenior": [
+          {
+            "name": "Chan Pui Shan",
+            "shifts": [
+              "9-5",
+              "9-5",
+              "9-5",
+              "9-5",
+              "9-5",
+              "9-1",
+              "W"
+            ],
+            "notes": {
+              "0": "AL",
+              "1": "AL",
+              "2": "AL",
+              "3": "AL",
+              "4": "AL",
+              "5": "BREAK"
+            }
+          }
+        ]
       }
     },
     "54": {
@@ -706,9 +727,6 @@
         ]
       },
       "groupOnLeave": {
-        "groupSenior": [
-          "Chan Pui Shan (BREAK/AL)"
-        ],
         "groupCell": [
           "Choi Wang Chung"
         ],
@@ -795,7 +813,27 @@
         ]
       },
       "phLabels": {},
-      "shiftOverrides": {}
+      "shiftOverrides": {},
+      "breakByGroup": {
+        "groupSenior": [
+          {
+            "name": "Chan Pui Shan",
+            "shifts": [
+              "9-5",
+              "9-5",
+              "9-5",
+              "9-5",
+              "9-5",
+              "9-1",
+              "W"
+            ],
+            "notes": {
+              "0": "BREAK",
+              "5": "AL"
+            }
+          }
+        ]
+      }
     }
   }
 }
