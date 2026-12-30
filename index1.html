@@ -2450,6 +2450,20 @@
         const bKey = (bkNote === "AL") ? "AL" : getDayColShiftBucket(shift, null);
         buckets[bKey].push({ name, shift, alStatus: (bkNote === "AL" ? "AL" : null), priorAL: null, dutyMeta: null, isFloat: false, isBreak: true, breakNote: bkNote, isPH: false });
       }
+      // 👤 Senior 固定獨立行（Ip Fong Fong）
+      if (dayColActiveGroup === "groupSenior") {
+        const fxList = (wkWJ && Array.isArray(wkWJ.fixedSenior) && wkWJ.fixedSenior.length > 0)
+          ? wkWJ.fixedSenior
+          : [{ name: "Ip Fong Fong", shifts: ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"] }];
+        for (const fx of fxList) {
+          const name = fx.name || "Ip Fong Fong";
+          const shift = (Array.isArray(fx.shifts) && fx.shifts[dayIdx]) || "";
+          const alStatus = isWeekExplicitlyUpdated ? null : getDayColALStatus(name, targetAbs, []);
+          const isPH = hasPhOnDay(name);
+          const bKey = getDayColShiftBucket(shift, alStatus);
+          buckets[bKey].push({ name, shift, alStatus, priorAL: null, dutyMeta: null, isFloat: false, isBreak: false, isPH });
+        }
+      }
 
       const bucketMeta = [
         { key: "A",  label: "A 更",   color: "#0f766e", bg: "#f0fdfa", bd: "#99f6e4" },
