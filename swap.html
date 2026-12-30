@@ -422,6 +422,30 @@
     .float-row td {
       background: #f8fafc;
     }
+    .break-section-row td {
+      background: #fef3c7 !important;
+      color: #92400e !important;
+      font-size: 0.72rem !important;
+      font-weight: 800 !important;
+      text-align: left !important;
+      padding: 4px 8px !important;
+      border-top: 2px solid #f59e0b !important;
+      border-bottom: 1px solid #fcd34d !important;
+    }
+    .break-row td { background: #fffbeb; }
+    .break-row td.name-col { background: #fef3c7; }
+    .break-tag-badge {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #f59e0b;
+      font-size: 0.62rem;
+      font-weight: 800;
+      vertical-align: middle;
+    }
     .float-row td.name-col {
       background: #f0f9ff;
     }
@@ -1324,8 +1348,13 @@
         const isUndetected = effectiveName.includes("Detect 唔到");
         const canon = isUndetected ? "" : (resolveCanonicalName(effectiveName) || effectiveName);
         const isMyRow = Boolean(!isUndetected && mySelfCanonicalName && canon.toLowerCase() === mySelfCanonicalName.toLowerCase());
-        const leaveInfo = isUndetected ? null : getLeaveStatusForPerson(effectiveName, currentViewAbsWeek, checkpointOnLeave);
-        const priorAL = (!isUndetected && !leaveInfo) ? getPriorLeaveInfo(effectiveName, currentViewAbsWeek, cp.absWeek, cp.onLeave) : null;
+        const isWeekUpdatedFromRota = Boolean(
+          weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(currentViewAbsWeek)] &&
+          weeklyRotaJson.weeks[String(currentViewAbsWeek)].groups &&
+          Array.isArray(weeklyRotaJson.weeks[String(currentViewAbsWeek)].groups[selectedGroup])
+        );
+        const leaveInfo = (isUndetected || isWeekUpdatedFromRota) ? null : getLeaveStatusForPerson(effectiveName, currentViewAbsWeek, checkpointOnLeave);
+        const priorAL = (!isUndetected && !isWeekUpdatedFromRota && !leaveInfo) ? getPriorLeaveInfo(effectiveName, currentViewAbsWeek, cp.absWeek, cp.onLeave) : null;
 
         let trClass = "";
         if (leaveInfo?.status === "confirmed") {
@@ -1406,11 +1435,43 @@
         });
       }
 
-      // 更新大假表偵測摘要（同時掃描大假表本組全部成員，即使已從實更名單移走一樣照顯示）
+      // ☕ 渲染本週 BREAK（緊接於浮位下方；無則唔顯示）
+      const wkWJBreak = weeklyRotaJson && weeklyRotaJson.weeks && weeklyRotaJson.weeks[String(currentViewAbsWeek)];
+      const breakList = (wkWJBreak && wkWJBreak.breakByGroup && Array.isArray(wkWJBreak.breakByGroup[selectedGroup]))
+        ? wkWJBreak.breakByGroup[selectedGroup]
+        : [];
+      if (breakList.length > 0) {
+        tbody.innerHTML += `<tr class="break-section-row"><td colspan="8">☕ BREAK（${breakList.length} 人）</td></tr>`;
+        breakList.forEach((bk) => {
+          const bkName = bk.name || "";
+          const bkShifts = Array.isArray(bk.shifts) && bk.shifts.length === 7 ? bk.shifts : FLOAT_DEFAULT_SHIFTS;
+          const bkNotes = (bk.notes && typeof bk.notes === "object") ? bk.notes : {};
+          let bRowHtml = `<tr class="break-row">`;
+          bRowHtml += `<td class="name-col">${bkName}<span class="break-tag-badge">BREAK</span></td>`;
+          for (let d = 0; d < 7; d++) {
+            const sh = bkShifts[d] || "";
+            const note = bkNotes[String(d)] || "";
+            let shiftClass = "";
+            if (sh === "W") shiftClass = "shift-w";
+            else if (/^[1-6]-/.test(sh)) shiftClass = "shift-p";
+            else if (sh && sh.startsWith("N")) shiftClass = "shift-n";
+            const isHighCol = (highlightDayIdx === d) ? "col-highlight" : "";
+            const noteHtml = note ? `<br><span class="ph-cell-badge">${note}</span>` : "";
+            bRowHtml += `<td class="${isHighCol} ${shiftClass}">${sh}${noteHtml}</td>`;
+          }
+          bRowHtml += `</tr>`;
+          tbody.innerHTML += bRowHtml;
+        });
+      }
+
+      // 更新大假表偵測摘要（已更新週以實更 ON-LEAVE 為主；未更新週才用大假表推算）
       const alBox = document.getElementById("alSummaryBox");
       if (alBox) {
+        const isWeekUpdatedForSummary = Boolean(
+          wkWJBreak && wkWJBreak.groups && Array.isArray(wkWJBreak.groups[selectedGroup])
+        );
         const curYWCheck = getYearWeekFromAbsIndex(currentViewAbsWeek);
-        if (curYWCheck.year >= 2027 && leaveTableData && Array.isArray(leaveTableData.sections)) {
+        if (!isWeekUpdatedForSummary && curYWCheck.year >= 2027 && leaveTableData && Array.isArray(leaveTableData.sections)) {
           const grpToSecTitle = {
             groupPharm: "Pharm",
             groupSenior: "Senior",
