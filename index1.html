@@ -2385,33 +2385,40 @@
         buckets[bKey].push({ name, shift, alStatus, priorAL, dutyMeta, isFloat: false, isPH, isRedShift: Boolean(ovShift) });
       }
 
-      // 📌 加入本週浮位（Pharm 專屬浮位 ／ Ser 全組共用浮位，含鎖定續浮；無則唔顯示）
+      // 📌 加入本週浮位（已更新週用實更浮位；未更新未來週自動順推最近已更新週嘅浮位直落；Ip Fong Fong 只歸 Senior 獨立行）
       const effFpList = (() => {
         const poolKey = (dayColActiveGroup === "groupPharm") ? "floatPharm" : "floatSer";
         const removedKey = (dayColActiveGroup === "groupPharm") ? "removedFloatPharm" : "removedFloatSer";
-        const fpWeeks = (dayColFloatPhData && dayColFloatPhData.weeks) || {};
+        const defShifts = ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"];
         const wjWeeks = (dayColWeeklyRotaJson && dayColWeeklyRotaJson.weeks) || {};
-        const allWKeys = new Set([...Object.keys(wjWeeks), ...Object.keys(fpWeeks)]);
-        const weeksObj = {};
-        for (const wkK of allWKeys) {
-          const a = wjWeeks[wkK] || {};
-          const b = fpWeeks[wkK] || {};
-          const mergedPool = [...(Array.isArray(a[poolKey]) ? a[poolKey] : [])];
-          for (const item of (Array.isArray(b[poolKey]) ? b[poolKey] : [])) {
-            const low = String(item?.name || "").trim().toLowerCase();
-            const idxExist = mergedPool.findIndex(x => String(x?.name || "").trim().toLowerCase() === low);
-            if (idxExist >= 0) mergedPool[idxExist] = item;
-            else mergedPool.push(item);
-          }
-          weeksObj[wkK] = {
-            [poolKey]: mergedPool,
-            [removedKey]: Array.isArray(b[removedKey]) ? b[removedKey] : []
-          };
-        }
-        const sortedWeeks = Object.keys(weeksObj).map(Number).filter(w => !Number.isNaN(w) && w <= targetAbs).sort((a, b) => a - b);
+        const isTargetUpdated = Boolean(wjWeeks[String(targetAbs)]);
         const map = new Map();
+
+        let sourceW = null;
+        if (isTargetUpdated) {
+          sourceW = targetAbs;
+        } else {
+          const prevW = Object.keys(wjWeeks).map(Number).filter(w => !Number.isNaN(w) && w < targetAbs).sort((a, b) => b - a);
+          if (prevW.length > 0) sourceW = prevW[0];
+        }
+        if (sourceW !== null) {
+          const wd = wjWeeks[String(sourceW)];
+          for (const item of (Array.isArray(wd && wd[poolKey]) ? wd[poolKey] : [])) {
+            if (!item || !item.name) continue;
+            const low = String(item.name).trim().toLowerCase();
+            if (poolKey === "floatSer" && low === "ip fong fong") continue;
+            map.set(low, {
+              name: item.name,
+              shifts: (sourceW === targetAbs && Array.isArray(item.shifts) && item.shifts.length === 7) ? item.shifts : defShifts
+            });
+          }
+        }
+
+        const fpWeeks = (dayColFloatPhData && dayColFloatPhData.weeks) || {};
+        const sortedWeeks = Object.keys(fpWeeks).map(Number).filter(w => !Number.isNaN(w) && w <= targetAbs).sort((a, b) => a - b);
         for (const w of sortedWeeks) {
-          const wk = weeksObj[String(w)];
+          if (isTargetUpdated && w < targetAbs) continue;
+          const wk = fpWeeks[String(w)];
           if (!wk) continue;
           for (const rm of (Array.isArray(wk[removedKey]) ? wk[removedKey] : [])) {
             map.delete(String(rm || "").trim().toLowerCase());
@@ -2419,12 +2426,11 @@
           for (const item of (Array.isArray(wk[poolKey]) ? wk[poolKey] : [])) {
             if (!item || !item.name) continue;
             const low = String(item.name).trim().toLowerCase();
+            if (poolKey === "floatSer" && low === "ip fong fong") continue;
             if (w === targetAbs) {
-              map.set(low, { name: item.name, shifts: (Array.isArray(item.shifts) && item.shifts.length === 7) ? item.shifts : ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"] });
-            } else if (item.locked) {
-              map.set(low, { name: item.name, shifts: ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"] });
-            } else {
-              map.delete(low);
+              map.set(low, { name: item.name, shifts: (Array.isArray(item.shifts) && item.shifts.length === 7) ? item.shifts : defShifts });
+            } else if (item.locked && !map.has(low)) {
+              map.set(low, { name: item.name, shifts: defShifts });
             }
           }
         }
@@ -2434,9 +2440,10 @@
         const name = fp.name || "";
         if (!name) continue;
         const shift = (fp.shifts && fp.shifts[dayIdx]) || "";
+        const alStatus = isWeekExplicitlyUpdated ? null : getDayColALStatus(name, targetAbs, []);
         const isPH = hasPhOnDay(name);
-        const bKey = getDayColShiftBucket(shift, null);
-        buckets[bKey].push({ name, shift, alStatus: null, priorAL: null, dutyMeta: null, isFloat: true, isPH });
+        const bKey = getDayColShiftBucket(shift, alStatus);
+        buckets[bKey].push({ name, shift, alStatus, priorAL: null, dutyMeta: null, isFloat: true, isPH });
       }
       // ☕ 加入本週 BREAK（如有）
       const bkList = (wkWJ && wkWJ.breakByGroup && Array.isArray(wkWJ.breakByGroup[dayColActiveGroup]))
