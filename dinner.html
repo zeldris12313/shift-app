@@ -21,6 +21,7 @@
       background-color: #f4efe6;
       color: #333;
       overscroll-behavior-x: none;
+      overflow-anchor: none;
     }
     .container {
       max-width: 800px;
@@ -322,6 +323,13 @@
       justify-content: space-between;
       align-items: center;
       margin: 12px 0 6px 0;
+      touch-action: manipulation;
+    }
+    .cal-controls button {
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      white-space: nowrap;
     }
     .month-table {
       width: 100%;
@@ -341,7 +349,9 @@
       border: 1px solid #cbd5e1;
       vertical-align: top;
       padding: 3px;
-      height: 60px;
+      height: 62px;
+      max-height: 62px;
+      overflow: hidden;
       cursor: pointer;
     }
     .month-table td.past-day {
@@ -1484,7 +1494,11 @@
         html += `<td class="${cls}" onclick="openDayDetailModal('${dk}')"><div class="cal-day-num"><span>${d}</span></div>${badgeHtml}${alCalHtml}${remHtml}</td>`;
         cellCount++;
       }
-      while (cellCount % 7 !== 0) { html += `<td class="past-day"></td>`; cellCount++; }
+      while (cellCount < 42) {
+        if (cellCount > 0 && cellCount % 7 === 0) html += "</tr><tr>";
+        html += `<td class="past-day"></td>`;
+        cellCount++;
+      }
       html += "</tr>";
       tbody.innerHTML = html;
     }
