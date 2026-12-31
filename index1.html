@@ -2371,7 +2371,7 @@
       const isWeekExplicitlyUpdated = Boolean(
         wkWJ && wkWJ.groups && Array.isArray(wkWJ.groups[dayColActiveGroup])
       );
-      const buckets = { A: [], P: [], N: [], W: [], AL: [] };
+      const buckets = { A: [], P: [], N: [], W: [], FLOAT: [], AL: [] };
       for (let r = 0; r < total; r++) {
         const targetIdx = ((r - (weekDiff % total)) + total) % total;
         const name = cp.names[targetIdx] || `第${r + 1}行`;
@@ -2385,56 +2385,70 @@
         buckets[bKey].push({ name, shift, alStatus, priorAL, dutyMeta, isFloat: false, isPH, isRedShift: Boolean(ovShift) });
       }
 
-      // 📌 加入本週浮位（已更新週用實更浮位；未更新未來週自動順推最近已更新週嘅浮位直落；Ip Fong Fong 只歸 Senior 獨立行）
+      // 📌 所有浮位統一放最底（全組員共用；已更新週用實更浮位，未更新未來週自動順推最近已更新週浮位）
       const effFpList = (() => {
-        const poolKey = (dayColActiveGroup === "groupPharm") ? "floatPharm" : "floatSer";
-        const removedKey = (dayColActiveGroup === "groupPharm") ? "removedFloatPharm" : "removedFloatSer";
         const defShifts = ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"];
         const wjWeeks = (dayColWeeklyRotaJson && dayColWeeklyRotaJson.weeks) || {};
-        const isTargetUpdated = Boolean(wjWeeks[String(targetAbs)]);
-        const map = new Map();
-
-        let sourceW = null;
-        if (isTargetUpdated) {
-          sourceW = targetAbs;
-        } else {
-          const prevW = Object.keys(wjWeeks).map(Number).filter(w => !Number.isNaN(w) && w < targetAbs).sort((a, b) => b - a);
-          if (prevW.length > 0) sourceW = prevW[0];
-        }
-        if (sourceW !== null) {
-          const wd = wjWeeks[String(sourceW)];
-          for (const item of (Array.isArray(wd && wd[poolKey]) ? wd[poolKey] : [])) {
-            if (!item || !item.name) continue;
-            const low = String(item.name).trim().toLowerCase();
-            if (poolKey === "floatSer" && low === "ip fong fong") continue;
-            map.set(low, {
-              name: item.name,
-              shifts: (sourceW === targetAbs && Array.isArray(item.shifts) && item.shifts.length === 7) ? item.shifts : defShifts
-            });
-          }
-        }
-
         const fpWeeks = (dayColFloatPhData && dayColFloatPhData.weeks) || {};
-        const sortedWeeks = Object.keys(fpWeeks).map(Number).filter(w => !Number.isNaN(w) && w <= targetAbs).sort((a, b) => a - b);
-        for (const w of sortedWeeks) {
-          if (isTargetUpdated && w < targetAbs) continue;
-          const wk = fpWeeks[String(w)];
-          if (!wk) continue;
-          for (const rm of (Array.isArray(wk[removedKey]) ? wk[removedKey] : [])) {
-            map.delete(String(rm || "").trim().toLowerCase());
+        const isTargetUpdated = Boolean(wjWeeks[String(targetAbs)]);
+        const poolOrder = (dayColActiveGroup === "groupPharm")
+          ? ["floatPharm", "floatSer"]
+          : ["floatSer", "floatPharm"];
+        const combined = [];
+        const seenAll = new Set();
+
+        for (const poolKey of poolOrder) {
+          const removedKey = (poolKey === "floatPharm") ? "removedFloatPharm" : "removedFloatSer";
+          const map = new Map();
+
+          let sourceW = null;
+          if (isTargetUpdated) {
+            sourceW = targetAbs;
+          } else {
+            const prevW = Object.keys(wjWeeks).map(Number).filter(w => !Number.isNaN(w) && w < targetAbs).sort((a, b) => b - a);
+            if (prevW.length > 0) sourceW = prevW[0];
           }
-          for (const item of (Array.isArray(wk[poolKey]) ? wk[poolKey] : [])) {
-            if (!item || !item.name) continue;
-            const low = String(item.name).trim().toLowerCase();
-            if (poolKey === "floatSer" && low === "ip fong fong") continue;
-            if (w === targetAbs) {
-              map.set(low, { name: item.name, shifts: (Array.isArray(item.shifts) && item.shifts.length === 7) ? item.shifts : defShifts });
-            } else if (item.locked && !map.has(low)) {
-              map.set(low, { name: item.name, shifts: defShifts });
+          if (sourceW !== null) {
+            const wd = wjWeeks[String(sourceW)];
+            for (const item of (Array.isArray(wd && wd[poolKey]) ? wd[poolKey] : [])) {
+              if (!item || !item.name) continue;
+              const low = String(item.name).trim().toLowerCase();
+              if (low === "ip fong fong") continue;
+              map.set(low, {
+                name: item.name,
+                shifts: (sourceW === targetAbs && Array.isArray(item.shifts) && item.shifts.length === 7) ? item.shifts : defShifts
+              });
+            }
+          }
+
+          const sortedWeeks = Object.keys(fpWeeks).map(Number).filter(w => !Number.isNaN(w) && w <= targetAbs).sort((a, b) => a - b);
+          for (const w of sortedWeeks) {
+            if (isTargetUpdated && w < targetAbs) continue;
+            const wk = fpWeeks[String(w)];
+            if (!wk) continue;
+            for (const rm of (Array.isArray(wk[removedKey]) ? wk[removedKey] : [])) {
+              map.delete(String(rm || "").trim().toLowerCase());
+            }
+            for (const item of (Array.isArray(wk[poolKey]) ? wk[poolKey] : [])) {
+              if (!item || !item.name) continue;
+              const low = String(item.name).trim().toLowerCase();
+              if (low === "ip fong fong") continue;
+              if (w === targetAbs) {
+                map.set(low, { name: item.name, shifts: (Array.isArray(item.shifts) && item.shifts.length === 7) ? item.shifts : defShifts });
+              } else if (item.locked && !map.has(low)) {
+                map.set(low, { name: item.name, shifts: defShifts });
+              }
+            }
+          }
+
+          for (const [low, val] of map.entries()) {
+            if (!seenAll.has(low)) {
+              seenAll.add(low);
+              combined.push(val);
             }
           }
         }
-        return Array.from(map.values());
+        return combined;
       })();
       for (const fp of effFpList) {
         const name = fp.name || "";
@@ -2442,8 +2456,7 @@
         const shift = (fp.shifts && fp.shifts[dayIdx]) || "";
         const alStatus = isWeekExplicitlyUpdated ? null : getDayColALStatus(name, targetAbs, []);
         const isPH = hasPhOnDay(name);
-        const bKey = getDayColShiftBucket(shift, alStatus);
-        buckets[bKey].push({ name, shift, alStatus, priorAL: null, dutyMeta: null, isFloat: true, isPH });
+        buckets.FLOAT.push({ name, shift, alStatus, priorAL: null, dutyMeta: null, isFloat: true, isPH });
       }
       // ☕ 加入本週 BREAK（如有）
       const bkList = (wkWJ && wkWJ.breakByGroup && Array.isArray(wkWJ.breakByGroup[dayColActiveGroup]))
@@ -2472,12 +2485,68 @@
         }
       }
 
+      // 🏖️ 最底加多一項：本週 AL / ON-LEAVE 人員（已更新週顯示實更 ON-LEAVE；未更新週顯示全體大假表 AL）
+      const seenAlNames = new Set(buckets.AL.map(x => String(x.name || "").trim().toLowerCase()));
+      if (isWeekExplicitlyUpdated) {
+        const gOL = (wkWJ && wkWJ.groupOnLeave) || {};
+        for (const list of Object.values(gOL)) {
+          if (!Array.isArray(list)) continue;
+          for (const rawNm of list) {
+            const cleanNm = String(rawNm || "").trim();
+            if (!cleanNm) continue;
+            const low = cleanNm.toLowerCase();
+            if (seenAlNames.has(low)) continue;
+            seenAlNames.add(low);
+            const isSick = /sick-leave/i.test(cleanNm);
+            const dispNm = cleanNm.replace(/\s*\(SICK-LEAVE\)/i, "").trim();
+            buckets.AL.push({
+              name: dispNm,
+              shift: isSick ? "SL" : "AL",
+              alStatus: "AL",
+              priorAL: null,
+              dutyMeta: null,
+              isFloat: false,
+              isBreak: false,
+              isPH: false
+            });
+          }
+        }
+      } else {
+        const wInfoAL = getWeekInfoFromAbsIndex(targetAbs);
+        if (wInfoAL.year >= 2027 && dayColLeaveData && Array.isArray(dayColLeaveData.sections)) {
+          for (const sec of dayColLeaveData.sections) {
+            for (const m of (sec.members || [])) {
+              const nm = String(m && m.name ? m.name : "").trim();
+              if (!nm) continue;
+              const low = nm.toLowerCase();
+              if (seenAlNames.has(low)) continue;
+              const isConf = (Array.isArray(m.must) && m.must.includes(wInfoAL.weekNum))
+                || (Array.isArray(m.ticks) && m.ticks.includes(wInfoAL.weekNum));
+              if (isConf) {
+                seenAlNames.add(low);
+                buckets.AL.push({
+                  name: nm,
+                  shift: "AL",
+                  alStatus: "AL",
+                  priorAL: null,
+                  dutyMeta: null,
+                  isFloat: false,
+                  isBreak: false,
+                  isPH: false
+                });
+              }
+            }
+          }
+        }
+      }
+
       const bucketMeta = [
-        { key: "A",  label: "A 更",   color: "#0f766e", bg: "#f0fdfa", bd: "#99f6e4" },
-        { key: "P",  label: "P 更",   color: "#1d4ed8", bg: "#eff6ff", bd: "#bfdbfe" },
-        { key: "N",  label: "N 更",   color: "#6d28d9", bg: "#f5f3ff", bd: "#ddd6fe" },
-        { key: "W",  label: "W / R",  color: "#b91c1c", bg: "#fef2f2", bd: "#fecaca" },
-        { key: "AL", label: "🏖️ AL", color: "#7c3aed", bg: "#faf5ff", bd: "#c4b5fd" }
+        { key: "A",     label: "A 更",           color: "#0f766e", bg: "#f0fdfa", bd: "#99f6e4" },
+        { key: "P",     label: "P 更",           color: "#1d4ed8", bg: "#eff6ff", bd: "#bfdbfe" },
+        { key: "N",     label: "N 更",           color: "#6d28d9", bg: "#f5f3ff", bd: "#ddd6fe" },
+        { key: "W",     label: "W / R",          color: "#b91c1c", bg: "#fef2f2", bd: "#fecaca" },
+        { key: "FLOAT", label: "📌 浮位（共用）", color: "#0369a1", bg: "#f0f9ff", bd: "#7dd3fc" },
+        { key: "AL",    label: "🏖️ AL / 休假",   color: "#7c3aed", bg: "#faf5ff", bd: "#c4b5fd" }
       ];
 
       let html = "";
