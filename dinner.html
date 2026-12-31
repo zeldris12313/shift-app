@@ -375,6 +375,42 @@
       background: #16a34a;
       color: #fff;
     }
+    .cal-al-pill {
+      display: inline-block;
+      margin-top: 2px;
+      padding: 0 3px;
+      border-radius: 4px;
+      font-size: 0.60rem;
+      font-weight: 800;
+      background: #ede9fe;
+      color: #6d28d9;
+      border: 1px solid #c4b5fd;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .al-range-banner {
+      background: #faf5ff;
+      border: 1px solid #c4b5fd;
+      border-left: 4px solid #7c3aed;
+      border-radius: 8px;
+      padding: 7px 9px;
+      margin-bottom: 8px;
+      font-size: 0.76rem;
+      color: #4c1d95;
+      line-height: 1.45;
+    }
+    .prior-al-mini {
+      font-size: 0.64rem;
+      background: #ffedd5;
+      color: #c2410c;
+      border: 1px solid #fdba74;
+      padding: 0 4px;
+      border-radius: 999px;
+      margin-left: 3px;
+      font-weight: 800;
+    }
     .cal-remark-dot {
       display: inline-block;
       margin-top: 2px;
@@ -1020,6 +1056,44 @@
       return { shift: "", ph: hasPh, note: "未搵到基準" };
     }
 
+    function getShortColName(name) {
+      if (name === "我自己") return "自己";
+      const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+      if (parts.length <= 1) return parts[0] || "";
+      return parts[0] + " " + parts.slice(1).map(p => p[0].toUpperCase()).join("");
+    }
+
+    function getColleaguePriorAL(colleagueName, targetAbs) {
+      const name = String(colleagueName || "").trim();
+      if (!name || !leaveTableData || !Array.isArray(leaveTableData.sections)) return null;
+      const low = name.toLowerCase();
+      const weeksObj = (weeklyRotaJson && weeklyRotaJson.weeks) || {};
+      // 若目標週本身已更新，無需標示之前已 AL
+      if (weeksObj[String(targetAbs)] && weeksObj[String(targetAbs)].groups) return null;
+
+      const updatedNums = Object.keys(weeksObj).map(Number).filter(n => !Number.isNaN(n) && n < targetAbs);
+      const startW = updatedNums.length > 0 ? Math.max(...updatedNums) + 1 : 51;
+      if (targetAbs <= startW) return null;
+
+      let memberObj = null;
+      for (const sec of leaveTableData.sections) {
+        const found = (sec.members || []).find(m => String(m?.name || "").trim().toLowerCase() === low);
+        if (found) { memberObj = found; break; }
+      }
+      if (!memberObj) return null;
+
+      let latestW = null;
+      for (let w = startW; w < targetAbs; w++) {
+        if (weeksObj[String(w)] && weeksObj[String(w)].groups) continue;
+        const yw = getYearWeekFromAbsIndex(w);
+        if (yw.year < 2027) continue;
+        const isConf = (Array.isArray(memberObj.must) && memberObj.must.includes(yw.weekNum))
+          || (Array.isArray(memberObj.ticks) && memberObj.ticks.includes(yw.weekNum));
+        if (isConf) latestW = `W${yw.weekNum}`;
+      }
+      return latestW;
+    }
+
     function getManualMemberShiftForDate(m, dt) {
       const dk = toISO(dt);
       if (m.hasLeave && m.leaveStart && m.leaveEnd && dk >= m.leaveStart && dk <= m.leaveEnd) {
@@ -1234,17 +1308,19 @@
           const ok = classifyShiftAcceptable(sh);
           if (ok) okCount++;
           selfRemarks = getSelfRemarksForDate(dt);
-          results.push({ label: p.label, shift: sh || "未設定", ok, ph: false, isSelf: true });
+          results.push({ label: p.label, shift: sh || "未設定", ok, ph: false, isAL: (sh === "AL"), priorAL: null, isSelf: true });
         } else if (p.mode === "auto") {
           const info = getColleagueAutoShiftForDate(p.label, dt);
           const ok = classifyShiftAcceptable(info.shift);
           if (ok) okCount++;
-          results.push({ label: p.label, shift: info.shift || "?", ok, ph: info.ph, note: info.note, isSelf: false });
+          const isAL = (info.shift === "AL");
+          const priorAL = isAL ? null : getColleaguePriorAL(p.label, getAbsoluteWeekIndex(dt));
+          results.push({ label: p.label, shift: info.shift || "?", ok, ph: info.ph, note: info.note, isAL, priorAL, isSelf: false });
         } else {
           const info = getManualMemberShiftForDate(p.member, dt);
           const ok = classifyShiftAcceptable(info.shift);
           if (ok) okCount++;
-          results.push({ label: p.label, shift: info.shift || "?", ok, ph: false, note: info.note, isSelf: false });
+          results.push({ label: p.label, shift: info.shift || "?", ok, ph: false, note: info.note, isAL: (info.shift === "AL"), priorAL: null, isSelf: false });
         }
       }
       return { results, okCount, total: participants.length, selfRemarks };
@@ -1292,18 +1368,36 @@
       if (total === 0) {
         if (listEl) listEl.innerHTML = `<div style="text-align:center; padding:14px; color:#64748b; font-size:0.82rem;">請先勾選「我自己」或揀選同事人名開始推算。</div>`;
       } else {
+        // 偵測選定範圍（30/60/90日）內，所有已選參與人有無大假
+        const rangeAlMap = new Map(); // key: label + "_" + absW -> { label, absW, yw, minDt, maxDt }
         const cards = [];
         for (let offset = 0; offset < state.rangeDays; offset++) {
           const dt = new Date(today);
           dt.setDate(today.getDate() + offset);
           const ev = evaluateDate(dt, participants);
+
+          // 記錄範圍內大假區間
+          const absW = getAbsoluteWeekIndex(dt);
+          for (const r of ev.results) {
+            if (r.isAL) {
+              const k = `${r.label}_${absW}`;
+              if (!rangeAlMap.has(k)) {
+                rangeAlMap.set(k, { label: r.label, absW, yw: getYearWeekFromAbsIndex(absW), minDt: dt, maxDt: dt });
+              } else {
+                rangeAlMap.get(k).maxDt = dt;
+              }
+            }
+          }
+
           if (ev.okCount < req) continue;
           const isPerfect = (ev.okCount === total);
           const hasRem = ev.selfRemarks.length > 0;
           const dateLabel = `${dt.getDate()}/${dt.getMonth() + 1}/${dt.getFullYear()}（${wkDays[dt.getDay()]}）`;
           const chips = ev.results.map(r => {
             const phTag = r.ph ? " PH" : "";
-            return `<span class="m-chip ${r.ok ? "ok" : "no"}">${escapeHtml(r.label)}：${escapeHtml(r.shift)}${phTag}</span>`;
+            const priorTag = r.priorAL ? `<span class="prior-al-mini">已${escapeHtml(r.priorAL)} AL</span>` : "";
+            const alStyle = r.isAL ? 'style="background:#ede9fe;border-color:#c4b5fd;color:#6d28d9;"' : "";
+            return `<span class="m-chip ${r.ok ? "ok" : "no"}" ${alStyle}>${escapeHtml(r.label)}：${escapeHtml(r.shift)}${phTag}${priorTag}</span>`;
           }).join("");
           const remHtml = hasRem
             ? `<div class="remark-alert">⚠️ 備註提醒（當日有野做）：${escapeHtml(ev.selfRemarks.join("、"))}</div>`
@@ -1320,10 +1414,27 @@
             </div>
           `);
         }
+
+        let alBannerHtml = "";
+        if (rangeAlMap.size > 0) {
+          const items = Array.from(rangeAlMap.values()).map(x => {
+            const mon = getMondayOfWeek(x.absW);
+            const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+            const wTag = x.yw.year >= 2027 ? `W${x.yw.weekNum} · ` : "";
+            return `• <b>${escapeHtml(x.label)}</b>（${wTag}${mon.getDate()}/${mon.getMonth() + 1} - ${sun.getDate()}/${sun.getMonth() + 1}）`;
+          });
+          alBannerHtml = `
+            <div class="al-range-banner">
+              <div><b>🏖️ 未來 ${state.rangeDays} 天內有參與同事放 AL（大假後更期可能有變動）：</b></div>
+              <div style="margin-top:3px;">${items.join("<br>")}</div>
+            </div>
+          `;
+        }
+
         if (listEl) {
-          listEl.innerHTML = cards.length > 0
+          listEl.innerHTML = alBannerHtml + (cards.length > 0
             ? cards.join("")
-            : `<div style="text-align:center; padding:14px; color:#64748b; font-size:0.82rem;">未來 ${state.rangeDays} 天內暫無符合門檻（${req}/${total} 人）嘅日子，可嘗試放寬條件或延長範圍。</div>`;
+            : `<div style="text-align:center; padding:14px; color:#64748b; font-size:0.82rem;">未來 ${state.rangeDays} 天內暫無符合門檻（${req}/${total} 人）嘅日子，可嘗試放寬條件或延長範圍。</div>`);
         }
       }
 
@@ -1351,6 +1462,7 @@
         if (dk === todayISO) cls += " today-cell";
 
         let badgeHtml = "";
+        let alCalHtml = "";
         let remHtml = "";
         if (!isPast && total > 0) {
           const ev = evaluateDate(dt, participants);
@@ -1358,11 +1470,18 @@
             cls += (ev.okCount === total) ? " perfect-day" : " match-day";
             badgeHtml = `<div class="cal-badge">${ev.okCount}/${total}</div>`;
           }
+          const alPeople = ev.results.filter(r => r.isAL);
+          if (alPeople.length > 0) {
+            const alLbl = alPeople.length === 1
+              ? `🏖️ ${getShortColName(alPeople[0].label)}`
+              : `🏖️ ${alPeople.length}人AL`;
+            alCalHtml = `<div class="cal-al-pill" title="${escapeHtml(alPeople.map(x => x.label).join('、'))}">${escapeHtml(alLbl)}</div>`;
+          }
           if (ev.selfRemarks.length > 0) {
             remHtml = `<div class="cal-remark-dot">⚠️ ${escapeHtml(ev.selfRemarks[0])}</div>`;
           }
         }
-        html += `<td class="${cls}" onclick="openDayDetailModal('${dk}')"><div class="cal-day-num"><span>${d}</span></div>${badgeHtml}${remHtml}</td>`;
+        html += `<td class="${cls}" onclick="openDayDetailModal('${dk}')"><div class="cal-day-num"><span>${d}</span></div>${badgeHtml}${alCalHtml}${remHtml}</td>`;
         cellCount++;
       }
       while (cellCount % 7 !== 0) { html += `<td class="past-day"></td>`; cellCount++; }
@@ -1491,7 +1610,7 @@
       const rows = ev.results.map(r => `
         <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #e2e8f0; background:${r.ok ? "#f0fdf4" : "#fff"};">
           <span style="font-weight:800; font-size:0.82rem; color:#0f172a;">${escapeHtml(r.label)}</span>
-          <span style="font-weight:800; font-size:0.78rem; padding:2px 7px; border-radius:6px; background:${r.ok ? "#dcfce7" : "#f1f5f9"}; color:${r.ok ? "#166534" : "#475569"};">${escapeHtml(r.shift)}${r.ph ? " · PH" : ""}</span>
+          <span style="display:inline-flex; align-items:center; gap:3px;">${r.priorAL ? `<span class="prior-al-mini">已${escapeHtml(r.priorAL)} AL</span>` : ""}<span style="font-weight:800; font-size:0.78rem; padding:2px 7px; border-radius:6px; background:${r.isAL ? "#ede9fe" : (r.ok ? "#dcfce7" : "#f1f5f9")}; color:${r.isAL ? "#6d28d9" : (r.ok ? "#166534" : "#475569")};">${escapeHtml(r.shift)}${r.ph ? " · PH" : ""}</span></span>
         </div>
       `).join("");
 
