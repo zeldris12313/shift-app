@@ -558,9 +558,6 @@
     }
     const db = getFirestore(app);
 
-    // =========================================================
-    // 1. 輪更核心表與大假表 6 組名單
-    // =========================================================
     const ROSTERS = {
       groupPharm: {
         name: "Pharm組 (14行)", totalRows: 14,
@@ -660,7 +657,7 @@
       { id: "group4",      title: "4組",    members: ["Choi Ming Yeung", "Chu Tsun Kai", "Law Chi Hong", "Yeung Tsz Wing"] }
     ];
 
-    const ANCHOR_DATE = new Date(2026, 0, 5); // 2026-01-05 Mon
+    const ANCHOR_DATE = new Date(2026, 0, 5);
     const FLOAT_DEFAULT_SHIFTS = ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"];
     const STATE_STORAGE_KEY = "dinner_planner_state_v2";
     const WEEKLY_ROTA_CACHE_KEY = "weekly_rota_data_v1";
@@ -672,7 +669,6 @@
     let leaveTableData = null;
     let yearWeeksConfig = { "2026": 52, "2027": 53, "2028": 52, "2029": 52, "2030": 52 };
 
-    // 自己（連動主日曆）的資料狀態
     let selfCalData = {
       loaded: false,
       userPhUsage: {},
@@ -685,13 +681,21 @@
       clearedYears: new Set()
     };
 
-    // 持久儲存的約食飯設定
     let state = {
       rangeDays: 30,
       filters: { w: true, r: false, half: true, early: true, p: false, n: false },
       thresholdMode: "half",
       customThresholdNum: 2,
       includeSelf: true,
+      selfMode: "auto",
+      selfManual: {
+        group: "group3",
+        row: 1,
+        baseDate: "",
+        hasLeave: false,
+        leaveStart: "",
+        leaveEnd: ""
+      },
       members: [
         {
           id: "m_1",
@@ -712,9 +716,6 @@
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth();
 
-    // =========================================================
-    // 2. 日期與週數工具
-    // =========================================================
     function escapeHtml(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")
@@ -773,13 +774,8 @@
       }
     }
 
-    // =========================================================
-    // 3. 讀取／儲存持久狀態 & 連動主日曆個人資料
-    // =========================================================
     function saveState() {
-      try {
-        localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+      try { localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
     }
 
     function loadSavedState() {
@@ -791,6 +787,8 @@
           if (raw.thresholdMode) state.thresholdMode = raw.thresholdMode;
           if (raw.customThresholdNum) state.customThresholdNum = Math.max(1, Number(raw.customThresholdNum) || 2);
           if (typeof raw.includeSelf === "boolean") state.includeSelf = raw.includeSelf;
+          if (raw.selfMode === "auto" || raw.selfMode === "manual") state.selfMode = raw.selfMode;
+          if (raw.selfManual && typeof raw.selfManual === "object") state.selfManual = { ...state.selfManual, ...raw.selfManual };
           if (Array.isArray(raw.members) && raw.members.length > 0) state.members = raw.members;
         }
       } catch (e) {}
@@ -827,7 +825,6 @@
         if (ywc && typeof ywc === "object") yearWeeksConfig = { ...yearWeeksConfig, ...ywc };
       } catch (e) {}
 
-      // 從 localStorage 即時搵主日曆 user_cache_*（0.01 秒秒開即可讀到自己更期同備註）
       try {
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
@@ -854,9 +851,6 @@
       selfCalData.clearedYears = new Set(Array.isArray(c.clearedYears) ? c.clearedYears : []);
     }
 
-    // =========================================================
-    // 4. 推算引擎（自己：連動主日曆 + 備註；同事：自動連動更期 / 手動）
-    // =========================================================
     function matchesRecurringRuleOnDate(item, dk, dayOfWeek) {
       if (!item) return false;
       if (Array.isArray(item.excludedDates) && item.excludedDates.includes(dk)) return false;
@@ -897,6 +891,9 @@
     }
 
     function getSelfShiftForDate(dt) {
+      if (state.selfMode === "manual") {
+        return getManualMemberShiftForDate(state.selfManual, dt).shift || "";
+      }
       const dk = toISO(dt);
       const absW = getAbsoluteWeekIndex(dt);
       const dayIdx = dt.getDay() === 0 ? 6 : dt.getDay() - 1;
@@ -933,22 +930,18 @@
       const wkTarget = weeksObj[String(targetAbs)] || null;
       const isUpdated = Boolean(wkTarget && wkTarget.groups);
 
-      // 輔助：檢查當日 PH
       const hasPh = (() => {
         const fpW = floatPhData?.weeks?.[String(targetAbs)]?.ph?.[low];
         const wjW = wkTarget?.ph?.[low];
         return (Array.isArray(fpW) && fpW.includes(dayIdx)) || (Array.isArray(wjW) && wjW.includes(dayIdx));
       })();
 
-      // 1. 若該週已更新：直接喺該週實更搵人（Rotating / Float / BREAK / FixedSenior / ON-LEAVE）
       if (isUpdated) {
-        // ON-LEAVE / SICK-LEAVE
         for (const olList of Object.values(wkTarget.groupOnLeave || {})) {
           if (Array.isArray(olList) && olList.some(x => String(x || "").toLowerCase().includes(low))) {
             return { shift: "AL", ph: false, note: "ON-LEAVE" };
           }
         }
-        // BREAK
         for (const bkList of Object.values(wkTarget.breakByGroup || {})) {
           const found = (bkList || []).find(b => String(b?.name || "").trim().toLowerCase() === low);
           if (found) {
@@ -958,14 +951,12 @@
             return { shift: sh, ph: hasPh, note: nt || "BREAK" };
           }
         }
-        // FixedSenior (Ip Fong Fong)
         for (const fx of (wkTarget.fixedSenior || [])) {
           if (String(fx?.name || "").trim().toLowerCase() === low) {
             const sh = (fx.shifts && fx.shifts[dayIdx]) || "";
             return { shift: sh, ph: hasPh, note: "" };
           }
         }
-        // Float (Pharm & Ser)
         for (const poolKey of ["floatPharm", "floatSer"]) {
           const found = (wkTarget[poolKey] || []).find(f => String(f?.name || "").trim().toLowerCase() === low);
           if (found) {
@@ -973,7 +964,6 @@
             return { shift: sh, ph: hasPh, note: "浮" };
           }
         }
-        // Rotating 6 groups
         for (const [gKey, names] of Object.entries(wkTarget.groups || {})) {
           if (!Array.isArray(names) || !ROSTERS[gKey]) continue;
           const idx = names.findIndex(n => String(n || "").trim().toLowerCase() === low);
@@ -985,7 +975,6 @@
         }
       }
 
-      // 2. 未更新週：先檢查大假表 2027 AL
       const yw = getYearWeekFromAbsIndex(targetAbs);
       if (yw.year >= 2027 && leaveTableData && Array.isArray(leaveTableData.sections)) {
         for (const sec of leaveTableData.sections) {
@@ -999,12 +988,10 @@
         }
       }
 
-      // 固定獨立行 Ip Fong Fong
       if (low === "ip fong fong") {
         return { shift: FLOAT_DEFAULT_SHIFTS[dayIdx], ph: hasPh, note: "" };
       }
 
-      // 搵最近已更新嗰週做順推基準
       const prevUpdated = Object.keys(weeksObj)
         .map(Number)
         .filter(w => !Number.isNaN(w) && w <= targetAbs)
@@ -1012,13 +999,11 @@
       const baseW = prevUpdated.length > 0 ? prevUpdated[0] : null;
       if (baseW !== null) {
         const wd = weeksObj[String(baseW)];
-        // 最近週係浮位 -> 順推直落為浮位 (9-5×5, 9-1, W)
         for (const poolKey of ["floatPharm", "floatSer"]) {
           if ((wd[poolKey] || []).some(f => String(f?.name || "").trim().toLowerCase() === low)) {
             return { shift: FLOAT_DEFAULT_SHIFTS[dayIdx], ph: hasPh, note: "浮" };
           }
         }
-        // 最近週喺 6 組輪更 -> 順推
         const weekDiff = targetAbs - baseW;
         for (const [gKey, names] of Object.entries(wd.groups || {})) {
           if (!Array.isArray(names) || !ROSTERS[gKey]) continue;
@@ -1066,13 +1051,9 @@
       if (s.startsWith("N")) return Boolean(f.n);
       if (/^[89]-1\b/.test(s) || s.includes("(8-12)")) return Boolean(f.half);
       if (/^[1-6]-/.test(s)) return Boolean(f.p);
-      // 標準早更 (8-4, 8-5, 9-4, 9-5, 9-6, 10-5, 10-6, CYCLO 等)
       return Boolean(f.early);
     }
 
-    // =========================================================
-    // 5. 渲染 UI（自己卡片 + 無限新增同事卡片 + 比對結果 + 月曆）
-    // =========================================================
     function buildColleagueSelectOptions(selectedName) {
       const secs = (leaveTableData && Array.isArray(leaveTableData.sections) && leaveTableData.sections.length > 0)
         ? leaveTableData.sections.map(s => ({
@@ -1093,24 +1074,64 @@
     function renderSelfCard() {
       const box = document.getElementById("selfCardContainer");
       if (!box) return;
+      const isAuto = (state.selfMode !== "manual");
       const todayShift = getSelfShiftForDate(new Date());
       const todayRemarks = getSelfRemarksForDate(new Date());
-      const statusTxt = selfCalData.loaded
-        ? (todayShift ? `今日更期：<b>${escapeHtml(todayShift)}</b>` : "已連動主日曆（請確認主日曆已設定更期起點）")
-        : "請先打開一次「🏠 主頁月曆」登入同步個人更期";
+      const statusTxt = isAuto
+        ? (selfCalData.loaded
+            ? (todayShift ? `今日更期：<b>${escapeHtml(todayShift)}</b>` : "已連動主日曆（請確認主日曆已設定更期起點）")
+            : "請先打開一次「🏠 主頁月曆」登入同步個人更期")
+        : `手動模式 · 今日更期：<b>${escapeHtml(todayShift || "—")}</b>`;
       const remTxt = todayRemarks.length > 0
-        ? `<div style="color:#dc2626; font-size:0.72rem; font-weight:700; margin-top:3px;">📝 今日備註：${escapeHtml(todayRemarks.join("、"))}</div>`
+        ? `<div style="color:#dc2626; font-size:0.72rem; font-weight:700; margin-top:4px;">📝 今日備註：${escapeHtml(todayRemarks.join("、"))}</div>`
         : "";
+
+      const sm = state.selfManual || { group: "group3", row: 1, baseDate: "", hasLeave: false, leaveStart: "", leaveEnd: "" };
+      const rost = ROSTERS[sm.group] || ROSTERS.group3;
+      const grpOpts = Object.keys(ROSTERS).map(gk =>
+        `<option value="${gk}" ${sm.group === gk ? "selected" : ""}>${ROSTERS[gk].name}</option>`
+      ).join("");
+      const rowOpts = Array.from({ length: rost.totalRows }, (_, r) =>
+        `<option value="${r + 1}" ${Number(sm.row) === r + 1 ? "selected" : ""}>第 ${r + 1} 行</option>`
+      ).join("");
+
+      const manualHtml = !isAuto ? `
+        <div class="manual-grid">
+          <select class="form-select" onchange="updateSelfManualGroup(this.value)">${grpOpts}</select>
+          <select class="form-select" onchange="updateSelfManualField('row', Number(this.value))">${rowOpts}</select>
+        </div>
+        <div class="manual-sub-box">
+          📅 基準日期（留空預設今日）：
+          <input type="date" class="form-input" style="padding:3px 6px; font-size:0.75rem; margin-left:4px;" value="${escapeHtml(sm.baseDate || "")}" onchange="updateSelfManualField('baseDate', this.value)">
+        </div>
+        <div class="leave-sub-box">
+          <label style="cursor:pointer; font-weight:700;">
+            <input type="checkbox" ${sm.hasLeave ? "checked" : ""} onchange="updateSelfManualField('hasLeave', this.checked)"> 已知放假區間
+          </label>
+          ${sm.hasLeave ? `
+            <div style="display:flex; align-items:center; gap:4px; margin-top:5px; flex-wrap:wrap;">
+              <input type="date" class="form-input" style="padding:3px 5px; font-size:0.73rem;" value="${escapeHtml(sm.leaveStart || "")}" onchange="updateSelfManualField('leaveStart', this.value)">
+              <span>至</span>
+              <input type="date" class="form-input" style="padding:3px 5px; font-size:0.73rem;" value="${escapeHtml(sm.leaveEnd || "")}" onchange="updateSelfManualField('leaveEnd', this.value)">
+            </div>
+          ` : ""}
+        </div>
+      ` : "";
 
       box.innerHTML = `
         <div class="member-box self-card ${state.includeSelf ? "" : "disabled-card"}">
-          <div class="member-head" style="margin-bottom:3px;">
-            <div class="member-head-left">🙋‍♂️ 我自己 <span style="font-size:0.70rem; font-weight:700; color:#1d4ed8; background:#dbeafe; padding:1px 6px; border-radius:999px;">自動連動主日曆</span></div>
+          <div class="member-head">
+            <div class="member-head-left">🙋‍♂️ 我自己 <span style="font-size:0.70rem; font-weight:700; color:#1d4ed8; background:#dbeafe; padding:1px 6px; border-radius:999px;">${isAuto ? "自動連動主日曆" : "手動指定更期"}</span></div>
             <label class="member-head-right" style="cursor:pointer;">
               <input type="checkbox" ${state.includeSelf ? "checked" : ""} onchange="toggleIncludeSelf(this.checked)"> 參與聚會
             </label>
           </div>
-          <div style="font-size:0.74rem; color:#475569;">${statusTxt}（如某日主日曆有備註，結果會以<span style="color:#dc2626;font-weight:800;">紅字提醒</span>）</div>
+          <div class="mode-pill-row">
+            <button type="button" class="mode-pill-btn ${isAuto ? "active" : ""}" onclick="setSelfMode('auto')">🔄 自動連動主日曆</button>
+            <button type="button" class="mode-pill-btn ${!isAuto ? "active" : ""}" onclick="setSelfMode('manual')">⚙️ 手動指定組別／行數</button>
+          </div>
+          <div style="font-size:0.74rem; color:#475569;">${statusTxt}（主日曆備註一律以<span style="color:#dc2626;font-weight:800;">紅字提醒</span>）</div>
+          ${manualHtml}
           ${remTxt}
         </div>
       `;
@@ -1306,7 +1327,6 @@
         }
       }
 
-      // 渲染底部月曆（已過日子灰底略過不計）
       const titleEl = document.getElementById("calTitle");
       if (titleEl) titleEl.textContent = `${calYear}年 ${calMonth + 1}月`;
       const tbody = document.getElementById("calBody");
@@ -1357,9 +1377,6 @@
       renderResultsAndCalendar();
     }
 
-    // =========================================================
-    // 6. 互動事件（即時存檔 localStorage，退出重開保留）
-    // =========================================================
     window.onFilterChanged = () => {
       const rSel = document.getElementById("rangeDays");
       if (rSel) state.rangeDays = Number(rSel.value) || 30;
@@ -1377,6 +1394,28 @@
 
     window.toggleIncludeSelf = (val) => {
       state.includeSelf = Boolean(val);
+      saveState();
+      renderSelfCard();
+      renderResultsAndCalendar();
+    };
+
+    window.setSelfMode = (mode) => {
+      state.selfMode = (mode === "manual") ? "manual" : "auto";
+      saveState();
+      renderSelfCard();
+      renderResultsAndCalendar();
+    };
+
+    window.updateSelfManualGroup = (grp) => {
+      state.selfManual.group = grp;
+      state.selfManual.row = 1;
+      saveState();
+      renderSelfCard();
+      renderResultsAndCalendar();
+    };
+
+    window.updateSelfManualField = (field, val) => {
+      state.selfManual[field] = val;
       saveState();
       renderSelfCard();
       renderResultsAndCalendar();
@@ -1472,9 +1511,6 @@
       if (m) m.style.display = "none";
     };
 
-    // =========================================================
-    // 7. 雲端同步（weekly_rota_data.json + Firestore 個人日曆／大假表／浮位PH）
-    // =========================================================
     let lastAutoSyncTs = 0;
     async function syncLatestRotaSilently() {
       const nowTs = Date.now();
@@ -1542,7 +1578,6 @@
       renderAll();
     }
 
-    // 0.01 秒秒開：立即恢復上次設定並由今日起重新推算
     loadSavedState();
     loadLocalCaches();
     applyStateToFilterControls();
@@ -1555,7 +1590,7 @@
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         syncLatestRotaSilently();
-        renderResultsAndCalendar(); // 過咗午夜自動剔除已過日子
+        renderResultsAndCalendar();
       }
     });
   </script>
