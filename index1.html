@@ -3819,7 +3819,7 @@
         <a href="swap.html" id="adminSwapReqBadge" style="display:none; align-items:center; justify-content:center; gap:3px; background:#dc2626; color:#fff; border-radius:999px; padding:4px 9px; font-size:0.74rem; font-weight:800; text-decoration:none; box-shadow:0 2px 6px rgba(220,38,38,0.35); white-space:nowrap;" title="有同事要求更新更期，點擊前往調更模擬">🔔 <span id="adminSwapReqCount">0</span></a>
         <!-- 中間：重新整理按鈕 -->
         <div>
-          <button class="btn-today" onclick="smartRefreshAllPages(this)" title="一次過更新全部四頁">🔄 重新整理</button><span style="font-size:0.68rem;font-weight:800;color:#475569;background:#e2e8f0;padding:2px 6px;border-radius:999px;margin-left:4px;vertical-align:middle;white-space:nowrap;">ver1.0</span>
+          <button class="btn-today" onclick="smartRefreshAllPages(this)" title="一次過更新全部四頁">🔄 重新整理</button><span style="font-size:0.68rem;font-weight:800;color:#475569;background:#e2e8f0;padding:2px 6px;border-radius:999px;margin-left:4px;vertical-align:middle;white-space:nowrap;">ver1.1</span>
         </div>
         <div class="top-right">
           <button class="btn-today" onclick="jumpToToday()">今天</button>
@@ -4410,7 +4410,7 @@
   </script>
 
   <script>
-    window.APP_VERSION = "ver1.0";
+    window.APP_VERSION = "ver1.1";
     window.smartRefreshAllPages = async (btnEl, silentIfOffline = false) => {
       if (!navigator.onLine) {
         if (!silentIfOffline) alert("📶 目前無網絡，已保留現有緩存（離線照常可用）。");
@@ -4421,18 +4421,18 @@
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 2500);
-        const probe = await fetch("./weekly_rota_data.json?t=" + Date.now(), { cache: "no-store", signal: ctrl.signal });
+        const probe = await fetch("./weekly_rota_data.json?force_refresh=" + Date.now(), { cache: "no-store", signal: ctrl.signal });
         clearTimeout(timer);
         if (!probe || !probe.ok) throw new Error("weak_network");
 
         const pages = ["./index1.html", "./calc.html", "./dinner.html", "./swap.html", "./weekly_rota_data.json"];
         if ("caches" in window) {
-          const cache = await caches.open("shift-app-pages-v2");
+          const cache = await caches.open("shift-app-pages-v3");
           await Promise.all(pages.map(async (url) => {
             try {
               const c2 = new AbortController();
               const t2 = setTimeout(() => c2.abort(), 6000);
-              const res = await fetch(url + "?t=" + Date.now(), { cache: "no-store", signal: c2.signal });
+              const res = await fetch(url + "?force_refresh=" + Date.now(), { cache: "no-store", signal: c2.signal });
               clearTimeout(t2);
               if (res && res.ok) await cache.put(url, res.clone());
             } catch (e) {}
