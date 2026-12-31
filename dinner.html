@@ -18,243 +18,25 @@
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       margin: 0; padding: 10px;
-      background-color: #f8fafc;
+      background-color: #f4efe6;
       color: #333;
+      overscroll-behavior-x: none;
     }
     .container {
       max-width: 800px;
       margin: 0 auto;
-      background: white;
+      background: #faf6ee;
+      border: 1px solid #e7decb;
       border-radius: 12px;
       padding: 12px;
       box-shadow: 0 4px 15px rgba(0,0,0,0.06);
     }
     .page-title {
       text-align: center;
-      font-size: 1.2rem;
-      font-weight: bold;
+      font-size: 1.15rem;
+      font-weight: 800;
       color: #2c3e50;
       margin: 4px 0 10px 0;
-    }
-    .compare-section {
-      background: white;
-      border: 2px solid var(--card-border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 14px;
-    }
-    .compare-title {
-      font-size: 1.05rem;
-      font-weight: bold;
-      color: #27ae60;
-      margin-bottom: 6px;
-    }
-    .dimsum-card {
-      background: #fffdf9;
-      border: 1.5px solid #fbd38d;
-      border-radius: 8px;
-      padding: 10px;
-      margin-bottom: 10px;
-      font-size: 0.82rem;
-    }
-    .dimsum-title {
-      font-weight: bold;
-      color: #c05621;
-      margin-bottom: 6px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .dimsum-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-    .dimsum-item {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      background: white;
-      border: 1px solid #fed7d7;
-      padding: 4px 6px;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .dimsum-threshold-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-top: 6px;
-      border-top: 1px dashed #fbd38d;
-    }
-    .match-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: 480px;
-      overflow-y: auto;
-    }
-    .match-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 8px 10px;
-    }
-    .match-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 4px;
-    }
-    .match-date { font-size: 0.9rem; font-weight: bold; }
-    .match-badge {
-      background: #3182ce;
-      color: white;
-      font-size: 0.68rem;
-      font-weight: bold;
-      padding: 2px 6px;
-      border-radius: 4px;
-    }
-    .match-summary-text { font-size: 0.82rem; font-weight: bold; margin-bottom: 3px; color: #27ae60; }
-    .match-shifts-row {
-      font-size: 0.75rem;
-      color: #4a5568;
-      background: #f7fafc;
-      padding: 4px 6px;
-      border-radius: 4px;
-      line-height: 1.35;
-    }
-    .member-box {
-      background: #ffffff;
-      border: 1.5px solid #cbd5e0;
-      border-radius: 8px;
-      padding: 8px 10px;
-      margin-bottom: 8px;
-    }
-    .member-box-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 6px;
-    }
-    .member-name-input {
-      font-size: 0.95rem;
-      font-weight: bold;
-      border: 1px solid #cbd5e0;
-      border-radius: 5px;
-      padding: 2px 6px;
-      width: 105px;
-    }
-    .field-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      font-size: 0.8rem;
-      margin-bottom: 5px;
-    }
-    .custom-date-box {
-      background: #ebf8ff;
-      border: 1px dashed #bee3f8;
-      border-radius: 5px;
-      padding: 5px 8px;
-      font-size: 0.75rem;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 5px;
-      margin-bottom: 5px;
-    }
-    .known-vacation-box {
-      background: #f0fff4;
-      border: 1px dashed #9ae6b4;
-      border-radius: 5px;
-      padding: 5px 8px;
-      font-size: 0.75rem;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 5px;
-    }
-    select, input[type="date"], input[type="number"] {
-      padding: 3px 5px;
-      border-radius: 4px;
-      border: 1px solid #cbd5e0;
-      font-size: 0.8rem;
-    }
-    .member-collapse-btn {
-      width: 100%;
-      background: #edf2f7;
-      color: #4a5568;
-      border: 1px solid #cbd5e0;
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 0.8rem;
-      font-weight: bold;
-      text-align: left;
-      cursor: pointer;
-      margin-bottom: 6px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .cal-controls {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #edf2f7;
-      padding: 6px 10px;
-      border-radius: 8px;
-      margin: 15px 0 8px;
-    }
-    .month-table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-      text-align: center;
-      font-size: 0.72rem;
-    }
-    .month-table th { background: #f1f2f6; padding: 4px 1px; }
-    .month-table td {
-      border: 1px solid #eee;
-      height: 52px;
-      vertical-align: top;
-      padding: 2px 1px;
-      cursor: pointer;
-    }
-    .month-table td:active { background: #edf2f7; }
-    .cal-match-bg {
-      background: #e8f8f5 !important;
-      border: 1.5px solid #27ae60 !important;
-    }
-    .modal-overlay {
-      position: fixed;
-      top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.5);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 9999;
-    }
-    .modal-card {
-      background: white;
-      border-radius: 12px;
-      width: 88%;
-      max-width: 330px;
-      padding: 16px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
-      text-align: left;
-    }
-  
-    /* === 淺米色主題 + 頂部一橫行 4 按鈕 + 三獨立區塊框 === */
-    body {
-      background-color: #f4efe6 !important;
-    }
-    .container {
-      background-color: #faf6ee !important;
-      border: 1px solid #e7decb;
     }
     .top-nav-row {
       display: grid;
@@ -290,15 +72,9 @@
       margin-bottom: 12px;
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
-    .dinner-section-box.box-filter {
-      border-color: #f3c892;
-    }
-    .dinner-section-box.box-members {
-      border-color: #cbd5e1;
-    }
-    .dinner-section-box.box-results {
-      border-color: #86efac;
-    }
+    .dinner-section-box.box-filter { border-color: #f3c892; }
+    .dinner-section-box.box-members { border-color: #cbd5e1; }
+    .dinner-section-box.box-results { border-color: #86efac; }
     .dinner-section-title {
       font-size: 0.92rem;
       font-weight: 800;
@@ -306,38 +82,340 @@
       margin: 0 0 8px 0;
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
       gap: 5px;
     }
-    .dinner-section-box .dimsum-card {
-      margin-bottom: 0;
+    .dimsum-card {
       background: #fffcf6;
-      border-color: #eedbb9;
+      border: 1.5px solid #eedbb9;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.82rem;
+    }
+    .dimsum-title {
+      font-weight: bold;
+      color: #c05621;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .dimsum-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .dimsum-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #fff;
+      border: 1px solid #fed7d7;
+      padding: 5px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .dimsum-threshold-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.78rem;
+      padding-top: 6px;
+      border-top: 1px dashed #eedbb9;
     }
     .member-box {
-      background: #fffcf6 !important;
-      border-color: #e5dcc9 !important;
+      background: #fffcf6;
+      border: 1.5px solid #e5dcc9;
+      border-radius: 9px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      transition: opacity 0.2s;
+    }
+    .member-box.self-card {
+      border-color: #93c5fd;
+      background: #f8fbff;
+    }
+    .member-box.disabled-card {
+      opacity: 0.58;
+    }
+    .member-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 7px;
+    }
+    .member-head-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: #0f172a;
+    }
+    .member-head-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .mode-pill-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-bottom: 7px;
+    }
+    .mode-pill-btn {
+      padding: 5px 6px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      font-size: 0.73rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .mode-pill-btn.active {
+      background: #0f766e;
+      color: #fff;
+      border-color: #0f766e;
+    }
+    .form-select, .form-input {
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      background: #fff;
+      color: #0f172a;
+      font-weight: 600;
+    }
+    .manual-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .manual-sub-box {
+      background: #f0f9ff;
+      border: 1px dashed #bae6fd;
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-top: 6px;
+      font-size: 0.76rem;
+    }
+    .leave-sub-box {
+      background: #f0fdf4;
+      border: 1px dashed #bbf7d0;
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-top: 6px;
+      font-size: 0.76rem;
+    }
+    .btn-add-member {
+      width: 100%;
+      padding: 9px;
+      border-radius: 8px;
+      border: 1.5px dashed #0284c7;
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 2px;
+    }
+    .btn-del-member {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .match-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
     }
     .match-card {
-      background: #fffcf6 !important;
-      border-color: #e5dcc9 !important;
+      background: #fffcf6;
+      border: 1px solid #e5dcc9;
+      border-left: 4px solid #22c55e;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
     }
-
+    .match-card.perfect {
+      border-left-color: #16a34a;
+      background: #f0fdf4;
+    }
+    .match-card.has-remark {
+      border-left-color: #dc2626;
+    }
+    .match-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .match-date {
+      font-weight: 800;
+      color: #0f172a;
+      font-size: 0.85rem;
+    }
+    .match-score {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .match-members {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .m-chip {
+      font-size: 0.73rem;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-weight: 700;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+    }
+    .m-chip.ok {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+    }
+    .m-chip.no {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #64748b;
+    }
+    .remark-alert {
+      margin-top: 6px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #dc2626;
+      font-size: 0.75rem;
+      font-weight: 800;
+      line-height: 1.35;
+    }
+    .cal-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 12px 0 6px 0;
+    }
+    .month-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      background: #fff;
+      font-size: 0.72rem;
+    }
+    .month-table th {
+      background: #e9e4d8;
+      color: #1e293b;
+      padding: 5px 2px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.7rem;
+    }
+    .month-table td {
+      border: 1px solid #cbd5e1;
+      vertical-align: top;
+      padding: 3px;
+      height: 60px;
+      cursor: pointer;
+    }
+    .month-table td.past-day {
+      background: #f8fafc;
+      opacity: 0.55;
+    }
+    .month-table td.today-cell {
+      box-shadow: inset 0 0 0 2px #2563eb;
+    }
+    .month-table td.match-day {
+      background: #f0fdf4;
+    }
+    .month-table td.perfect-day {
+      background: #dcfce7;
+    }
+    .cal-day-num {
+      font-weight: 800;
+      font-size: 0.74rem;
+      color: #0f172a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cal-badge {
+      display: inline-block;
+      margin-top: 2px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 0.63rem;
+      font-weight: 800;
+      background: #16a34a;
+      color: #fff;
+    }
+    .cal-remark-dot {
+      display: inline-block;
+      margin-top: 2px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      color: #dc2626;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 9990;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-card {
+      background: #fdfaf3;
+      border: 1px solid #e5dcc9;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 380px;
+      max-height: 82vh;
+      overflow-y: auto;
+      padding: 14px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+    }
   </style>
 </head>
 <body>
 
   <div class="container">
-    <!-- 1. 最頂置中重新整理按鈕 -->
     <div style="text-align:center; margin-bottom:10px;">
       <button onclick="location.reload()" style="background:#34495e; color:white; border:none; padding:6px 16px; border-radius:6px; font-size:0.8rem; cursor:pointer; font-weight:bold;">🔄 重新整理 (Refresh)</button>
     </div>
 
-    <!-- 2. 手機安裝技巧提示框 -->
-    <div style="background:#e8f4fd; border-left:4px solid #3498db; padding:6px 10px; margin-bottom:8px; border-radius:4px; font-size:0.8rem; color:#2980b9; line-height:1.4;">
-      📲 <b>手機安裝技巧：</b>在手機瀏覽器點擊下方「<b>分享</b>」圖示（或右上角設定），然後選擇「<b>加至主畫面 (Add to Home Screen)</b>」，即可當作獨立 App 隨時點開使用！
-    </div>
-
-    <!-- 頁面切換按鈕（一橫行 4 個按鈕） -->
     <div class="top-nav-row">
       <a href="index1.html">🏠 主頁月曆</a>
       <a href="calc.html">📅 大假推算</a>
@@ -345,177 +423,147 @@
       <a href="swap.html">🔄 調更模擬</a>
     </div>
 
-    <div class="page-title">多人輪班更期對照與推算系統</div>
+    <div class="page-title">🍽️ 多人輪班更期對照與約食飯推算</div>
 
     <!-- 框 1：勾選條件 -->
     <div class="dinner-section-box box-filter">
-      <div class="dinner-section-title">✅ 1. 勾選聚會條件</div>
+      <div class="dinner-section-title">
+        <span>✅ 1. 勾選聚會條件</span>
+        <span style="font-size:0.74rem; color:#64748b; font-weight:700;">
+          範圍：
+          <select id="rangeDays" onchange="onFilterChanged()" style="font-size:0.75rem; padding:2px 5px; border-radius:5px; border:1px solid #cbd5e1;">
+            <option value="30">未來 30 天</option>
+            <option value="60">未來 60 天</option>
+            <option value="90">未來 90 天</option>
+          </select>
+        </span>
+      </div>
       <div class="dimsum-card">
         <div class="dimsum-title">
           <span>📜 食飯點心紙（勾選當次聚會可接受之班次）：</span>
-          <span style="font-size:0.75rem; color:#718096;">
-            範圍：
-            <select id="rangeDays" onchange="renderAll()" style="font-size:0.75rem;">
-              <option value="30">未來 30 天</option>
-              <option value="60">未來 60 天</option>
-              <option value="90">未來 90 天</option>
-            </select>
-          </span>
         </div>
 
         <div class="dimsum-grid">
           <label class="dimsum-item">
-            <input type="checkbox" id="shift_w" checked onchange="renderAll()">
-            <span>🌴 純放假 (W/AL)</span>
+            <input type="checkbox" id="shift_w" checked onchange="onFilterChanged()">
+            <span>🌴 純放假 (W / AL)</span>
           </label>
           <label class="dimsum-item">
-            <input type="checkbox" id="shift_r" onchange="renderAll()">
+            <input type="checkbox" id="shift_r" onchange="onFilterChanged()">
             <span>💤 通宵收工 (R)</span>
           </label>
           <label class="dimsum-item">
-            <input type="checkbox" id="shift_half" checked onchange="renderAll()">
+            <input type="checkbox" id="shift_half" checked onchange="onFilterChanged()">
             <span>🌤️ 半日早班 (8/9-1)</span>
           </label>
           <label class="dimsum-item">
-            <input type="checkbox" id="shift_early" checked onchange="renderAll()">
+            <input type="checkbox" id="shift_early" checked onchange="onFilterChanged()">
             <span>🌅 標準早更 (4-6點收)</span>
           </label>
           <label class="dimsum-item">
-            <input type="checkbox" id="shift_p" onchange="renderAll()">
+            <input type="checkbox" id="shift_p" onchange="onFilterChanged()">
             <span>🌆 P更 / 中更 (1點起)</span>
           </label>
           <label class="dimsum-item">
-            <input type="checkbox" id="shift_n" onchange="renderAll()">
+            <input type="checkbox" id="shift_n" onchange="onFilterChanged()">
             <span>🌙 返通宵 (N 10-8/9)</span>
           </label>
         </div>
 
         <div class="dimsum-threshold-row">
-          <span><b>門檻要求：</b></span>
+          <span><b>門檻：</b></span>
           <label style="cursor:pointer;">
-            <input type="radio" name="thresholdMode" value="half" checked onchange="renderAll()"> 過半數人符合
+            <input type="radio" name="thresholdMode" value="half" checked onchange="onFilterChanged()"> 過半數人符合
           </label>
           <label style="cursor:pointer; display:flex; align-items:center; gap:4px;">
-            <input type="radio" name="thresholdMode" value="custom" onchange="renderAll()">
+            <input type="radio" name="thresholdMode" value="custom" onchange="onFilterChanged()">
             <span>至少</span>
-            <input type="number" id="customThresholdNum" value="3" min="1" max="10" style="width:45px;" onchange="renderAll()">
-            <span>人符合</span>
+            <input type="number" id="customThresholdNum" value="2" min="1" max="20" style="width:44px; padding:2px 4px; border-radius:4px; border:1px solid #cbd5e1;" onchange="onFilterChanged()">
+            <span>人</span>
           </label>
-          <span style="font-size:0.75rem; color:#718096; margin-left:auto;" id="thresholdNotice"></span>
+          <span style="font-size:0.74rem; color:#64748b; margin-left:auto;" id="thresholdNotice"></span>
         </div>
       </div>
     </div>
 
     <!-- 框 2：參與同事設定 -->
     <div class="dinner-section-box box-members">
-      <div class="dinner-section-title">👥 2. 參與同事設定</div>
+      <div class="dinner-section-title">
+        <span>👥 2. 參與同事設定</span>
+        <span id="rotaSyncBadge" style="font-size:0.70rem; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; padding:2px 7px; border-radius:999px;">🔄 連動更期中...</span>
+      </div>
+      <div id="selfCardContainer"></div>
       <div id="membersContainer"></div>
+      <button type="button" class="btn-add-member" onclick="addColleagueCard()">＋ 新增參與同事（無限新增）</button>
     </div>
 
     <!-- 框 3：比對結果 -->
     <div class="dinner-section-box box-results">
-      <div class="dinner-section-title">📅 3. 多人撞假 / 食飯比對結果</div>
+      <div class="dinner-section-title">
+        <span>📅 3. 多人撞假 / 食飯比對結果</span>
+        <span style="font-size:0.70rem; color:#64748b; font-weight:600;">僅計算今日起（已過日子自動略過）</span>
+      </div>
       <div class="match-list" id="matchList"></div>
     </div>
 
     <!-- 底部月曆 -->
     <div class="cal-controls">
-      <button onclick="navMonth(-1)" style="border:none; background:#2c3e50; color:white; padding:4px 8px; border-radius:4px; cursor:pointer;">◀ 上月</button>
-      <div style="font-weight:bold; color:#2c3e50;" id="calTitle"></div>
-      <button onclick="navMonth(1)" style="border:none; background:#2c3e50; color:white; padding:4px 8px; border-radius:4px; cursor:pointer;">下月 ▶</button>
+      <button onclick="navMonth(-1)" style="border:none; background:#2c3e50; color:white; padding:5px 10px; border-radius:6px; cursor:pointer; font-weight:700; font-size:0.78rem;">◀ 上月</button>
+      <div style="font-weight:800; color:#2c3e50; font-size:0.95rem;" id="calTitle"></div>
+      <button onclick="navMonth(1)" style="border:none; background:#2c3e50; color:white; padding:5px 10px; border-radius:6px; cursor:pointer; font-weight:700; font-size:0.78rem;">下月 ▶</button>
     </div>
-    <div style="font-size:0.72rem; color:#718096; margin-bottom:4px;">💡 提示：點擊月曆任一日，即可彈出查看當天所有同事的完整更期及名單。</div>
+    <div style="font-size:0.72rem; color:#64748b; margin-bottom:5px;">💡 點擊月曆任何一日，即可查看當日所有參與同事嘅更期及個人備註提醒。</div>
     <div style="overflow-x:auto;">
       <table class="month-table">
         <thead>
-          <tr><th>MON</th><th>TUE</th><th>WED</th><th>THU</th><th>FRI</th><th>SAT</th><th>SUN</th></tr>
+          <tr><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th><th>六</th><th>日</th></tr>
         </thead>
-        <tbody id="calTableBody"></tbody>
+        <tbody id="calBody"></tbody>
       </table>
     </div>
-
-    <!-- 底部快捷重新整理 -->
-    <div style="text-align:center; margin-top:16px; padding:8px 0;">
-      <button onclick="location.reload()" style="background:#34495e; color:white; border:none; padding:8px 18px; border-radius:6px; font-size:0.85rem; cursor:pointer; font-weight:bold;">🔄 重新整理頁面 (Refresh)</button>
-    </div>
   </div>
 
-  <!-- 點擊月曆詳細資料彈窗 -->
-  <div class="modal-overlay" id="calDetailModal">
+  <!-- 單日詳情彈窗 -->
+  <div class="modal-backdrop" id="dayDetailModal" onclick="if(event.target===this) closeDayDetailModal()">
     <div class="modal-card">
-      <h3 style="margin-top:0; color:#2c3e50; font-size:1rem; border-bottom:1px solid #edf2f7; padding-bottom:6px;" id="modalCalDate">當天詳細更期</h3>
-      <div id="modalCalSummary" style="font-size:0.85rem; font-weight:bold; margin-bottom:10px;"></div>
-      <div id="modalCalList" style="font-size:0.8rem; background:#f7fafc; padding:8px; border-radius:6px; line-height:1.6; max-height:260px; overflow-y:auto;"></div>
-      <button onclick="closeCalModal()" style="width:100%; margin-top:12px; background:#2c3e50; color:white; border:none; padding:7px; border-radius:6px; cursor:pointer; font-weight:bold;">關閉</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h3 id="dayDetailTitle" style="margin:0; font-size:0.94rem; color:#1f4e78;">📅 當日詳情</h3>
+        <button type="button" onclick="closeDayDetailModal()" style="background:#e2e8f0; color:#334155; border:none; border-radius:6px; padding:4px 9px; font-weight:700; font-size:0.75rem; cursor:pointer;">關閉</button>
+      </div>
+      <div id="dayDetailBody"></div>
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+    import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBR6sSm99LLA7k7x6bzqMRsKHP7lBLNnnM",
+      authDomain: "three-mum.firebaseapp.com",
+      projectId: "three-mum",
+      storageBucket: "three-mum.firebasestorage.app",
+      messagingSenderId: "759414785710",
+      appId: "1:759414785710:web:6ae6f93040be6325898f3f",
+      measurementId: "G-QFKQMNB71B"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    let auth;
+    try {
+      auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+    } catch (e) {
+      auth = initializeAuth(app);
+    }
+    const db = getFirestore(app);
+
+    // =========================================================
+    // 1. 輪更核心表與大假表 6 組名單
+    // =========================================================
     const ROSTERS = {
-      group2: {
-        name: "2組 (12行)",
-        totalRows: 12,
-        data: [
-          ["N (10-8)", "R", "W", "1-11", "1-9", "9-6", "9-4"],
-          ["9-5", "N (10-8)", "R", "W", "1-11", "1-9", "9-5"],
-          ["9-5", "9-5", "1-9", "9-5", "9-5", "9-1", "W"],
-          ["8-4", "9-5", "N (10-8)", "R", "W", "1-11", "1-9"],
-          ["9-6", "8-4", "9-4", "N (10-8)", "R", "W", "1-11"],
-          ["1-9", "9-6", "8-4", "9-5", "4-11", "W", "9-1"],
-          ["3-11", "9-5", "9-6", "9-6", "N (10-8)", "R", "W"],
-          ["8-4", "8-4", "8-4", "8-4", "8-4", "9-1", "W"],
-          ["1-11", "1-9", "W", "8-5", "9-4", "N (10-8)", "R"],
-          ["W", "1-11", "5-10", "9-1", "8-4", "9-4", "N (10-8)"],
-          ["R", "W", "1-11", "1-9", "9-6", "8-5", "8-4"],
-          ["W", "1-9", "1-9", "9-4", "9-1", "8-5", "8-4"]
-        ]
-      },
-      group3: {
-        name: "3組 (14行)",
-        totalRows: 14,
-        data: [
-          ["N (10-8)", "R", "W", "9-5", "9-5", "1-11", "2-10"],
-          ["W", "9-6", "8-5", "9-5", "1-10", "1-10", "W"],
-          ["9-6", "2-10", "1-11", "N (10-8)", "R", "W", "9-4"],
-          ["9-4", "9-5", "8-4", "9-1", "8-5", "9-5", "W"],
-          ["1-10", "N (10-8)", "R", "W", "8-4", "8-5", "9-5"],
-          ["9-5", "3-11", "3-11", "W", "8-4", "9-5", "9-1"],
-          ["4-11", "1-11", "N (10-8)", "R", "W", "9-6", "9-5"],
-          ["9-6", "8-1", "9-4", "3-11", "1-11", "W", "8-1"],
-          ["8-4", "9-6", "10-5", "1-11", "N (10-8)", "R", "W"],
-          ["2-11", "3-10", "9-1", "9-6", "8-4", "9-4", "W"],
-          ["9-5", "9-4", "9-6", "W", "1-11", "N (10-8)", "R"],
-          ["W", "8-4", "9-4", "9-5", "9-4", "8-4", "4-10"],
-          ["1-10", "W", "9-4", "9-4", "10-5", "9-1", "N (10-8)"],
-          ["R", "W", "8-4", "8-4", "9-6", "1-10", "1-11"]
-        ]
-      },
-      group4: {
-        name: "4組 (5行)",
-        totalRows: 5,
-        data: [
-          ["8-1", "9-4", "9-5", "8-4", "W", "4-11", "1-10"],
-          ["9-5", "9-5", "9-5", "2-10", "9-1", "W", "8-4"],
-          ["9-4", "8-1", "W", "8-4", "9-5", "1-11", "5-11"],
-          ["10-5", "9-1", "1-11", "5-11", "W", "9-6", "9-5"],
-          ["8-4", "10-5", "9-6", "1-11", "4-10", "9-1", "W"]
-        ]
-      },
-      groupCell: {
-        name: "Cell組 (6行)",
-        totalRows: 6,
-        data: [
-          ["9-5", "9-5", "9-5", "8-5", "9-1", "W", "9-4"],
-          ["9-1", "9-5", "9-5", "9-6", "9-4", "8-4", "W"],
-          ["8-4", "8-4", "8-4", "9-1", "W", "8-4", "9-5"],
-          ["9-6", "W", "9-6", "4-11", "4-11", "9-5", "9-1"],
-          ["9-5", "9-5", "W", "9-5", "9-5", "9-5", "9-1"],
-          ["1-11", "5-11", "5-11", "W", "9-6", "9-6", "9-1"]
-        ]
-      },
       groupPharm: {
-        name: "Pharm組 (14行)",
-        totalRows: 14,
+        name: "Pharm組 (14行)", totalRows: 14,
         data: [
           ["N (10-9)", "R", "W", "9-5", "9-5", "9-5", "1-10"],
           ["9-5", "9-5", "3-11", "W", "9-5", "9-1", "9-5"],
@@ -534,8 +582,7 @@
         ]
       },
       groupSenior: {
-        name: "Senior組 (6行)",
-        totalRows: 6,
+        name: "Senior組 (6行)", totalRows: 6,
         data: [
           ["9-5", "9-5", "4-11", "3-11", "W", "9-5", "8-1"],
           ["3-11", "4-11", "9-5", "8-4", "8-4", "8-1", "W"],
@@ -544,359 +591,974 @@
           ["W", "9-1", "8-4", "9-6", "4-10", "1-11", "10-5"],
           ["9-6", "9-6", "W", "W", "1-11", "1-10", "9-4"]
         ]
+      },
+      groupCell: {
+        name: "Cell組 (6行)", totalRows: 6,
+        data: [
+          ["9-5", "9-5", "9-5", "8-5", "9-1", "W", "9-4"],
+          ["9-1", "9-5", "9-5", "9-6", "9-4", "8-4", "W"],
+          ["8-4", "8-4", "8-4", "9-1", "W", "8-4", "9-5"],
+          ["9-6", "W", "9-6", "4-11", "4-11", "9-5", "9-1"],
+          ["9-5", "9-5", "W", "9-5", "9-5", "9-5", "9-1"],
+          ["1-11", "5-11", "5-11", "W", "9-6", "9-6", "9-1"]
+        ]
+      },
+      group2: {
+        name: "2組 (12行)", totalRows: 12,
+        data: [
+          ["N (10-8)", "R", "W", "1-11", "1-9", "9-6", "9-4"],
+          ["9-5", "N (10-8)", "R", "W", "1-11", "1-9", "9-5"],
+          ["9-5", "9-5", "1-9", "9-5", "9-5", "9-1", "W"],
+          ["8-4", "9-5", "N (10-8)", "R", "W", "1-11", "1-9"],
+          ["9-6", "8-4", "9-4", "N (10-8)", "R", "W", "1-11"],
+          ["1-9", "9-6", "8-4", "9-5", "4-11", "W", "9-1"],
+          ["3-11", "9-5", "9-6", "9-6", "N (10-8)", "R", "W"],
+          ["8-4", "8-4", "8-4", "8-4", "8-4", "9-1", "W"],
+          ["1-11", "1-9", "W", "8-5", "9-4", "N (10-8)", "R"],
+          ["W", "1-11", "5-10", "9-1", "8-4", "9-4", "N (10-8)"],
+          ["R", "W", "1-11", "1-9", "9-6", "8-5", "8-4"],
+          ["W", "1-9", "1-9", "9-4", "9-1", "8-5", "8-4"]
+        ]
+      },
+      group3: {
+        name: "3組 (14行)", totalRows: 14,
+        data: [
+          ["N (10-8)", "R", "W", "9-5", "9-5", "1-11", "2-10"],
+          ["W", "9-6", "8-5", "9-5", "1-10", "1-10", "W"],
+          ["9-6", "2-10", "1-11", "N (10-8)", "R", "W", "9-4"],
+          ["9-4", "9-5", "8-4", "9-1", "8-5", "9-5", "W"],
+          ["1-10", "N (10-8)", "R", "W", "8-4", "8-5", "9-5"],
+          ["9-5", "3-11", "3-11", "W", "8-4", "9-5", "9-1"],
+          ["4-11", "1-11", "N (10-8)", "R", "W", "9-6", "9-5"],
+          ["9-6", "8-1", "9-4", "3-11", "1-11", "W", "8-1"],
+          ["8-4", "9-6", "10-5", "1-11", "N (10-8)", "R", "W"],
+          ["2-11", "3-10", "9-1", "9-6", "8-4", "9-4", "W"],
+          ["9-5", "9-4", "9-6", "W", "1-11", "N (10-8)", "R"],
+          ["W", "8-4", "9-4", "9-5", "9-4", "8-4", "4-10"],
+          ["1-10", "W", "9-4", "9-4", "10-5", "9-1", "N (10-8)"],
+          ["R", "W", "8-4", "8-4", "9-6", "1-10", "1-11"]
+        ]
+      },
+      group4: {
+        name: "4組 (5行)", totalRows: 5,
+        data: [
+          ["8-1", "9-4", "9-5", "8-4", "W", "4-11", "1-10"],
+          ["9-5", "9-5", "9-5", "2-10", "9-1", "W", "8-4"],
+          ["9-4", "8-1", "W", "8-4", "9-5", "1-11", "5-11"],
+          ["10-5", "9-1", "1-11", "5-11", "W", "9-6", "9-5"],
+          ["8-4", "10-5", "9-6", "1-11", "4-10", "9-1", "W"]
+        ]
       }
     };
 
-    const dayNames = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-    const ANCHOR_DATE = new Date(2026, 0, 5);
+    const AL_DEFAULT_SECTIONS = [
+      { id: "groupPharm",  title: "Pharm",  members: ["Deng Ho Him", "Ho Chun Man", "Ho Wing Him", "Jiang Yizhen", "Kei Hoi Wing", "Kwong Kwing Chung", "Lam Chi Tak", "Lam Tsz Yin", "Lee Hau Yin", "Li Wai Chun", "Luk Siu Hung", "Ng Ka Wing", "So Tony", "Tam Weng Heng", "Tou Wai Kio", "Wong Chun", "Yeong Chung Yan", "Yuen Ho Ching"] },
+      { id: "groupSenior", title: "Senior", members: ["Au Lai Ping", "Chan Pui Shan", "Ip Fong Fong", "Lam Sze Wan", "Leung Po Kuen", "So Man Wai", "Tam Wai Kin", "Wong Ying Fai"] },
+      { id: "groupCell",   title: "Cell",   members: ["Cheng Hiu Chui", "Cheung Yuk Yee", "Ching Chui Yee", "Choi Wang Chung", "Fong Pik Lin", "Ip Ka Chun", "Lai Tsz", "Lau Yip Shing", "Ngan Lai Shan", "Wu Yuen Ni", "Yeung Chi Shing", "Yip Ka Sin"] },
+      { id: "group2",      title: "2組",    members: ["Chang Chung Man", "Che Wai Ip", "Cheng Mun Yin", "Ching Wing Han", "Chow Yuen Man", "Kwong Wai Nam", "So Wai Ling", "Wong Ka Yan", "Wong Shun Shing"] },
+      { id: "group3",      title: "3組",    members: ["Chan Ka Him", "Chan Ka Po", "Chan Ka Wing", "Chan Sin Man", "Chum Chiu Tung", "Ku Ki Yiu", "Kwong Wai Yuen", "Lai Ming Yan", "Lee Chi Sik", "Leung Wing Yee", "Mak Ho Ka", "Mak Siu Hong", "Ng Sze Hoi", "Tam Yuen Kam", "Wong Kwan Ming", "Yuen Mei I"] },
+      { id: "group4",      title: "4組",    members: ["Choi Ming Yeung", "Chu Tsun Kai", "Law Chi Hong", "Yeung Tsz Wing"] }
+    ];
+
+    const ANCHOR_DATE = new Date(2026, 0, 5); // 2026-01-05 Mon
+    const FLOAT_DEFAULT_SHIFTS = ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"];
+    const STATE_STORAGE_KEY = "dinner_planner_state_v2";
+    const WEEKLY_ROTA_CACHE_KEY = "weekly_rota_data_v1";
+    const FLOAT_PH_CACHE_KEY = "swap_float_ph_v1";
+    const LT_CACHE_KEY = "annual_leave_2026_27_final_r2";
+
+    let weeklyRotaJson = { updatedAt: "", weeks: {} };
+    let floatPhData = { weeks: {} };
+    let leaveTableData = null;
+    let yearWeeksConfig = { "2026": 52, "2027": 53, "2028": 52, "2029": 52, "2030": 52 };
+
+    // 自己（連動主日曆）的資料狀態
+    let selfCalData = {
+      loaded: false,
+      userPhUsage: {},
+      userShiftOverrides: {},
+      userDayNotes: {},
+      userRecurringNotes: [],
+      timelineAnchors: [],
+      vacationWeeks: new Set(),
+      weekOverrides: {},
+      clearedYears: new Set()
+    };
+
+    // 持久儲存的約食飯設定
+    let state = {
+      rangeDays: 30,
+      filters: { w: true, r: false, half: true, early: true, p: false, n: false },
+      thresholdMode: "half",
+      customThresholdNum: 2,
+      includeSelf: true,
+      members: [
+        {
+          id: "m_1",
+          enabled: true,
+          mode: "auto",
+          colleagueName: "",
+          customName: "同事 1",
+          group: "group3",
+          row: 1,
+          baseDate: "",
+          hasLeave: false,
+          leaveStart: "",
+          leaveEnd: ""
+        }
+      ]
+    };
+
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+
+    // =========================================================
+    // 2. 日期與週數工具
+    // =========================================================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function toISO(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function daysBetweenISO(a, b) {
+      const pa = String(a).split("-").map(Number);
+      const pb = String(b).split("-").map(Number);
+      const da = new Date(pa[0], pa[1] - 1, pa[2]);
+      const dbDate = new Date(pb[0], pb[1] - 1, pb[2]);
+      return Math.round((dbDate.getTime() - da.getTime()) / (24 * 60 * 60 * 1000));
+    }
 
     function getAbsoluteWeekIndex(dateObj) {
       const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
       const day = d.getDay();
       const diffToMon = day === 0 ? -6 : 1 - day;
-      const monday = new Date(d);
-      monday.setDate(d.getDate() + diffToMon);
-      return Math.round((monday.getTime() - ANCHOR_DATE.getTime()) / (7 * 24 * 60 * 60 * 1000));
+      const mon = new Date(d);
+      mon.setDate(d.getDate() + diffToMon);
+      return Math.round((mon.getTime() - ANCHOR_DATE.getTime()) / (7 * 24 * 60 * 60 * 1000));
     }
 
-    const todayObj = new Date();
-    const todayAbsWeek = getAbsoluteWeekIndex(todayObj);
+    function getMondayOfWeek(absIndex) {
+      const m = new Date(ANCHOR_DATE);
+      m.setDate(ANCHOR_DATE.getDate() + absIndex * 7);
+      return m;
+    }
 
-    // 10 位成員設定 (支援已知放假區間)
-    const members = [
-      { name: "同事 A", group: "group2", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: true, expanded: true },
-      { name: "同事 B", group: "group3", row: 14, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: true, expanded: true },
-      { name: "同事 C", group: "group4", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
-      { name: "同事 D", group: "group2", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
-      { name: "同事 E", group: "group3", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
-      { name: "同事 F", group: "group4", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
-      { name: "同事 G", group: "group2", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
-      { name: "同事 H", group: "group3", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
-      { name: "同事 I", group: "group4", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false },
-      { name: "同事 J", group: "group2", row: 1, baseDate: "", hasVacation: false, vacStart: "", vacEnd: "", active: false, expanded: false }
-    ];
+    function getWeeksInYear(y) {
+      return parseInt(yearWeeksConfig[String(y)], 10) === 53 ? 53 : 52;
+    }
 
-    let calYear = todayObj.getFullYear();
-    let calMonth = todayObj.getMonth() + 1;
+    function getYearWeekFromAbsIndex(absIndex) {
+      let year = 2026;
+      let startAbs = -1;
+      if (absIndex >= startAbs) {
+        while (absIndex >= startAbs + getWeeksInYear(year)) {
+          startAbs += getWeeksInYear(year);
+          year++;
+        }
+        return { year, weekNum: absIndex - startAbs + 1 };
+      } else {
+        while (absIndex < startAbs) {
+          year--;
+          startAbs -= getWeeksInYear(year);
+        }
+        return { year, weekNum: absIndex - startAbs + 1 };
+      }
+    }
+
+    // =========================================================
+    // 3. 讀取／儲存持久狀態 & 連動主日曆個人資料
+    // =========================================================
+    function saveState() {
+      try {
+        localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadSavedState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STATE_STORAGE_KEY) || "null");
+        if (raw && typeof raw === "object") {
+          if (raw.rangeDays) state.rangeDays = Number(raw.rangeDays) || 30;
+          if (raw.filters && typeof raw.filters === "object") state.filters = { ...state.filters, ...raw.filters };
+          if (raw.thresholdMode) state.thresholdMode = raw.thresholdMode;
+          if (raw.customThresholdNum) state.customThresholdNum = Math.max(1, Number(raw.customThresholdNum) || 2);
+          if (typeof raw.includeSelf === "boolean") state.includeSelf = raw.includeSelf;
+          if (Array.isArray(raw.members) && raw.members.length > 0) state.members = raw.members;
+        }
+      } catch (e) {}
+    }
+
+    function applyStateToFilterControls() {
+      const rSel = document.getElementById("rangeDays");
+      if (rSel) rSel.value = String(state.rangeDays);
+      for (const k of ["w", "r", "half", "early", "p", "n"]) {
+        const cb = document.getElementById("shift_" + k);
+        if (cb) cb.checked = Boolean(state.filters[k]);
+      }
+      const radios = document.querySelectorAll('input[name="thresholdMode"]');
+      radios.forEach(r => { r.checked = (r.value === state.thresholdMode); });
+      const numInp = document.getElementById("customThresholdNum");
+      if (numInp) numInp.value = String(state.customThresholdNum);
+    }
+
+    function loadLocalCaches() {
+      try {
+        const wj = JSON.parse(localStorage.getItem(WEEKLY_ROTA_CACHE_KEY) || "null");
+        if (wj && wj.weeks) weeklyRotaJson = wj;
+      } catch (e) {}
+      try {
+        const fp = JSON.parse(localStorage.getItem(FLOAT_PH_CACHE_KEY) || "null");
+        if (fp && fp.weeks) floatPhData = fp;
+      } catch (e) {}
+      try {
+        const lt = JSON.parse(localStorage.getItem(LT_CACHE_KEY) || "null");
+        if (lt && Array.isArray(lt.sections)) leaveTableData = lt;
+      } catch (e) {}
+      try {
+        const ywc = JSON.parse(localStorage.getItem("system_year_weeks_config_cache") || "null");
+        if (ywc && typeof ywc === "object") yearWeeksConfig = { ...yearWeeksConfig, ...ywc };
+      } catch (e) {}
+
+      // 從 localStorage 即時搵主日曆 user_cache_*（0.01 秒秒開即可讀到自己更期同備註）
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith("user_cache_")) {
+            const c = JSON.parse(localStorage.getItem(k) || "null");
+            if (c && typeof c === "object") {
+              applySelfCacheObj(c);
+              break;
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    function applySelfCacheObj(c) {
+      selfCalData.loaded = true;
+      selfCalData.userPhUsage = c.userPhUsage || {};
+      selfCalData.userShiftOverrides = c.userShiftOverrides || {};
+      selfCalData.userDayNotes = c.userDayNotes || {};
+      selfCalData.userRecurringNotes = Array.isArray(c.userRecurringNotes) ? c.userRecurringNotes : [];
+      selfCalData.timelineAnchors = Array.isArray(c.timelineAnchors) ? c.timelineAnchors : [];
+      selfCalData.vacationWeeks = new Set(Array.isArray(c.vacationWeeks) ? c.vacationWeeks : []);
+      selfCalData.weekOverrides = c.weekOverrides || {};
+      selfCalData.clearedYears = new Set(Array.isArray(c.clearedYears) ? c.clearedYears : []);
+    }
+
+    // =========================================================
+    // 4. 推算引擎（自己：連動主日曆 + 備註；同事：自動連動更期 / 手動）
+    // =========================================================
+    function matchesRecurringRuleOnDate(item, dk, dayOfWeek) {
+      if (!item) return false;
+      if (Array.isArray(item.excludedDates) && item.excludedDates.includes(dk)) return false;
+      if (item.startDate && dk < item.startDate) return false;
+      if (item.effectiveEndDate && dk > item.effectiveEndDate) return false;
+      if (item.repeatMode === "interval") {
+        const step = Math.max(1, parseInt(item.intervalDays, 10) || 1);
+        const diff = daysBetweenISO(item.startDate || dk, dk);
+        return diff >= 0 && (diff % step === 0);
+      }
+      if (Array.isArray(item.days)) {
+        const normalizedDays = item.days.map(Number);
+        if (!normalizedDays.includes(dayOfWeek)) return false;
+      }
+      return true;
+    }
+
+    function getSelfRemarksForDate(dt) {
+      const dk = toISO(dt);
+      const out = [];
+      const dayRaw = selfCalData.userDayNotes[dk];
+      if (typeof dayRaw === "string" && dayRaw.trim()) {
+        out.push(dayRaw.trim());
+      } else if (Array.isArray(dayRaw)) {
+        for (const item of dayRaw) {
+          const txt = typeof item === "string" ? item.trim() : String(item?.text || "").trim();
+          if (txt) out.push(txt);
+        }
+      }
+      const dow = dt.getDay();
+      for (const rec of (selfCalData.userRecurringNotes || [])) {
+        if (matchesRecurringRuleOnDate(rec, dk, dow)) {
+          const txt = String(rec?.text || rec?.title || "").trim();
+          if (txt && !out.includes(txt)) out.push(txt);
+        }
+      }
+      return out;
+    }
+
+    function getSelfShiftForDate(dt) {
+      const dk = toISO(dt);
+      const absW = getAbsoluteWeekIndex(dt);
+      const dayIdx = dt.getDay() === 0 ? 6 : dt.getDay() - 1;
+
+      if (selfCalData.userShiftOverrides && selfCalData.userShiftOverrides[dk]) {
+        return selfCalData.userShiftOverrides[dk];
+      }
+      if (selfCalData.vacationWeeks.has(absW)) return "AL";
+      if (selfCalData.weekOverrides && selfCalData.weekOverrides[absW]) {
+        const ov = selfCalData.weekOverrides[absW];
+        const rost = ROSTERS[ov.group];
+        if (rost && rost.data[ov.row - 1]) return rost.data[ov.row - 1][dayIdx] || "";
+      }
+      const yw = getYearWeekFromAbsIndex(absW);
+      if (selfCalData.clearedYears.has(yw.year)) return "";
+      const anchors = selfCalData.timelineAnchors || [];
+      if (!anchors.some(a => a && a.manual)) return "";
+      const baseAnchor = anchors.find(a => a.manual) || anchors[0];
+      const active = anchors.filter(a => a.absWeek <= absW).sort((a, b) => b.absWeek - a.absWeek)[0] || baseAnchor;
+      const rost = ROSTERS[active.group];
+      if (!rost) return "";
+      let r = ((active.startRow - 1 + (absW - active.absWeek)) % rost.totalRows) + 1;
+      if (r <= 0) r += rost.totalRows;
+      return (rost.data[r - 1] && rost.data[r - 1][dayIdx]) || "";
+    }
+
+    function getColleagueAutoShiftForDate(colleagueName, dt) {
+      const name = String(colleagueName || "").trim();
+      if (!name) return { shift: "", ph: false, note: "" };
+      const low = name.toLowerCase();
+      const targetAbs = getAbsoluteWeekIndex(dt);
+      const dayIdx = dt.getDay() === 0 ? 6 : dt.getDay() - 1;
+      const weeksObj = (weeklyRotaJson && weeklyRotaJson.weeks) || {};
+      const wkTarget = weeksObj[String(targetAbs)] || null;
+      const isUpdated = Boolean(wkTarget && wkTarget.groups);
+
+      // 輔助：檢查當日 PH
+      const hasPh = (() => {
+        const fpW = floatPhData?.weeks?.[String(targetAbs)]?.ph?.[low];
+        const wjW = wkTarget?.ph?.[low];
+        return (Array.isArray(fpW) && fpW.includes(dayIdx)) || (Array.isArray(wjW) && wjW.includes(dayIdx));
+      })();
+
+      // 1. 若該週已更新：直接喺該週實更搵人（Rotating / Float / BREAK / FixedSenior / ON-LEAVE）
+      if (isUpdated) {
+        // ON-LEAVE / SICK-LEAVE
+        for (const olList of Object.values(wkTarget.groupOnLeave || {})) {
+          if (Array.isArray(olList) && olList.some(x => String(x || "").toLowerCase().includes(low))) {
+            return { shift: "AL", ph: false, note: "ON-LEAVE" };
+          }
+        }
+        // BREAK
+        for (const bkList of Object.values(wkTarget.breakByGroup || {})) {
+          const found = (bkList || []).find(b => String(b?.name || "").trim().toLowerCase() === low);
+          if (found) {
+            const nt = found.notes && found.notes[String(dayIdx)];
+            if (nt === "AL") return { shift: "AL", ph: false, note: "AL" };
+            const sh = (found.shifts && found.shifts[dayIdx]) || "";
+            return { shift: sh, ph: hasPh, note: nt || "BREAK" };
+          }
+        }
+        // FixedSenior (Ip Fong Fong)
+        for (const fx of (wkTarget.fixedSenior || [])) {
+          if (String(fx?.name || "").trim().toLowerCase() === low) {
+            const sh = (fx.shifts && fx.shifts[dayIdx]) || "";
+            return { shift: sh, ph: hasPh, note: "" };
+          }
+        }
+        // Float (Pharm & Ser)
+        for (const poolKey of ["floatPharm", "floatSer"]) {
+          const found = (wkTarget[poolKey] || []).find(f => String(f?.name || "").trim().toLowerCase() === low);
+          if (found) {
+            const sh = (found.shifts && found.shifts[dayIdx]) || "";
+            return { shift: sh, ph: hasPh, note: "浮" };
+          }
+        }
+        // Rotating 6 groups
+        for (const [gKey, names] of Object.entries(wkTarget.groups || {})) {
+          if (!Array.isArray(names) || !ROSTERS[gKey]) continue;
+          const idx = names.findIndex(n => String(n || "").trim().toLowerCase() === low);
+          if (idx >= 0) {
+            const ov = wkTarget.shiftOverrides && wkTarget.shiftOverrides[low] && wkTarget.shiftOverrides[low][String(dayIdx)];
+            const sh = ov || (ROSTERS[gKey].data[idx] && ROSTERS[gKey].data[idx][dayIdx]) || "";
+            return { shift: sh, ph: hasPh, note: "" };
+          }
+        }
+      }
+
+      // 2. 未更新週：先檢查大假表 2027 AL
+      const yw = getYearWeekFromAbsIndex(targetAbs);
+      if (yw.year >= 2027 && leaveTableData && Array.isArray(leaveTableData.sections)) {
+        for (const sec of leaveTableData.sections) {
+          const m = (sec.members || []).find(x => String(x?.name || "").trim().toLowerCase() === low);
+          if (m) {
+            if ((m.must || []).includes(yw.weekNum) || (m.ticks || []).includes(yw.weekNum)) {
+              return { shift: "AL", ph: false, note: `W${yw.weekNum} 大假` };
+            }
+            break;
+          }
+        }
+      }
+
+      // 固定獨立行 Ip Fong Fong
+      if (low === "ip fong fong") {
+        return { shift: FLOAT_DEFAULT_SHIFTS[dayIdx], ph: hasPh, note: "" };
+      }
+
+      // 搵最近已更新嗰週做順推基準
+      const prevUpdated = Object.keys(weeksObj)
+        .map(Number)
+        .filter(w => !Number.isNaN(w) && w <= targetAbs)
+        .sort((a, b) => b - a);
+      const baseW = prevUpdated.length > 0 ? prevUpdated[0] : null;
+      if (baseW !== null) {
+        const wd = weeksObj[String(baseW)];
+        // 最近週係浮位 -> 順推直落為浮位 (9-5×5, 9-1, W)
+        for (const poolKey of ["floatPharm", "floatSer"]) {
+          if ((wd[poolKey] || []).some(f => String(f?.name || "").trim().toLowerCase() === low)) {
+            return { shift: FLOAT_DEFAULT_SHIFTS[dayIdx], ph: hasPh, note: "浮" };
+          }
+        }
+        // 最近週喺 6 組輪更 -> 順推
+        const weekDiff = targetAbs - baseW;
+        for (const [gKey, names] of Object.entries(wd.groups || {})) {
+          if (!Array.isArray(names) || !ROSTERS[gKey]) continue;
+          const idx = names.findIndex(n => String(n || "").trim().toLowerCase() === low);
+          if (idx >= 0) {
+            const total = ROSTERS[gKey].totalRows;
+            const newRow = ((idx + (weekDiff % total)) + total) % total;
+            const sh = (ROSTERS[gKey].data[newRow] && ROSTERS[gKey].data[newRow][dayIdx]) || "";
+            return { shift: sh, ph: hasPh, note: "" };
+          }
+        }
+      }
+
+      return { shift: "", ph: hasPh, note: "未搵到基準" };
+    }
+
+    function getManualMemberShiftForDate(m, dt) {
+      const dk = toISO(dt);
+      if (m.hasLeave && m.leaveStart && m.leaveEnd && dk >= m.leaveStart && dk <= m.leaveEnd) {
+        return { shift: "AL", ph: false, note: "自訂休假" };
+      }
+      const rost = ROSTERS[m.group];
+      if (!rost) return { shift: "", ph: false, note: "" };
+      let baseDt = new Date();
+      if (m.baseDate) {
+        const p = m.baseDate.split("-").map(Number);
+        if (p.length === 3) baseDt = new Date(p[0], p[1] - 1, p[2]);
+      }
+      const baseAbs = getAbsoluteWeekIndex(baseDt);
+      const targetAbs = getAbsoluteWeekIndex(dt);
+      const dayIdx = dt.getDay() === 0 ? 6 : dt.getDay() - 1;
+      const diff = targetAbs - baseAbs;
+      const total = rost.totalRows;
+      const startIdx = Math.max(0, (parseInt(m.row, 10) || 1) - 1);
+      const newRow = ((startIdx + (diff % total)) + total) % total;
+      return { shift: (rost.data[newRow] && rost.data[newRow][dayIdx]) || "", ph: false, note: "" };
+    }
+
+    function classifyShiftAcceptable(shiftStr) {
+      const s = String(shiftStr || "").trim().toUpperCase();
+      if (!s) return false;
+      const f = state.filters;
+      if (s === "W" || s === "AL" || s.includes("(W)")) return Boolean(f.w);
+      if (s === "R") return Boolean(f.r);
+      if (s.startsWith("N")) return Boolean(f.n);
+      if (/^[89]-1\b/.test(s) || s.includes("(8-12)")) return Boolean(f.half);
+      if (/^[1-6]-/.test(s)) return Boolean(f.p);
+      // 標準早更 (8-4, 8-5, 9-4, 9-5, 9-6, 10-5, 10-6, CYCLO 等)
+      return Boolean(f.early);
+    }
+
+    // =========================================================
+    // 5. 渲染 UI（自己卡片 + 無限新增同事卡片 + 比對結果 + 月曆）
+    // =========================================================
+    function buildColleagueSelectOptions(selectedName) {
+      const secs = (leaveTableData && Array.isArray(leaveTableData.sections) && leaveTableData.sections.length > 0)
+        ? leaveTableData.sections.map(s => ({
+            title: s.title,
+            members: (s.members || []).map(m => String(m?.name || "").trim()).filter(Boolean).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }))
+          }))
+        : AL_DEFAULT_SECTIONS;
+
+      let html = `<option value="">-- 請揀同事（自動連動更期）--</option>`;
+      for (const sec of secs) {
+        html += `<optgroup label="${escapeHtml(sec.title)}">` +
+          sec.members.map(n => `<option value="${escapeHtml(n)}" ${n.toLowerCase() === String(selectedName || "").toLowerCase() ? "selected" : ""}>${escapeHtml(n)}</option>`).join("") +
+          `</optgroup>`;
+      }
+      return html;
+    }
+
+    function renderSelfCard() {
+      const box = document.getElementById("selfCardContainer");
+      if (!box) return;
+      const todayShift = getSelfShiftForDate(new Date());
+      const todayRemarks = getSelfRemarksForDate(new Date());
+      const statusTxt = selfCalData.loaded
+        ? (todayShift ? `今日更期：<b>${escapeHtml(todayShift)}</b>` : "已連動主日曆（請確認主日曆已設定更期起點）")
+        : "請先打開一次「🏠 主頁月曆」登入同步個人更期";
+      const remTxt = todayRemarks.length > 0
+        ? `<div style="color:#dc2626; font-size:0.72rem; font-weight:700; margin-top:3px;">📝 今日備註：${escapeHtml(todayRemarks.join("、"))}</div>`
+        : "";
+
+      box.innerHTML = `
+        <div class="member-box self-card ${state.includeSelf ? "" : "disabled-card"}">
+          <div class="member-head" style="margin-bottom:3px;">
+            <div class="member-head-left">🙋‍♂️ 我自己 <span style="font-size:0.70rem; font-weight:700; color:#1d4ed8; background:#dbeafe; padding:1px 6px; border-radius:999px;">自動連動主日曆</span></div>
+            <label class="member-head-right" style="cursor:pointer;">
+              <input type="checkbox" ${state.includeSelf ? "checked" : ""} onchange="toggleIncludeSelf(this.checked)"> 參與聚會
+            </label>
+          </div>
+          <div style="font-size:0.74rem; color:#475569;">${statusTxt}（如某日主日曆有備註，結果會以<span style="color:#dc2626;font-weight:800;">紅字提醒</span>）</div>
+          ${remTxt}
+        </div>
+      `;
+    }
 
     function renderMembersUI() {
       const box = document.getElementById("membersContainer");
-      box.innerHTML = "";
+      if (!box) return;
+      box.innerHTML = state.members.map((m, idx) => {
+        const isAuto = (m.mode !== "manual");
+        const rost = ROSTERS[m.group] || ROSTERS.group3;
+        const rowOpts = Array.from({ length: rost.totalRows }, (_, r) =>
+          `<option value="${r + 1}" ${Number(m.row) === r + 1 ? "selected" : ""}>第 ${r + 1} 行</option>`
+        ).join("");
+        const grpOpts = Object.keys(ROSTERS).map(gk =>
+          `<option value="${gk}" ${m.group === gk ? "selected" : ""}>${ROSTERS[gk].name}</option>`
+        ).join("");
 
-      members.forEach((m, idx) => {
-        let rowOptions = "";
-        const maxR = ROSTERS[m.group].totalRows;
-        for (let r = 1; r <= maxR; r++) {
-          rowOptions += `<option value="${r}" ${r === m.row ? 'selected' : ''}>第 ${r} 行</option>`;
-        }
-
-        const isAlwaysOpen = (idx < 2);
-
-        let cardHtml = `
-          <div class="member-box" id="memberCard_${idx}" style="${(!isAlwaysOpen && !m.expanded) ? 'display:none;' : ''}">
-            <div class="member-box-header">
-              <input type="text" class="member-name-input" value="${m.name}" onchange="updateMember(${idx}, 'name', this.value)">
-              <label style="font-size:0.8rem; cursor:pointer;">
-                <input type="checkbox" ${m.active ? 'checked' : ''} onchange="updateMember(${idx}, 'active', this.checked)"> 參與聚會
-              </label>
-            </div>
-            <div class="field-row">
-              <span>組別：</span>
-              <select onchange="updateMemberGroup(${idx}, this.value)">
-                <option value="group2" ${m.group==='group2'?'selected':''}>2組 (12行)</option>
-                <option value="group3" ${m.group==='group3'?'selected':''}>3組 (14行)</option>
-                <option value="group4" ${m.group==='group4'?'selected':''}>4組 (5行)</option>
-                <option value="groupCell" ${m.group==='groupCell'?'selected':''}>Cell組 (6行)</option>
-                <option value="groupPharm" ${m.group==='groupPharm'?'selected':''}>Pharm組 (14行)</option>
-                <option value="groupSenior" ${m.group==='groupSenior'?'selected':''}>Senior組 (6行)</option>
-              </select>
-              <span>基準日處於：</span>
-              <select onchange="updateMember(${idx}, 'row', parseInt(this.value))">
-                ${rowOptions}
-              </select>
-            </div>
-            <div class="custom-date-box">
-              <span>📅 基準日期 (留空預設今日)：</span>
-              <input type="date" value="${m.baseDate}" onchange="updateMember(${idx}, 'baseDate', this.value)">
-            </div>
-            <!-- 已知放假區間 (小月曆) -->
-            <div class="known-vacation-box">
-              <label style="cursor:pointer; font-weight:bold; color:#22543d;">
-                <input type="checkbox" ${m.hasVacation ? 'checked' : ''} onchange="updateMember(${idx}, 'hasVacation', this.checked)"> 已知放假區間：
-              </label>
-              <div style="${!m.hasVacation ? 'display:none;' : 'display:flex; align-items:center; gap:4px;'}">
-                <input type="date" value="${m.vacStart}" onchange="updateMember(${idx}, 'vacStart', this.value)">
-                <span>至</span>
-                <input type="date" value="${m.vacEnd}" onchange="updateMember(${idx}, 'vacEnd', this.value)">
-              </div>
-            </div>
+        const autoBody = `
+          <div>
+            <select class="form-select" style="width:100%;" onchange="updateMemberField('${m.id}', 'colleagueName', this.value)">
+              ${buildColleagueSelectOptions(m.colleagueName)}
+            </select>
           </div>
         `;
 
-        if (!isAlwaysOpen) {
-          box.innerHTML += `
-            <div>
-              <button class="member-collapse-btn" onclick="toggleSingleMember(${idx})">
-                <span>👤 ${m.name} (${m.active ? '已勾選參與' : '未參與'})</span>
-                <span>${m.expanded ? '▲ 收起' : '▼ 展開編輯'}</span>
-              </button>
-              ${cardHtml}
+        const manualBody = `
+          <div style="margin-bottom:6px;">
+            <input type="text" class="form-input" style="width:100%;" value="${escapeHtml(m.customName || "")}" placeholder="輸入同事稱呼" onchange="updateMemberField('${m.id}', 'customName', this.value)">
+          </div>
+          <div class="manual-grid">
+            <select class="form-select" onchange="updateMemberGroup('${m.id}', this.value)">${grpOpts}</select>
+            <select class="form-select" onchange="updateMemberField('${m.id}', 'row', Number(this.value))">${rowOpts}</select>
+          </div>
+          <div class="manual-sub-box">
+            📅 基準日期（留空預設今日）：
+            <input type="date" class="form-input" style="padding:3px 6px; font-size:0.75rem; margin-left:4px;" value="${escapeHtml(m.baseDate || "")}" onchange="updateMemberField('${m.id}', 'baseDate', this.value)">
+          </div>
+          <div class="leave-sub-box">
+            <label style="cursor:pointer; font-weight:700;">
+              <input type="checkbox" ${m.hasLeave ? "checked" : ""} onchange="updateMemberField('${m.id}', 'hasLeave', this.checked)"> 已知放假區間
+            </label>
+            ${m.hasLeave ? `
+              <div style="display:flex; align-items:center; gap:4px; margin-top:5px; flex-wrap:wrap;">
+                <input type="date" class="form-input" style="padding:3px 5px; font-size:0.73rem;" value="${escapeHtml(m.leaveStart || "")}" onchange="updateMemberField('${m.id}', 'leaveStart', this.value)">
+                <span>至</span>
+                <input type="date" class="form-input" style="padding:3px 5px; font-size:0.73rem;" value="${escapeHtml(m.leaveEnd || "")}" onchange="updateMemberField('${m.id}', 'leaveEnd', this.value)">
+              </div>
+            ` : ""}
+          </div>
+        `;
+
+        const delBtn = state.members.length > 1
+          ? `<button type="button" class="btn-del-member" onclick="removeColleagueCard('${m.id}')">🗑️ 移除</button>`
+          : "";
+
+        return `
+          <div class="member-box ${m.enabled ? "" : "disabled-card"}">
+            <div class="member-head">
+              <div class="member-head-left">👤 同事 ${idx + 1}</div>
+              <div class="member-head-right">
+                <label style="cursor:pointer;"><input type="checkbox" ${m.enabled ? "checked" : ""} onchange="updateMemberField('${m.id}', 'enabled', this.checked)"> 參與聚會</label>
+                ${delBtn}
+              </div>
             </div>
-          `;
+            <div class="mode-pill-row">
+              <button type="button" class="mode-pill-btn ${isAuto ? "active" : ""}" onclick="updateMemberField('${m.id}', 'mode', 'auto')">🔄 揀人名自動連動更期</button>
+              <button type="button" class="mode-pill-btn ${!isAuto ? "active" : ""}" onclick="updateMemberField('${m.id}', 'mode', 'manual')">⚙️ 手動指定組別／行數</button>
+            </div>
+            ${isAuto ? autoBody : manualBody}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function getActiveParticipants() {
+      const list = [];
+      if (state.includeSelf) {
+        list.push({ isSelf: true, label: "我自己" });
+      }
+      state.members.forEach((m, idx) => {
+        if (!m.enabled) return;
+        if (m.mode !== "manual") {
+          if (!m.colleagueName) return;
+          list.push({ isSelf: false, mode: "auto", label: m.colleagueName, member: m });
         } else {
-          box.innerHTML += cardHtml;
+          list.push({ isSelf: false, mode: "manual", label: (m.customName || `同事 ${idx + 1}`).trim(), member: m });
         }
       });
+      return list;
     }
 
-    window.toggleSingleMember = (idx) => {
-      members[idx].expanded = !members[idx].expanded;
-      renderMembersUI();
-    };
-
-    window.updateMember = (idx, key, val) => {
-      members[idx][key] = val;
-      if (key === 'hasVacation') renderMembersUI();
-      renderAll();
-    };
-
-    window.updateMemberGroup = (idx, val) => {
-      members[idx].group = val;
-      members[idx].row = 1;
-      renderMembersUI();
-      renderAll();
-    };
-
-    // 計算成員在特定日期的班次 (納入已知放假區間)
-    function getMemberShiftOnDate(m, targetDate) {
-      if (m.hasVacation && m.vacStart && m.vacEnd) {
-        const tStr = `${targetDate.getFullYear()}-${String(targetDate.getMonth()+1).padStart(2,'0')}-${String(targetDate.getDate()).padStart(2,'0')}`;
-        if (tStr >= m.vacStart && tStr <= m.vacEnd) {
-          return "W";
+    function evaluateDate(dt, participants) {
+      const results = [];
+      let okCount = 0;
+      let selfRemarks = [];
+      for (const p of participants) {
+        if (p.isSelf) {
+          const sh = getSelfShiftForDate(dt);
+          const ok = classifyShiftAcceptable(sh);
+          if (ok) okCount++;
+          selfRemarks = getSelfRemarksForDate(dt);
+          results.push({ label: p.label, shift: sh || "未設定", ok, ph: false, isSelf: true });
+        } else if (p.mode === "auto") {
+          const info = getColleagueAutoShiftForDate(p.label, dt);
+          const ok = classifyShiftAcceptable(info.shift);
+          if (ok) okCount++;
+          results.push({ label: p.label, shift: info.shift || "?", ok, ph: info.ph, note: info.note, isSelf: false });
+        } else {
+          const info = getManualMemberShiftForDate(p.member, dt);
+          const ok = classifyShiftAcceptable(info.shift);
+          if (ok) okCount++;
+          results.push({ label: p.label, shift: info.shift || "?", ok, ph: false, note: info.note, isSelf: false });
         }
       }
+      return { results, okCount, total: participants.length, selfRemarks };
+    }
 
-      const roster = ROSTERS[m.group];
-      let baseAbs = todayAbsWeek;
-
-      if (m.baseDate) {
-        const parts = m.baseDate.split('-');
-        const bd = new Date(parts[0], parts[1] - 1, parts[2]);
-        baseAbs = getAbsoluteWeekIndex(bd);
+    function getRequiredThreshold(total) {
+      if (total <= 0) return 1;
+      if (state.thresholdMode === "custom") {
+        return Math.min(total, Math.max(1, parseInt(state.customThresholdNum, 10) || 1));
       }
-
-      const targetAbs = getAbsoluteWeekIndex(targetDate);
-      const diffWeeks = targetAbs - baseAbs;
-
-      let r = ((m.row - 1 + diffWeeks) % roster.totalRows) + 1;
-      if (r <= 0) r += roster.totalRows;
-
-      const d = targetDate.getDay();
-      const dayIdx = d === 0 ? 6 : d - 1;
-      return roster.data[r - 1][dayIdx];
+      return Math.ceil(total / 2);
     }
 
-    // 依點心紙分類判定班次
-    function checkShiftCategory(s) {
-      if (!s) return 'other';
-      if (s === 'W' || s === 'AL') return 'w';
-      if (s === 'R') return 'r';
-      if (s === '9-1' || s === '8-1') return 'half';
-      if (s.startsWith('N')) return 'n';
-      // 早班收 4-6 點 (加入 10-6)
-      if (['8-4','8-5','9-4','9-5','9-6','10-5','10-6'].includes(s)) return 'early';
-      // P更 / 中更
-      if (['1-9','1-10','1-11','2-10','2-11','3-10','3-11','4-10','4-11','5-10','5-11'].includes(s)) return 'p';
-      return 'other';
-    }
-
-    function isShiftAllowedByDimSum(shift) {
-      const cat = checkShiftCategory(shift);
-      if (cat === 'w' && document.getElementById('shift_w').checked) return true;
-      if (cat === 'r' && document.getElementById('shift_r').checked) return true;
-      if (cat === 'half' && document.getElementById('shift_half').checked) return true;
-      if (cat === 'early' && document.getElementById('shift_early').checked) return true;
-      if (cat === 'p' && document.getElementById('shift_p').checked) return true;
-      if (cat === 'n' && document.getElementById('shift_n').checked) return true;
-      return false;
-    }
-
-    function renderCompareList() {
-      const listContainer = document.getElementById("matchList");
-      const daysCount = parseInt(document.getElementById("rangeDays").value);
-      const activeList = members.filter(m => m.active);
-      const total = activeList.length;
-
-      const mode = document.querySelector('input[name="thresholdMode"]:checked').value;
-      let threshold = 1;
-      if (mode === 'half') {
-        threshold = total > 0 ? Math.ceil(total / 2) : 999;
+    function updateSyncBadge() {
+      const el = document.getElementById("rotaSyncBadge");
+      if (!el) return;
+      const wNums = weeklyRotaJson && weeklyRotaJson.weeks
+        ? Object.keys(weeklyRotaJson.weeks).map(Number).filter(n => !Number.isNaN(n))
+        : [];
+      if (wNums.length > 0) {
+        const maxW = Math.max(...wNums);
+        const mon = getMondayOfWeek(maxW);
+        const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+        el.textContent = `🔄 已連動更期至 ${mon.getDate()}/${mon.getMonth() + 1}-${sun.getDate()}/${sun.getMonth() + 1}`;
       } else {
-        threshold = parseInt(document.getElementById('customThresholdNum').value) || 1;
+        el.textContent = "🔄 已連動更期";
+      }
+    }
+
+    function renderResultsAndCalendar() {
+      const participants = getActiveParticipants();
+      const total = participants.length;
+      const req = getRequiredThreshold(total);
+
+      const noticeEl = document.getElementById("thresholdNotice");
+      if (noticeEl) {
+        noticeEl.textContent = total > 0 ? `(已選 ${total} 人，需至少 ${req} 人符合)` : "(請先揀選至少 1 位參與人)";
       }
 
-      document.getElementById("thresholdNotice").innerText = `(已選 ${total} 人，需至少 ${threshold} 人符合)`;
+      const listEl = document.getElementById("matchList");
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const wkDays = ["日", "一", "二", "三", "四", "五", "六"];
 
-      if (total < 2) {
-        listContainer.innerHTML = `<div style="color:#718096; padding:10px;">請至少勾選 2 位參與同事進行比對。</div>`;
-        return;
-      }
+      if (total === 0) {
+        if (listEl) listEl.innerHTML = `<div style="text-align:center; padding:14px; color:#64748b; font-size:0.82rem;">請先勾選「我自己」或揀選同事人名開始推算。</div>`;
+      } else {
+        const cards = [];
+        for (let offset = 0; offset < state.rangeDays; offset++) {
+          const dt = new Date(today);
+          dt.setDate(today.getDate() + offset);
+          const ev = evaluateDate(dt, participants);
+          if (ev.okCount < req) continue;
+          const isPerfect = (ev.okCount === total);
+          const hasRem = ev.selfRemarks.length > 0;
+          const dateLabel = `${dt.getDate()}/${dt.getMonth() + 1}/${dt.getFullYear()}（${wkDays[dt.getDay()]}）`;
+          const chips = ev.results.map(r => {
+            const phTag = r.ph ? " PH" : "";
+            return `<span class="m-chip ${r.ok ? "ok" : "no"}">${escapeHtml(r.label)}：${escapeHtml(r.shift)}${phTag}</span>`;
+          }).join("");
+          const remHtml = hasRem
+            ? `<div class="remark-alert">⚠️ 備註提醒（當日有野做）：${escapeHtml(ev.selfRemarks.join("、"))}</div>`
+            : "";
 
-      let matchesHtml = "";
-      let foundCount = 0;
-
-      for (let i = 0; i < daysCount; i++) {
-        const checkDate = new Date(todayObj);
-        checkDate.setDate(todayObj.getDate() + i);
-
-        const mShifts = activeList.map(m => ({
-          name: m.name,
-          shift: getMemberShiftOnDate(m, checkDate)
-        }));
-
-        const qualified = mShifts.filter(item => isShiftAllowedByDimSum(item.shift));
-
-        if (qualified.length >= threshold) {
-          foundCount++;
-          const monthStr = checkDate.getMonth() + 1;
-          const dateStr = checkDate.getDate();
-          const dayStr = dayNames[checkDate.getDay()];
-          const isTodayTag = (i === 0) ? " (今日)" : "";
-          const badgeText = (qualified.length === total) ? "全員符合" : `${qualified.length}/${total}人符合`;
-
-          const shiftsDetail = mShifts.map(x => {
-            const isOk = isShiftAllowedByDimSum(x.shift);
-            return `<b style="${isOk ? 'color:#27ae60;' : 'color:#a0aec0;'}">${x.name}</b>: ${x.shift}`;
-          }).join(' ｜ ');
-
-          matchesHtml += `
-            <div class="match-card">
-              <div class="match-card-header">
-                <span class="match-date">${monthStr}月${dateStr}日 (${dayStr})${isTodayTag}</span>
-                <span class="match-badge">${badgeText}</span>
+          cards.push(`
+            <div class="match-card ${isPerfect ? "perfect" : ""} ${hasRem ? "has-remark" : ""}" onclick="openDayDetailModal('${toISO(dt)}')" style="cursor:pointer;">
+              <div class="match-header">
+                <span class="match-date">${dateLabel}${offset === 0 ? " <span style='color:#2563eb;font-size:0.72rem;'>[今日]</span>" : ""}</span>
+                <span class="match-score">${isPerfect ? "🌟 全員 OK" : `${ev.okCount}/${total} 人符合`}</span>
               </div>
-              <div class="match-summary-text">✨ 符合條件：${qualified.map(x=>x.name).join('、')} (${qualified.length}人)</div>
-              <div class="match-shifts-row">${shiftsDetail}</div>
+              <div class="match-members">${chips}</div>
+              ${remHtml}
             </div>
-          `;
+          `);
+        }
+        if (listEl) {
+          listEl.innerHTML = cards.length > 0
+            ? cards.join("")
+            : `<div style="text-align:center; padding:14px; color:#64748b; font-size:0.82rem;">未來 ${state.rangeDays} 天內暫無符合門檻（${req}/${total} 人）嘅日子，可嘗試放寬條件或延長範圍。</div>`;
         }
       }
 
-      if (foundCount === 0) {
-        matchesHtml = `<div style="color:#718096; padding:10px;">在未來 ${daysCount} 天內未找到符合門檻要求之日子，請嘗試放寬點心紙條件。</div>`;
-      }
+      // 渲染底部月曆（已過日子灰底略過不計）
+      const titleEl = document.getElementById("calTitle");
+      if (titleEl) titleEl.textContent = `${calYear}年 ${calMonth + 1}月`;
+      const tbody = document.getElementById("calBody");
+      if (!tbody) return;
 
-      listContainer.innerHTML = matchesHtml;
-    }
+      const firstDay = new Date(calYear, calMonth, 1);
+      const lastDay = new Date(calYear, calMonth + 1, 0);
+      const startDow = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
+      const totalDays = lastDay.getDate();
 
-    function renderCalendar() {
-      document.getElementById("calTitle").innerText = `${calYear} 年 ${calMonth} 月`;
-      const firstDate = new Date(calYear, calMonth - 1, 1);
-      const lastDate = new Date(calYear, calMonth, 0);
-      const firstAbs = getAbsoluteWeekIndex(firstDate);
-      const lastAbs = getAbsoluteWeekIndex(lastDate);
+      let html = "<tr>";
+      for (let i = 0; i < startDow; i++) html += `<td class="past-day"></td>`;
+      let cellCount = startDow;
+      const todayISO = toISO(today);
 
-      const activeList = members.filter(m => m.active);
-      const total = activeList.length;
+      for (let d = 1; d <= totalDays; d++) {
+        if (cellCount > 0 && cellCount % 7 === 0) html += "</tr><tr>";
+        const dt = new Date(calYear, calMonth, d);
+        const dk = toISO(dt);
+        const isPast = dt.getTime() < today.getTime();
+        let cls = isPast ? "past-day" : "";
+        if (dk === todayISO) cls += " today-cell";
 
-      const mode = document.querySelector('input[name="thresholdMode"]:checked').value;
-      const threshold = (mode === 'half') ? Math.ceil(total / 2) : (parseInt(document.getElementById('customThresholdNum').value) || 1);
-
-      let html = "";
-      for (let w = firstAbs; w <= lastAbs; w++) {
-        const mon = new Date(ANCHOR_DATE);
-        mon.setDate(ANCHOR_DATE.getDate() + w * 7);
-
-        html += "<tr>";
-        for (let d = 0; d < 7; d++) {
-          const cur = new Date(mon);
-          cur.setDate(mon.getDate() + d);
-
-          if (cur.getMonth() + 1 === calMonth) {
-            let qualifiedCount = 0;
-            activeList.forEach(m => {
-              const s = getMemberShiftOnDate(m, cur);
-              if (isShiftAllowedByDimSum(s)) qualifiedCount++;
-            });
-
-            const isMatched = (total >= 2 && qualifiedCount >= threshold);
-            const dateISO = `${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-${String(cur.getDate()).padStart(2,'0')}`;
-
-            html += `
-              <td class="${isMatched ? 'cal-match-bg' : ''}" onclick="openCalDetail('${dateISO}')">
-                <div style="font-weight:bold; color:#718096;">${cur.getDate()}</div>
-                ${isMatched ? `<div style="color:#27ae60; font-weight:bold; font-size:0.65rem;">🎉${qualifiedCount}/${total}人</div>` : ''}
-              </td>
-            `;
-          } else {
-            html += `<td style="background:#fafafa;"></td>`;
+        let badgeHtml = "";
+        let remHtml = "";
+        if (!isPast && total > 0) {
+          const ev = evaluateDate(dt, participants);
+          if (ev.okCount >= req) {
+            cls += (ev.okCount === total) ? " perfect-day" : " match-day";
+            badgeHtml = `<div class="cal-badge">${ev.okCount}/${total}</div>`;
+          }
+          if (ev.selfRemarks.length > 0) {
+            remHtml = `<div class="cal-remark-dot">⚠️ ${escapeHtml(ev.selfRemarks[0])}</div>`;
           }
         }
-        html += "</tr>";
+        html += `<td class="${cls}" onclick="openDayDetailModal('${dk}')"><div class="cal-day-num"><span>${d}</span></div>${badgeHtml}${remHtml}</td>`;
+        cellCount++;
       }
-      document.getElementById("calTableBody").innerHTML = html;
+      while (cellCount % 7 !== 0) { html += `<td class="past-day"></td>`; cellCount++; }
+      html += "</tr>";
+      tbody.innerHTML = html;
     }
 
-    window.openCalDetail = (dateISO) => {
-      const parts = dateISO.split('-');
-      const targetDate = new Date(parts[0], parts[1] - 1, parts[2]);
-      const dayStr = dayNames[targetDate.getDay()];
+    function renderAll() {
+      updateSyncBadge();
+      renderSelfCard();
+      renderMembersUI();
+      renderResultsAndCalendar();
+    }
 
-      const activeList = members.filter(m => m.active);
-      let passedNames = [];
-      let fullListHtml = "";
-
-      activeList.forEach(m => {
-        const s = getMemberShiftOnDate(m, targetDate);
-        const isOk = isShiftAllowedByDimSum(s);
-        if (isOk) passedNames.push(m.name);
-
-        fullListHtml += `<div><b>${m.name}</b> (${ROSTERS[m.group].name})：<span style="font-weight:bold; ${isOk ? 'color:#27ae60;' : 'color:#e53e3e;'}">${s}</span> ${isOk ? '✅' : '❌'}</div>`;
-      });
-
-      document.getElementById("modalCalDate").innerText = `📅 ${parts[0]}年${parts[1]}月${parts[2]}日 (${dayStr})`;
-      
-      let summaryText = passedNames.length > 0 
-        ? `<span style="color:#27ae60;">🎉 符合點心紙條件：${passedNames.join('、')} (${passedNames.length}人)</span>`
-        : `<span style="color:#888;">當天無人符合所選點心紙條件</span>`;
-
-      document.getElementById("modalCalSummary").innerHTML = summaryText;
-      document.getElementById("modalCalList").innerHTML = fullListHtml;
-      document.getElementById("calDetailModal").style.display = "flex";
+    // =========================================================
+    // 6. 互動事件（即時存檔 localStorage，退出重開保留）
+    // =========================================================
+    window.onFilterChanged = () => {
+      const rSel = document.getElementById("rangeDays");
+      if (rSel) state.rangeDays = Number(rSel.value) || 30;
+      for (const k of ["w", "r", "half", "early", "p", "n"]) {
+        const cb = document.getElementById("shift_" + k);
+        if (cb) state.filters[k] = Boolean(cb.checked);
+      }
+      const checkedRadio = document.querySelector('input[name="thresholdMode"]:checked');
+      if (checkedRadio) state.thresholdMode = checkedRadio.value;
+      const numInp = document.getElementById("customThresholdNum");
+      if (numInp) state.customThresholdNum = Math.max(1, Number(numInp.value) || 1);
+      saveState();
+      renderResultsAndCalendar();
     };
 
-    window.closeCalModal = () => {
-      document.getElementById("calDetailModal").style.display = "none";
+    window.toggleIncludeSelf = (val) => {
+      state.includeSelf = Boolean(val);
+      saveState();
+      renderSelfCard();
+      renderResultsAndCalendar();
+    };
+
+    window.addColleagueCard = () => {
+      const nextNum = state.members.length + 1;
+      state.members.push({
+        id: "m_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        enabled: true,
+        mode: "auto",
+        colleagueName: "",
+        customName: `同事 ${nextNum}`,
+        group: "group3",
+        row: 1,
+        baseDate: "",
+        hasLeave: false,
+        leaveStart: "",
+        leaveEnd: ""
+      });
+      saveState();
+      renderMembersUI();
+      renderResultsAndCalendar();
+    };
+
+    window.removeColleagueCard = (id) => {
+      if (state.members.length <= 1) return;
+      state.members = state.members.filter(m => m.id !== id);
+      saveState();
+      renderMembersUI();
+      renderResultsAndCalendar();
+    };
+
+    window.updateMemberField = (id, field, val) => {
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      m[field] = val;
+      saveState();
+      renderMembersUI();
+      renderResultsAndCalendar();
+    };
+
+    window.updateMemberGroup = (id, grp) => {
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      m.group = grp;
+      m.row = 1;
+      saveState();
+      renderMembersUI();
+      renderResultsAndCalendar();
     };
 
     window.navMonth = (delta) => {
       calMonth += delta;
-      if (calMonth > 12) { calMonth = 1; calYear++; }
-      if (calMonth < 1) { calMonth = 12; calYear--; }
-      renderCalendar();
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      else if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderResultsAndCalendar();
     };
 
-    function renderAll() {
-      renderCompareList();
-      renderCalendar();
+    window.openDayDetailModal = (dk) => {
+      const p = dk.split("-").map(Number);
+      const dt = new Date(p[0], p[1] - 1, p[2]);
+      const wkDays = ["日", "一", "二", "三", "四", "五", "六"];
+      const modal = document.getElementById("dayDetailModal");
+      const titleEl = document.getElementById("dayDetailTitle");
+      const bodyEl = document.getElementById("dayDetailBody");
+      if (!modal || !titleEl || !bodyEl) return;
+
+      titleEl.textContent = `📅 ${p[2]}/${p[1]}/${p[0]}（${wkDays[dt.getDay()]}）更期詳情`;
+      const participants = getActiveParticipants();
+      const ev = evaluateDate(dt, participants);
+
+      const rows = ev.results.map(r => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #e2e8f0; background:${r.ok ? "#f0fdf4" : "#fff"};">
+          <span style="font-weight:800; font-size:0.82rem; color:#0f172a;">${escapeHtml(r.label)}</span>
+          <span style="font-weight:800; font-size:0.78rem; padding:2px 7px; border-radius:6px; background:${r.ok ? "#dcfce7" : "#f1f5f9"}; color:${r.ok ? "#166534" : "#475569"};">${escapeHtml(r.shift)}${r.ph ? " · PH" : ""}</span>
+        </div>
+      `).join("");
+
+      const remHtml = ev.selfRemarks.length > 0
+        ? `<div class="remark-alert" style="margin-top:8px;">⚠️ 主日曆備註提醒（當日有野做）：<br>${escapeHtml(ev.selfRemarks.join("、"))}</div>`
+        : "";
+
+      bodyEl.innerHTML = `
+        <div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">${rows || '<div style="padding:12px;text-align:center;color:#64748b;">未揀選參與同事</div>'}</div>
+        ${remHtml}
+      `;
+      modal.style.display = "flex";
+    };
+
+    window.closeDayDetailModal = () => {
+      const m = document.getElementById("dayDetailModal");
+      if (m) m.style.display = "none";
+    };
+
+    // =========================================================
+    // 7. 雲端同步（weekly_rota_data.json + Firestore 個人日曆／大假表／浮位PH）
+    // =========================================================
+    let lastAutoSyncTs = 0;
+    async function syncLatestRotaSilently() {
+      const nowTs = Date.now();
+      if (nowTs - lastAutoSyncTs < 15000) return;
+      lastAutoSyncTs = nowTs;
+      try {
+        const res = await fetch("./weekly_rota_data.json?t=" + nowTs, { cache: "no-store" });
+        if (res.ok) {
+          const wj = await res.json();
+          if (wj && wj.weeks) {
+            weeklyRotaJson = wj;
+            try { localStorage.setItem(WEEKLY_ROTA_CACHE_KEY, JSON.stringify(wj)); } catch (e) {}
+            renderAll();
+          }
+        }
+      } catch (e) {}
     }
 
-    renderMembersUI();
+    async function loadCloudData(user) {
+      try {
+        const [wjRes, fpSnap, ltSnap, ywcSnap] = await Promise.all([
+          fetch("./weekly_rota_data.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null),
+          getDoc(doc(db, "system_meta", "swap_float_ph_v1")).catch(() => null),
+          getDoc(doc(db, "system_meta", LT_CACHE_KEY)).catch(() => null),
+          getDoc(doc(db, "system_meta", "year_weeks_config")).catch(() => null)
+        ]);
+        if (wjRes && wjRes.weeks) {
+          weeklyRotaJson = wjRes;
+          try { localStorage.setItem(WEEKLY_ROTA_CACHE_KEY, JSON.stringify(wjRes)); } catch (e) {}
+        }
+        if (fpSnap && fpSnap.exists() && fpSnap.data()?.weeks) {
+          floatPhData = fpSnap.data();
+          try { localStorage.setItem(FLOAT_PH_CACHE_KEY, JSON.stringify(floatPhData)); } catch (e) {}
+        }
+        if (ltSnap && ltSnap.exists() && Array.isArray(ltSnap.data()?.sections)) {
+          leaveTableData = ltSnap.data();
+          try { localStorage.setItem(LT_CACHE_KEY, JSON.stringify(leaveTableData)); } catch (e) {}
+        }
+        if (ywcSnap && ywcSnap.exists() && ywcSnap.data()?.config) {
+          yearWeeksConfig = { ...yearWeeksConfig, ...ywcSnap.data().config };
+        }
+
+        if (user) {
+          const getD = (col) => getDoc(doc(db, col, user.uid)).then(s => s.exists() ? s.data() : {}).catch(() => ({}));
+          const [phData, ovData, notesData, tlData, recData] = await Promise.all([
+            getD("user_ph_usage"),
+            getD("user_shift_overrides"),
+            getD("user_day_notes"),
+            getD("user_timeline"),
+            getD("user_recurring_notes")
+          ]);
+          const mergedSelf = {
+            userPhUsage: phData.usage || selfCalData.userPhUsage,
+            userShiftOverrides: ovData.overrides || selfCalData.userShiftOverrides,
+            userDayNotes: notesData.notes || selfCalData.userDayNotes,
+            userRecurringNotes: Array.isArray(recData.list) ? recData.list : (Array.isArray(recData.items) ? recData.items : selfCalData.userRecurringNotes),
+            timelineAnchors: Array.isArray(tlData.anchors) ? tlData.anchors : selfCalData.timelineAnchors,
+            vacationWeeks: Array.isArray(tlData.vacationWeeks) ? tlData.vacationWeeks : Array.from(selfCalData.vacationWeeks),
+            weekOverrides: tlData.weekOverrides || selfCalData.weekOverrides,
+            clearedYears: Array.isArray(tlData.clearedYears) ? tlData.clearedYears : Array.from(selfCalData.clearedYears)
+          };
+          applySelfCacheObj(mergedSelf);
+        }
+      } catch (e) {}
+      renderAll();
+    }
+
+    // 0.01 秒秒開：立即恢復上次設定並由今日起重新推算
+    loadSavedState();
+    loadLocalCaches();
+    applyStateToFilterControls();
     renderAll();
+
+    onAuthStateChanged(auth, (user) => {
+      loadCloudData(user);
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        syncLatestRotaSilently();
+        renderResultsAndCalendar(); // 過咗午夜自動剔除已過日子
+      }
+    });
   </script>
-<script>
-(function() {
-  document.addEventListener("click", function(e) {
-    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
-    if (!a) return;
-    var href = a.getAttribute("href");
-    if (!href || href.startsWith("#") || href.startsWith("javascript:") || a.target === "_blank") return;
-    if (/^https?:\/\//i.test(href) && !href.startsWith(window.location.origin)) return;
-    e.preventDefault();
-    window.location.href = href;
-  }, false);
-})();
-</script>
 
   <script>
     if ("serviceWorker" in navigator) {
