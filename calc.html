@@ -3556,7 +3556,7 @@
 
     <!-- 重新整理按鈕 -->
     <div style="text-align:center; margin-bottom:10px;">
-      <button onclick="location.reload()" style="background:#34495e; color:white; border:none; padding:6px 16px; border-radius:6px; font-size:0.8rem; cursor:pointer; font-weight:bold;">🔄 重新整理 (Refresh)</button>
+      <button onclick="smartRefreshAllPages(this)" style="background:#34495e; color:white; border:none; padding:6px 16px; border-radius:6px; font-size:0.8rem; cursor:pointer; font-weight:bold;">🔄 重新整理 (Refresh)</button><span style="font-size:0.68rem;font-weight:800;color:#475569;background:#e2e8f0;padding:2px 6px;border-radius:999px;margin-left:4px;vertical-align:middle;white-space:nowrap;">ver1.0</span>
     </div>
 
     <!-- 頂部一左一右：左 4 個分頁掣｜右 帳號與設定 -->
@@ -3817,5 +3817,49 @@
       });
     }
   </script>
+
+  <script>
+    window.APP_VERSION = "ver1.0";
+    window.smartRefreshAllPages = async (btnEl, silentIfOffline = false) => {
+      if (!navigator.onLine) {
+        if (!silentIfOffline) alert("📶 目前無網絡，已保留現有緩存（離線照常可用）。");
+        return false;
+      }
+      const origText = btnEl ? btnEl.textContent : "";
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ 更新中..."; }
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 2500);
+        const probe = await fetch("./weekly_rota_data.json?t=" + Date.now(), { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!probe || !probe.ok) throw new Error("weak_network");
+
+        const pages = ["./index1.html", "./calc.html", "./dinner.html", "./swap.html", "./weekly_rota_data.json"];
+        if ("caches" in window) {
+          const cache = await caches.open("shift-app-pages-v2");
+          await Promise.all(pages.map(async (url) => {
+            try {
+              const c2 = new AbortController();
+              const t2 = setTimeout(() => c2.abort(), 6000);
+              const res = await fetch(url + "?t=" + Date.now(), { cache: "no-store", signal: c2.signal });
+              clearTimeout(t2);
+              if (res && res.ok) await cache.put(url, res.clone());
+            } catch (e) {}
+          }));
+        }
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) await reg.update().catch(() => {});
+        }
+        location.reload();
+        return true;
+      } catch (e) {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = origText; }
+        if (!silentIfOffline) alert("📶 網絡較弱或超時，已保留現有緩存（唔會影響離線使用）。");
+        return false;
+      }
+    };
+  </script>
+
 </body>
 </html>
