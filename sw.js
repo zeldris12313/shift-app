@@ -1,6 +1,6 @@
 // Service Worker — 個人一體化更期系統（Stale-While-Revalidate 真正手機秒開緩存）
 // 雙快取架構：Firebase SDK 永久鎖定不重抓；網頁用「先讀手機緩存秒開、背景靜默更新」
-const APP_CACHE = "shift-app-pages-v2";
+const APP_CACHE = "shift-app-pages-v3";
 const SDK_CACHE = "shift-app-sdk-10.13.0";
 
 const CORE_ASSETS = [
@@ -112,8 +112,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. Same-origin app pages & static assets -> Stale-While-Revalidate (0.01s instant cache open + silent background update)
+  // 2. Same-origin app pages & static assets
   if (url.origin === self.location.origin) {
+    // 強制更新請求 (?force_refresh=...)：直接走網絡並把最新結果寫入乾淨路徑緩存（絕不回傳舊緩存！）
+    if (url.searchParams.has("force_refresh")) {
+      event.respondWith(
+        fetch(req, { cache: "no-store" }).then(async (netRes) => {
+          if (netRes && netRes.ok) {
+            const cleanUrl = url.origin + url.pathname;
+            const cache = await caches.open(APP_CACHE);
+            await cache.put(cleanUrl, netRes.clone());
+          }
+          return netRes;
+        })
+      );
+      return;
+    }
+
+    // 平常打開 -> Stale-While-Revalidate (0.01s instant cache open + silent background update)
     event.respondWith(
       caches.open(APP_CACHE).then(async (cache) => {
         const isHtml = req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/");
