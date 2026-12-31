@@ -1826,7 +1826,7 @@
 
         let toggleBtnHtml = `
           <div onclick="toggleColleagueAccordion(${idx})" style="background:${c.isOwnGroup ? '#eff6ff' : '#eef2f7'}; border:1px solid ${c.isOwnGroup ? '#93c5fd' : '#cbd5e1'}; border-radius:6px; padding:7px 10px; margin-bottom:5px; font-size:0.82rem; font-weight:bold; color:#334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <span>👤 ${c.name}${grpTagHtml}${mustTagHtml} <span style="font-weight:normal; font-size:0.75rem; color:${c.enabled ? '#15803d' : '#64748b'};">(${c.enabled ? '✅ 已加入計算' : '未勾選'})</span></span>
+            <span>👤 ${c.name}${grpTagHtml}${mustTagHtml}${c.autoRotaLinked ? `<span style="font-size:0.66rem;background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:1px 5px;border-radius:999px;margin-left:3px;font-weight:700;">🔄已連動更期</span>` : (c.autoRotaIsFloat ? `<span style="font-size:0.66rem;background:#f0f9ff;color:#0369a1;border:1px solid #7dd3fc;padding:1px 5px;border-radius:999px;margin-left:3px;font-weight:700;">📌目前浮位</span>` : "")}${c.priorAL ? `<span style="font-size:0.66rem;background:#ffedd5;color:#c2410c;border:1px solid #fdba74;padding:1px 5px;border-radius:999px;margin-left:3px;font-weight:800;">⚠️之前已${c.priorAL} AL</span>` : ""} <span style="font-weight:normal; font-size:0.75rem; color:${c.enabled ? '#15803d' : '#64748b'};">(${c.enabled ? '✅ 已加入計算' : '未勾選'})</span></span>
             <span style="display:flex; align-items:center; flex-shrink:0;">${removeBtnHtml}<span style="color:#2563eb; font-size:0.75rem;">${c.expanded ? '▲ 收起' : '▼ 展開'}</span></span>
           </div>
         `;
@@ -2277,7 +2277,7 @@
           <div class="sim-cal-card ${accentClass}">
             <div class="sim-card-top">
               <div class="sim-card-title">
-                📅 模擬月曆：接替【${r.name}】
+                📅 模擬月曆：接替【${r.name}】${colleagues[r.originalIdx]?.priorAL ? `<div style="font-size:0.72rem; color:#c2410c; background:#ffedd5; border:1px solid #fdba74; border-radius:6px; padding:2px 6px; margin-top:4px; font-weight:800;">⚠️ 提示：${r.name} 之前已於 ${colleagues[r.originalIdx].priorAL} 放大假，實際入位行數可能有變</div>` : ""}
               </div>
               <button class="btn-apply-main" onclick="applyAnchorToUnified('${r.group}', ${r.entryRow}, ${r.targetAbs}, '${r.name}')">
                 👉 確認採用並導入主月曆
@@ -2987,25 +2987,32 @@
           const isTick = m.ticks.includes(targetW);
           if (!isMust && !isPending && !isTick) return;
 
-          const rosterKey = LT_SEC_TO_ROSTER[sec.id] || "group3";
+          const fallbackRosterKey = LT_SEC_TO_ROSTER[sec.id] || "group3";
+          const autoRota = resolveColleagueFromWeeklyRota(m.name, targetAbs);
+          const priorAL = getCalcColleaguePriorAL(m.name, targetAbs);
+          const useAutoKnown = Boolean(autoRota && autoRota.found && !autoRota.isFloat);
+          const resolvedGroup = useAutoKnown ? autoRota.group : fallbackRosterKey;
           const entry = {
             id: Date.now() + Math.random(),
             name: m.name,
-            useKnownDate: false,
-            knownDate: targetInfo.monStr,
-            knownGroup: rosterKey,
-            knownRow: 1,
-            group: rosterKey,
-            baseRow: 1,
+            useKnownDate: useAutoKnown,
+            knownDate: useAutoKnown ? autoRota.knownDate : targetInfo.monStr,
+            knownGroup: resolvedGroup,
+            knownRow: useAutoKnown ? autoRota.knownRow : 1,
+            group: resolvedGroup,
+            baseRow: useAutoKnown ? autoRota.todayRow : 1,
             targetYear: targetInfo.year,
             targetWeek: targetInfo.weekNum,
             leaveDate: targetInfo.monStr,
             enabled: sec.id === ctx.secId,
-            expanded: sec.id === ctx.secId, // Own group expanded by default; other groups collapsed
+            expanded: sec.id === ctx.secId,
             groupBadge: sec.title,
             isOwnGroup: sec.id === ctx.secId,
             isMust,
-            isPending
+            isPending,
+            autoRotaLinked: useAutoKnown,
+            autoRotaIsFloat: Boolean(autoRota && autoRota.isFloat),
+            priorAL
           };
           entry.simYear = targetInfo.monday.getFullYear();
           entry.simMonth = targetInfo.monday.getMonth() + 1;
@@ -3139,13 +3146,181 @@
       document.getElementById("ltWeekModal").classList.remove("open");
     };
 
+    // =========================================================
+    // 🔗 連動 weekly_rota_data.json（自動帶入組別行數 + 之前已 AL 提示）+ 📍 綁定自己名
+    // =========================================================
+    const CALC_WEEKLY_ROTA_KEY = "weekly_rota_data_v1";
+    const CALC_BIND_SELF_KEY = "calc_bound_self_name_v1";
+    let calcWeeklyRotaJson = { updatedAt: "", weeks: {} };
+    let ltBoundSelfName = "";
+    let ltBoundSelfSecId = "";
+    let ltShowAllSections = false;
+
+    try {
+      const wjLocal = JSON.parse(localStorage.getItem(CALC_WEEKLY_ROTA_KEY) || "null");
+      if (wjLocal && wjLocal.weeks) calcWeeklyRotaJson = wjLocal;
+    } catch (e) {}
+
+    try {
+      ltBoundSelfName = localStorage.getItem(CALC_BIND_SELF_KEY) || "";
+      if (!ltBoundSelfName) {
+        const swLocal = JSON.parse(localStorage.getItem("swap_rota_data_v2") || "null");
+        if (swLocal && swLocal.mySelfCanonicalName) ltBoundSelfName = swLocal.mySelfCanonicalName;
+      }
+    } catch (e) {}
+
+    async function loadCalcWeeklyRotaJson() {
+      try {
+        const res = await fetch("./weekly_rota_data.json?t=" + Date.now(), { cache: "no-store" });
+        if (res.ok) {
+          const wj = await res.json();
+          if (wj && wj.weeks) {
+            calcWeeklyRotaJson = wj;
+            try { localStorage.setItem(CALC_WEEKLY_ROTA_KEY, JSON.stringify(wj)); } catch (e) {}
+            if (ltActiveSimCell) ltLaunchCalcForCell(ltActiveSimCell);
+          }
+        }
+      } catch (e) {}
+    }
+    loadCalcWeeklyRotaJson();
+
+    function ltFindSectionIdForName(nm) {
+      const low = String(nm || "").trim().toLowerCase();
+      if (!low || !ltWorkingData || !Array.isArray(ltWorkingData.sections)) return "";
+      for (const sec of ltWorkingData.sections) {
+        if ((sec.members || []).some(m => String(m?.name || "").trim().toLowerCase() === low)) {
+          return sec.id;
+        }
+      }
+      return "";
+    }
+
+    function ltPopulateBindSelfSelect() {
+      const sel = document.getElementById("ltBindSelfSelect");
+      if (!sel || !ltWorkingData || !Array.isArray(ltWorkingData.sections)) return;
+      let html = `<option value="">-- 📍 綁定自己名（預設只睇自己組）--</option>`;
+      for (const sec of ltWorkingData.sections) {
+        const sorted = [...(sec.members || [])]
+          .map(m => String(m?.name || "").trim())
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+        html += `<optgroup label="${sec.title}">` +
+          sorted.map(n => `<option value="${n}" ${n.toLowerCase() === ltBoundSelfName.toLowerCase() ? "selected" : ""}>${n}</option>`).join("") +
+          `</optgroup>`;
+      }
+      sel.innerHTML = html;
+      ltBoundSelfSecId = ltFindSectionIdForName(ltBoundSelfName);
+      const toggleBtn = document.getElementById("ltBtnToggleShowAll");
+      if (toggleBtn) {
+        if (ltBoundSelfSecId) {
+          toggleBtn.style.display = "inline-block";
+          toggleBtn.textContent = ltShowAllSections ? "🎯 只睇自己組" : "📋 顯示全部組別";
+        } else {
+          toggleBtn.style.display = "none";
+        }
+      }
+    }
+
+    window.ltOnBindSelfChange = (val) => {
+      ltBoundSelfName = String(val || "").trim();
+      try { localStorage.setItem(CALC_BIND_SELF_KEY, ltBoundSelfName); } catch (e) {}
+      ltBoundSelfSecId = ltFindSectionIdForName(ltBoundSelfName);
+      ltShowAllSections = false;
+      ltCurrentFilter = "ALL";
+      document.querySelectorAll(".lt-filter-tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.sec === "ALL");
+      });
+      ltPopulateBindSelfSelect();
+      ltRenderTable();
+    };
+
+    window.ltToggleShowAllSections = () => {
+      ltShowAllSections = !ltShowAllSections;
+      if (!ltShowAllSections) {
+        ltCurrentFilter = "ALL";
+        document.querySelectorAll(".lt-filter-tab").forEach(b => {
+          b.classList.toggle("active", b.dataset.sec === "ALL");
+        });
+      }
+      ltPopulateBindSelfSelect();
+      ltRenderTable();
+    };
+
+    // 從 weekly_rota_data.json 自動查出某位同事喺最新已更新週次嘅組別與行數
+    function resolveColleagueFromWeeklyRota(name, targetAbs) {
+      const low = String(name || "").trim().toLowerCase();
+      const weeksObj = (calcWeeklyRotaJson && calcWeeklyRotaJson.weeks) || {};
+      const wNums = Object.keys(weeksObj).map(Number).filter(n => !Number.isNaN(n)).sort((a, b) => b - a);
+      if (!low || wNums.length === 0) return null;
+
+      // 優先搵 <= targetAbs 嘅最新已更新週；否則用最新已更新週
+      const chosenW = wNums.find(w => w <= targetAbs) ?? wNums[0];
+      const wd = weeksObj[String(chosenW)];
+      if (!wd) return null;
+
+      // 1. 檢查 6 組固定輪更
+      for (const [gKey, names] of Object.entries(wd.groups || {})) {
+        if (!Array.isArray(names) || !ROSTERS[gKey]) continue;
+        const idx = names.findIndex(n => String(n || "").trim().toLowerCase() === low);
+        if (idx >= 0) {
+          const baseInfo = getWeekInfoFromAbsIndex(chosenW);
+          const todayAbs = getAbsoluteWeekIndex(new Date());
+          const total = ROSTERS[gKey].totalRows;
+          const todayRow = (((idx + ((todayAbs - chosenW) % total)) + total) % total) + 1;
+          return {
+            found: true,
+            isFloat: false,
+            group: gKey,
+            knownDate: baseInfo.monStr,
+            knownRow: idx + 1,
+            todayRow,
+            sourceWeekLabel: wd.label || baseInfo.monStr
+          };
+        }
+      }
+
+      // 2. 檢查是否浮位
+      for (const poolKey of ["floatPharm", "floatSer"]) {
+        if ((wd[poolKey] || []).some(f => String(f?.name || "").trim().toLowerCase() === low)) {
+          return { found: true, isFloat: true, sourceWeekLabel: wd.label || "" };
+        }
+      }
+      return null;
+    }
+
+    // 檢查該同事在「最新已更新週之後 ~ 目標入位週之前」是否已在大假表放過 AL
+    function getCalcColleaguePriorAL(name, targetAbs) {
+      const low = String(name || "").trim().toLowerCase();
+      if (!low || !ltWorkingData || !Array.isArray(ltWorkingData.sections)) return null;
+      const weeksObj = (calcWeeklyRotaJson && calcWeeklyRotaJson.weeks) || {};
+      const wNums = Object.keys(weeksObj).map(Number).filter(n => !Number.isNaN(n) && n < targetAbs);
+      const scanStart = wNums.length > 0 ? Math.max(...wNums) + 1 : 51;
+      if (targetAbs <= scanStart) return null;
+
+      let memObj = null;
+      for (const sec of ltWorkingData.sections) {
+        const f = (sec.members || []).find(m => String(m?.name || "").trim().toLowerCase() === low);
+        if (f) { memObj = f; break; }
+      }
+      if (!memObj) return null;
+
+      let latestW = null;
+      for (let w = scanStart; w < targetAbs; w++) {
+        if (weeksObj[String(w)] && weeksObj[String(w)].groups) continue;
+        const yw = getWeekInfoFromAbsIndex(w);
+        if (yw.year < 2027) continue;
+        const isConf = (Array.isArray(memObj.must) && memObj.must.includes(yw.weekNum))
+          || (Array.isArray(memObj.ticks) && memObj.ticks.includes(yw.weekNum));
+        if (isConf) latestW = `W${yw.weekNum}`;
+      }
+      return latestW;
+    }
+
     window.ltRenderTable = () => {
       const table = document.getElementById("ltLeaveTable");
       if (!table) return;
-      const searchEl = document.getElementById("ltSearchInput");
-      const query = (searchEl ? searchEl.value : "").trim().toLowerCase();
-      const clearBtn = document.getElementById("ltBtnClearSearch");
-      if (clearBtn) clearBtn.style.display = query ? "inline-block" : "none";
+      ltPopulateBindSelfSelect();
+      const query = "";
 
       ltRenderCompareBar();
 
@@ -3163,7 +3338,13 @@
       html += "<th class=\"total-col\">週數</th></tr></thead><tbody>";
 
       ltWorkingData.sections.forEach((sec, secIdx) => {
-        if (!ltCompareOnly && ltCurrentFilter !== "ALL" && sec.id !== ltCurrentFilter) return;
+        if (!ltCompareOnly) {
+          if (ltCurrentFilter !== "ALL") {
+            if (sec.id !== ltCurrentFilter) return;
+          } else if (ltBoundSelfSecId && !ltShowAllSections && sec.id !== ltBoundSelfSecId) {
+            return;
+          }
+        }
 
         const matched = [];
         sec.members.forEach((m, memIdx) => {
@@ -3441,9 +3622,11 @@
       </div>
 
       <div class="lt-search-row">
-        <div class="lt-search-box">
-          <input type="text" id="ltSearchInput" placeholder="🔍 搜尋同事姓名（可勾選多人對比）..." oninput="ltRenderTable()" />
-          <button class="lt-btn lt-btn-ghost" id="ltBtnClearSearch" style="display:none;" onclick="ltClearSearch()">✖</button>
+        <div class="lt-search-box" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; flex:1;">
+          <select id="ltBindSelfSelect" onchange="ltOnBindSelfChange(this.value)" style="flex:1; min-width:165px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.8rem; font-weight:700; background:#fff; color:#0f172a;">
+            <option value="">-- 📍 綁定自己名（預設只睇自己組）--</option>
+          </select>
+          <button type="button" class="lt-btn lt-btn-ghost" id="ltBtnToggleShowAll" style="display:none; white-space:nowrap; font-weight:800; border:1px solid #0284c7; color:#0369a1; background:#f0f9ff; padding:6px 10px; border-radius:7px; font-size:0.76rem; cursor:pointer;" onclick="ltToggleShowAllSections()">📋 顯示全部組別</button>
         </div>
         <div class="lt-legend">
           <span><span class="lt-swatch lt-sw-tick">✓</span>已選</span>
