@@ -1221,6 +1221,10 @@
         localStorage.setItem("last_ack_announcement_" + currentUser.uid, currentNoticeId);
       }
       document.getElementById("announcementModal").style.display = "none";
+      // 借公告確定按鈕靜默更新全部四頁（無網或弱網則唔更新、保留離線緩存）
+      if (typeof window.smartRefreshAllPages === "function") {
+        window.smartRefreshAllPages(null, true);
+      }
     };
     
     function hideBootSplash() {
@@ -3815,7 +3819,7 @@
         <a href="swap.html" id="adminSwapReqBadge" style="display:none; align-items:center; justify-content:center; gap:3px; background:#dc2626; color:#fff; border-radius:999px; padding:4px 9px; font-size:0.74rem; font-weight:800; text-decoration:none; box-shadow:0 2px 6px rgba(220,38,38,0.35); white-space:nowrap;" title="有同事要求更新更期，點擊前往調更模擬">🔔 <span id="adminSwapReqCount">0</span></a>
         <!-- 中間：重新整理按鈕 -->
         <div>
-          <button class="btn-today" onclick="location.reload()" title="重新整理頁面">🔄 重新整理</button>
+          <button class="btn-today" onclick="smartRefreshAllPages(this)" title="一次過更新全部四頁">🔄 重新整理</button><span style="font-size:0.68rem;font-weight:800;color:#475569;background:#e2e8f0;padding:2px 6px;border-radius:999px;margin-left:4px;vertical-align:middle;white-space:nowrap;">ver1.0</span>
         </div>
         <div class="top-right">
           <button class="btn-today" onclick="jumpToToday()">今天</button>
