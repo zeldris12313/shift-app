@@ -1564,6 +1564,9 @@
       if (vacationWeeks.has(absWeek)) return { isVacation: true, shifts: ["大假","大假","大假","大假","大假","大假","大假"] };
       if (weekOverrides[absWeek]) {
         const ov = weekOverrides[absWeek];
+        if (ov.isFloat && Array.isArray(ov.shifts)) {
+          return { isVacation: false, isWeekSwapped: true, isWeekFloat: true, group: "float", rowNum: 0, shifts: ov.shifts };
+        }
         const rost = ROSTERS[ov.group];
         if (rost && rost.data[ov.row - 1]) {
           return { isVacation: false, isWeekSwapped: true, group: ov.group, rowNum: ov.row, shifts: rost.data[ov.row - 1] };
@@ -1774,7 +1777,7 @@
         const wInfo = getWeekInfoFromAbsIndex(w);
         const st = getWeekShiftState(w);
         
-        let rowTag = st.isCleared ? "未導入" : st.isVacation ? "大假" : st.isPending ? "待入位" : st.isWeekSwapped ? `<span style="color:#0284c7; font-weight:bold;">換:${ROSTERS[st.group].name}<br>第${st.rowNum}行</span>` : `第${st.rowNum}行`;
+        let rowTag = st.isCleared ? "未導入" : st.isVacation ? "大假" : st.isPending ? "待入位" : st.isWeekFloat ? `<span style="color:#0369a1; font-weight:bold;">📌 浮位</span>` : st.isWeekSwapped ? `<span style="color:#0284c7; font-weight:bold;">換:${ROSTERS[st.group].name}<br>第${st.rowNum}行</span>` : `第${st.rowNum}行`;
         let btnTxt = st.isVacation ? "取消" : "大假";
 
         html += `<tr><td style="text-align:center;">
@@ -1888,6 +1891,75 @@
     };
     // ------------- 單週成行調更控制 -------------
     let activeSwapAbsWeek = null;
+    let weekSwapFloatMode = false;
+    const FLOAT_DEFAULT_SHIFTS = ["9-5", "9-5", "9-5", "9-5", "9-5", "9-1", "W"];
+    const FLOAT_SHIFT_OPTIONS = ["9-5", "9-6", "9-4", "8-4", "8-5", "10-5", "9-1", "8-1", "1-9", "1-10", "1-11", "2-10", "2-11", "3-10", "3-11", "4-11", "N (10-8)", "N (10-9)", "W", "R", "AL"];
+
+    function renderWeekSwapFloatGrid(shiftsArr) {
+      const box = document.getElementById("weekSwapFloatDaysGrid");
+      if (!box) return;
+      const dayLabels = ["一", "二", "三", "四", "五", "六", "日"];
+      const vals = (Array.isArray(shiftsArr) && shiftsArr.length === 7) ? shiftsArr : FLOAT_DEFAULT_SHIFTS;
+      box.innerHTML = dayLabels.map((lbl, idx) => {
+        const cur = String(vals[idx] || FLOAT_DEFAULT_SHIFTS[idx]).trim();
+        const isCustom = cur && !FLOAT_SHIFT_OPTIONS.includes(cur);
+        const opts = FLOAT_SHIFT_OPTIONS.map(opt => `<option value="${opt}" ${opt === cur ? "selected" : ""}>${opt}</option>`).join("")
+          + (isCustom ? `<option value="${escapeHtml(cur)}" selected>${escapeHtml(cur)}</option>` : "")
+          + `<option value="__CUSTOM__">✏️ 自訂...</option>`;
+        return `
+          <div style="display:flex; flex-direction:column; align-items:center; gap:3px; background:#fff; border:1px solid #cbd5e1; border-radius:7px; padding:5px 3px;">
+            <span style="font-size:0.72rem; font-weight:800; color:${idx >= 5 ? '#b91c1c' : '#334155'};">星期${lbl}</span>
+            <select id="floatDayShift_${idx}" onchange="onFloatDayShiftChange(${idx}, this)" style="width:100%; font-size:0.74rem; font-weight:700; padding:3px 2px; border:1px solid #94a3b8; border-radius:5px; background:#f8fafc; color:#0f172a; text-align:center;">${opts}</select>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.onFloatDayShiftChange = (idx, sel) => {
+      if (sel.value !== "__CUSTOM__") return;
+      const custom = prompt("請輸入自訂班次（例如 9-5、1-9、8-1、PH）：", "9-5");
+      if (custom && custom.trim()) {
+        const v = custom.trim();
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = v;
+        sel.insertBefore(opt, sel.lastElementChild);
+        sel.value = v;
+      } else {
+        sel.value = FLOAT_DEFAULT_SHIFTS[idx];
+      }
+    };
+
+    window.resetWeekSwapFloatDefaults = () => {
+      renderWeekSwapFloatGrid(FLOAT_DEFAULT_SHIFTS);
+    };
+
+    function applyWeekSwapModeUI() {
+      const normalSec = document.getElementById("weekSwapNormalSection");
+      const floatSec = document.getElementById("weekSwapFloatSection");
+      const toggleBtn = document.getElementById("weekSwapFloatToggleBtn");
+      const confirmBtn = document.getElementById("weekSwapConfirmBtn");
+      if (normalSec) normalSec.style.display = weekSwapFloatMode ? "none" : "block";
+      if (floatSec) floatSec.style.display = weekSwapFloatMode ? "block" : "none";
+      if (toggleBtn) {
+        toggleBtn.innerText = weekSwapFloatMode ? "🔄 返回換行" : "📌 浮位";
+        toggleBtn.style.background = weekSwapFloatMode ? "#0284c7" : "#f0f9ff";
+        toggleBtn.style.color = weekSwapFloatMode ? "#ffffff" : "#0369a1";
+      }
+      if (confirmBtn) {
+        confirmBtn.innerText = weekSwapFloatMode ? "確認導入浮位" : "確認換行";
+      }
+    }
+
+    window.toggleWeekSwapFloatMode = () => {
+      weekSwapFloatMode = !weekSwapFloatMode;
+      if (weekSwapFloatMode) {
+        const existing = weekOverrides[activeSwapAbsWeek];
+        const initShifts = (existing && existing.isFloat && Array.isArray(existing.shifts)) ? existing.shifts : FLOAT_DEFAULT_SHIFTS;
+        renderWeekSwapFloatGrid(initShifts);
+      }
+      applyWeekSwapModeUI();
+    };
 
     window.openWeekSwapModal = (absWeek) => {
       activeSwapAbsWeek = absWeek;
@@ -1898,14 +1970,17 @@
       document.getElementById("weekSwapDateRange").innerText = `📅 調更週期：${fmt(wInfo.monday)} (一) 至 ${fmt(sun)} (日)`;
 
       const existing = weekOverrides[absWeek];
-      const defaultGroup = existing ? existing.group : (document.getElementById("quickGroupSelect").value || "group3");
+      weekSwapFloatMode = Boolean(existing && existing.isFloat);
+      const defaultGroup = (existing && !existing.isFloat && existing.group) ? existing.group : (document.getElementById("quickGroupSelect").value || "group3");
       document.getElementById("weekSwapGroupSelect").value = defaultGroup;
       
       onWeekSwapGroupChange(defaultGroup);
-      if (existing) {
+      if (existing && !existing.isFloat && existing.row) {
         document.getElementById("weekSwapRowSelect").value = String(existing.row);
       }
       updateWeekSwapPreview();
+      renderWeekSwapFloatGrid((existing && existing.isFloat && Array.isArray(existing.shifts)) ? existing.shifts : FLOAT_DEFAULT_SHIFTS);
+      applyWeekSwapModeUI();
       document.getElementById("weekSwapModal").style.display = "flex";
     };
 
@@ -1931,13 +2006,20 @@
 
     window.saveWeekSwap = async () => {
       if (activeSwapAbsWeek === null) return;
-      const grp = document.getElementById("weekSwapGroupSelect").value;
-      const row = parseInt(document.getElementById("weekSwapRowSelect").value);
-      
-      // 若該週原本設了大假，先自動取消大假狀態以顯示新班次
       vacationWeeks.delete(activeSwapAbsWeek);
-      weekOverrides[activeSwapAbsWeek] = { group: grp, row: row };
-      
+      if (weekSwapFloatMode) {
+        const shifts = [];
+        for (let i = 0; i < 7; i++) {
+          const sel = document.getElementById(`floatDayShift_${i}`);
+          const v = sel ? String(sel.value || "").trim() : FLOAT_DEFAULT_SHIFTS[i];
+          shifts.push(v && v !== "__CUSTOM__" ? v : FLOAT_DEFAULT_SHIFTS[i]);
+        }
+        weekOverrides[activeSwapAbsWeek] = { isFloat: true, shifts };
+      } else {
+        const grp = document.getElementById("weekSwapGroupSelect").value;
+        const row = parseInt(document.getElementById("weekSwapRowSelect").value);
+        weekOverrides[activeSwapAbsWeek] = { group: grp, row: row };
+      }
       await saveUserTimeline();
       closeWeekSwapModal();
       renderUnifiedCalendar();
@@ -4140,26 +4222,41 @@
     <!-- 🔄 單週成行調更 Modal -->
   <div id="weekSwapModal" class="modal-overlay">
     <div class="modal-card">
-      <h3 class="modal-title" style="color:#0284c7;">🔄 單週成行調更</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <h3 class="modal-title" style="color:#0284c7; margin:0;">🔄 單週成行調更</h3>
+        <button type="button" id="weekSwapFloatToggleBtn" onclick="toggleWeekSwapFloatMode()" style="background:#f0f9ff; color:#0369a1; border:1.5px solid #38bdf8; border-radius:8px; padding:5px 11px; font-size:0.78rem; font-weight:800; cursor:pointer; white-space:nowrap;">📌 浮位</button>
+      </div>
       <div id="weekSwapDateRange" style="font-size:0.82rem; color:#475569; font-weight:bold; margin-bottom:10px; background:#f0f9ff; padding:6px 10px; border-radius:6px; border-left:4px solid #0284c7;"></div>
 
-      <div class="modal-section" style="background:#f8fafc; border-color:#cbd5e1;">
-        <label style="color:#0369a1;">1️⃣ 選擇要換入的組別：</label>
-        <select id="weekSwapGroupSelect" class="select-block" onchange="onWeekSwapGroupChange(this.value)">
-          <option value="group2">2組</option>
-          <option value="group3">3組</option>
-          <option value="group4">4組</option>
-          <option value="groupCell">Cell組</option>
-          <option value="groupPharm">Pharm組</option>
-          <option value="groupSenior">Senior組</option>
-        </select>
+      <div id="weekSwapNormalSection">
+        <div class="modal-section" style="background:#f8fafc; border-color:#cbd5e1;">
+          <label style="color:#0369a1;">1️⃣ 選擇要換入的組別：</label>
+          <select id="weekSwapGroupSelect" class="select-block" onchange="onWeekSwapGroupChange(this.value)">
+            <option value="group2">2組</option>
+            <option value="group3">3組</option>
+            <option value="group4">4組</option>
+            <option value="groupCell">Cell組</option>
+            <option value="groupPharm">Pharm組</option>
+            <option value="groupSenior">Senior組</option>
+          </select>
+        </div>
+
+        <div class="modal-section" style="background:#f8fafc; border-color:#cbd5e1;">
+          <label style="color:#0369a1;">2️⃣ 選擇行數：</label>
+          <select id="weekSwapRowSelect" class="select-block" onchange="updateWeekSwapPreview()"></select>
+          <!-- 預覽該行7日班次 -->
+          <div id="weekSwapPreview" style="margin-top:8px; font-size:0.75rem; color:#334155; background:white; padding:6px; border-radius:4px; border:1px solid #e2e8f0; text-align:center; font-weight:bold;"></div>
+        </div>
       </div>
 
-      <div class="modal-section" style="background:#f8fafc; border-color:#cbd5e1;">
-        <label style="color:#0369a1;">2️⃣ 選擇行數：</label>
-        <select id="weekSwapRowSelect" class="select-block" onchange="updateWeekSwapPreview()"></select>
-        <!-- 預覽該行7日班次 -->
-        <div id="weekSwapPreview" style="margin-top:8px; font-size:0.75rem; color:#334155; background:white; padding:6px; border-radius:4px; border:1px solid #e2e8f0; text-align:center; font-weight:bold;"></div>
+      <div id="weekSwapFloatSection" style="display:none;">
+        <div class="modal-section" style="background:#f0f9ff; border-color:#7dd3fc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
+            <label style="color:#0369a1; margin:0;">📌 浮位更期（可逐日修改後導入）：</label>
+            <button type="button" onclick="resetWeekSwapFloatDefaults()" style="background:#fff; color:#0369a1; border:1px solid #7dd3fc; border-radius:6px; padding:2px 7px; font-size:0.7rem; font-weight:700; cursor:pointer; white-space:nowrap;">↺ 預設</button>
+          </div>
+          <div id="weekSwapFloatDaysGrid" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px;"></div>
+        </div>
       </div>
 
       <div style="font-size:0.75rem; color:#64748b; margin-bottom:10px;">
@@ -4167,7 +4264,7 @@
       </div>
 
       <div class="modal-btns">
-        <button class="btn-save-modal" style="background:#0284c7;" onclick="saveWeekSwap()">確認換行</button>
+        <button id="weekSwapConfirmBtn" class="btn-save-modal" style="background:#0284c7;" onclick="saveWeekSwap()">確認換行</button>
         <button class="btn-reset-modal" onclick="clearWeekSwap()">還原原本</button>
         <button class="btn-cancel-modal" onclick="closeWeekSwapModal()">取消</button>
       </div>
