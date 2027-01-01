@@ -950,6 +950,7 @@
       if (selfCalData.vacationWeeks.has(absW)) return "AL";
       if (selfCalData.weekOverrides && selfCalData.weekOverrides[absW]) {
         const ov = selfCalData.weekOverrides[absW];
+        if (ov.isFloat && Array.isArray(ov.shifts)) return ov.shifts[dayIdx] || "";
         const rost = ROSTERS[ov.group];
         if (rost && rost.data[ov.row - 1]) return rost.data[ov.row - 1][dayIdx] || "";
       }
