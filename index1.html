@@ -163,7 +163,7 @@
     }
 
     /* PH 統計區 */
-    .ph-year-chips-bar { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0; -webkit-overflow-scrolling: touch; }
+    .ph-year-chips-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
     .btn-year-chip { background: #ebdef0; color: #4a235a; border: 1px solid #d2b4de; padding: 6px 14px; border-radius: 16px; cursor: pointer; font-size: 0.85rem; font-weight: bold; white-space: nowrap; flex-shrink: 0; }
     .btn-year-chip.active { background: #8e44ad; color: white; border-color: #8e44ad; }
 
@@ -1687,14 +1687,13 @@
     };
 
     function setupSwipeGestures() {
-      const wrapper = document.querySelector('.calendar-wrapper');
       const grid = document.getElementById('unifiedCalendarGrid');
-      if (!wrapper || !grid || wrapper.dataset.swipeBound === "1") return;
-      wrapper.dataset.swipeBound = "1";
+      if (!grid || grid.dataset.swipeBound === "1") return;
+      grid.dataset.swipeBound = "1";
       let touchstartY = 0;
       let swipeAxis = null; // 'x' | 'y' | null
 
-      wrapper.addEventListener('touchstart', e => {
+      grid.addEventListener('touchstart', e => {
         if (e.touches.length !== 1) return;
         touchstartX = e.touches[0].clientX;
         touchstartY = e.touches[0].clientY;
@@ -1702,7 +1701,7 @@
         grid.style.transition = 'none';
       }, {passive: true});
 
-      wrapper.addEventListener('touchmove', e => {
+      grid.addEventListener('touchmove', e => {
         if (e.touches.length !== 1) return;
         const deltaX = e.touches[0].clientX - touchstartX;
         const deltaY = e.touches[0].clientY - touchstartY;
@@ -1721,7 +1720,7 @@
         }
       }, {passive: false});
 
-      wrapper.addEventListener('touchend', e => {
+      grid.addEventListener('touchend', e => {
         const wasX = (swipeAxis === 'x');
         swipeAxis = null;
         if (!wasX) {
@@ -2854,20 +2853,8 @@
         const pastStyle = isPast && y !== selectedSummaryYear ? 'opacity:0.75;' : '';
         html += `<button class="btn-year-chip ${y===selectedSummaryYear?'active':''}" data-ph-year="${y}" style="flex-shrink:0; ${pastStyle}" onclick="selectSummaryYear(${y})">${y} 年</button>`;
       });
-      // 右邊加留白，令「今年」貼齊左邊、「舊年份（如2025／上年）」自然藏喺左邊，滑動即可睇返
-      html += `<div style="flex:0 0 62%; pointer-events:none;"></div>`;
       const container = document.getElementById("phYearChipsContainer");
       container.innerHTML = html;
-
-      if (!phChipsAutoScrolledOnce) {
-        const curBtn = container.querySelector(`button[data-ph-year="${curY}"]`);
-        if (curBtn) {
-          requestAnimationFrame(() => {
-            container.scrollLeft = Math.max(0, curBtn.offsetLeft - container.offsetLeft);
-          });
-          phChipsAutoScrolledOnce = true;
-        }
-      }
     }
     window.selectSummaryYear = (y) => { selectedSummaryYear = y; renderPhYearChips(); updatePhStatistics(); };
 
