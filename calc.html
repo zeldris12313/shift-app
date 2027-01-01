@@ -1824,23 +1824,24 @@
           ? `<button type="button" onclick="event.stopPropagation(); removeManualColleagueSlot(${idx})" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:5px; padding:2px 7px; font-size:0.72rem; font-weight:bold; cursor:pointer; margin-right:6px;">🗑️ 移除</button>`
           : "";
 
+        const nameNodeHtml = c.isManual
+          ? `<input type="text" value="${c.name}" onclick="event.stopPropagation()" onchange="updateColleague(${idx}, 'name', this.value)" style="width:110px; font-weight:bold; font-size:0.82rem; padding:2px 6px; border:1px solid #cbd5e1; border-radius:5px; background:#fff;">`
+          : `<span>${c.name}</span>`;
+
         let toggleBtnHtml = `
-          <div onclick="toggleColleagueAccordion(${idx})" style="background:${c.isOwnGroup ? '#eff6ff' : '#eef2f7'}; border:1px solid ${c.isOwnGroup ? '#93c5fd' : '#cbd5e1'}; border-radius:6px; padding:7px 10px; margin-bottom:5px; font-size:0.82rem; font-weight:bold; color:#334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <span>👤 ${c.name}${grpTagHtml}${mustTagHtml}${c.autoRotaLinked ? `<span style="font-size:0.66rem;background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:1px 5px;border-radius:999px;margin-left:3px;font-weight:700;">🔄已連動更期</span>` : (c.autoRotaIsFloat ? `<span style="font-size:0.66rem;background:#f0f9ff;color:#0369a1;border:1px solid #7dd3fc;padding:1px 5px;border-radius:999px;margin-left:3px;font-weight:700;">📌目前浮位</span>` : "")}${c.priorAL ? `<span style="font-size:0.66rem;background:#ffedd5;color:#c2410c;border:1px solid #fdba74;padding:1px 5px;border-radius:999px;margin-left:3px;font-weight:800;">⚠️之前已${c.priorAL} AL</span>` : ""} <span style="font-weight:normal; font-size:0.75rem; color:${c.enabled ? '#15803d' : '#64748b'};">(${c.enabled ? '✅ 已加入計算' : '未勾選'})</span></span>
-            <span style="display:flex; align-items:center; flex-shrink:0;">${removeBtnHtml}<span style="color:#2563eb; font-size:0.75rem;">${c.expanded ? '▲ 收起' : '▼ 展開'}</span></span>
+          <div onclick="toggleColleagueAccordion(${idx})" style="background:${c.isOwnGroup ? '#eff6ff' : '#eef2f7'}; border:1px solid ${c.isOwnGroup ? '#93c5fd' : '#cbd5e1'}; border-radius:${isCollapsed ? '6px' : '6px 6px 0 0'}; padding:7px 10px; margin-bottom:${isCollapsed ? '0' : '0'}; font-size:0.82rem; font-weight:bold; color:#334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span style="display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0;">
+              <input type="checkbox" ${c.enabled ? 'checked' : ''} onclick="event.stopPropagation()" onchange="updateColleague(${idx}, 'enabled', this.checked)" style="width:16px; height:16px; accent-color:#2563eb; cursor:pointer; margin:0; flex-shrink:0;">
+              ${nameNodeHtml}${grpTagHtml}${mustTagHtml}${c.autoRotaLinked ? `<span style="font-size:0.66rem;background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:1px 5px;border-radius:999px;font-weight:700;">🔄已連動更期</span>` : (c.autoRotaIsFloat ? `<span style="font-size:0.66rem;background:#f0f9ff;color:#0369a1;border:1px solid #7dd3fc;padding:1px 5px;border-radius:999px;font-weight:700;">📌目前浮位</span>` : "")}${c.priorAL ? `<span style="font-size:0.66rem;background:#ffedd5;color:#c2410c;border:1px solid #fdba74;padding:1px 5px;border-radius:999px;font-weight:800;">⚠️之前已${c.priorAL} AL</span>` : ""}
+            </span>
+            <span style="display:flex; align-items:center; flex-shrink:0;">${removeBtnHtml}<span style="color:#2563eb; font-size:0.75rem; white-space:nowrap;">${c.expanded ? '▲ 收起' : '▼ 展開'}</span></span>
           </div>
         `;
 
         container.innerHTML += `
           <div class="colleague-card-wrap" style="margin-bottom:8px;">
             ${toggleBtnHtml}
-            <div class="colleague-card" style="${isCollapsed ? 'display:none;' : ''}">
-              <div class="colleague-title">
-                <input type="text" value="${c.name}" onchange="updateColleague(${idx}, 'name', this.value)" style="width:105px; font-weight:bold;">
-                <label style="font-size:0.82rem; cursor:pointer; color:#15803d; font-weight:bold;">
-                  <input type="checkbox" ${c.enabled ? 'checked' : ''} onchange="updateColleague(${idx}, 'enabled', this.checked)"> 加入計算
-                </label>
-              </div>
+            <div class="colleague-card" style="${isCollapsed ? 'display:none;' : 'border-top:none; border-radius:0 0 6px 6px; margin-top:0;'}">
 
               <div style="background:#edf2f7; padding:4px 6px; border-radius:5px; margin-bottom:6px; font-size:0.75rem;">
                 <label style="margin-right:8px; cursor:pointer;">
