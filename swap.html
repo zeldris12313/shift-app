@@ -1316,7 +1316,9 @@
 
       const yw = getYearWeekFromAbsIndex(currentViewAbsWeek);
       const wkBadge = (yw.year >= 2027) ? `（${yw.year}年 W${yw.weekNum}）` : "";
-      document.getElementById("rotaDateTitle").innerText = `${formatDateDMY(currentMon)} - ${formatDateDMY(sunDate)} ${wkBadge}`;
+      const isCurWeekUpdated = isWeekUpdatedInJson(currentViewAbsWeek, selectedGroup);
+      const statusTag = `<span style="color:#dc2626; font-weight:800;">（${isCurWeekUpdated ? "已update" : "推算"}）</span>`;
+      document.getElementById("rotaDateTitle").innerHTML = `${formatDateDMY(currentMon)} - ${formatDateDMY(sunDate)} ${wkBadge}${statusTag}`;
 
       // 顯示管理員上次更新時間、最新已更新週期範圍（例如 11/1-17/1）與提醒按鈕狀態
       const cpInfoText = document.getElementById("adminUpdatedTimeText");
