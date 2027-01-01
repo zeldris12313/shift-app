@@ -115,6 +115,7 @@
     .pill-off { background-color: var(--pill-off); color: var(--gc-text); font-weight:bold; }
     .pill-leave { background-color: var(--pill-leave); }
     .pill-ph { background-color: var(--pill-ph); }
+    .pill-adjacent { background: #f1f5f9 !important; color: #94a3b8 !important; border: 1px solid #e2e8f0 !important; font-weight: 600 !important; }
     .custom-override { 
   background-color: #f39c12 !important; 
   color: #ffffff !important; 
@@ -1842,7 +1843,37 @@
 
             html += `<td class="${cellClass}" onclick="openCombinedModal('${dk}', '${defShift}')">${numHtml}${pills}</td>`;
           } else {
-            html += `<td style="background:#fafafa;"><div class="date-header"><div class="date-num" style="color:#ddd;">${cur.getDate()}</div></div></td>`;
+            const dk = `${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-${String(cur.getDate()).padStart(2,'0')}`;
+            const hDay = HK_PUBLIC_HOLIDAYS[dk];
+            const defShift = st.shifts ? st.shifts[d] : "";
+            const custShift = userShiftOverrides[dk] || "";
+            const fShift = custShift || defShift;
+            const dayNotesList = getDayNotesArray(dk);
+            const matchedRecNotes = getMatchingRecurringNotes(dk, cur.getDay());
+            const phH = userPhUsage[dk] || 0;
+
+            let adjPills = "";
+            if (hDay) adjPills += `<div class="event-pill pill-adjacent">${escapeHtml(hDay)}</div>`;
+            if (fShift) adjPills += `<div class="event-pill pill-adjacent">${escapeHtml(fShift)}</div>`;
+            if (matchedRecNotes.length > 0) {
+              matchedRecNotes.forEach(r => {
+                adjPills += `<div class="event-pill pill-adjacent" title="重複備忘: ${escapeHtml(r.text)}">${escapeHtml(r.text)}</div>`;
+              });
+            }
+            if (dayNotesList.length > 0) {
+              dayNotesList.forEach(noteItem => {
+                adjPills += `<div class="event-pill pill-adjacent" title="${escapeHtml(noteItem.text)}">${escapeHtml(noteItem.text)}</div>`;
+              });
+            }
+            if (phH > 0) {
+              const phRangeStr = userPhRanges[dk] || "";
+              if (phRangeStr) {
+                adjPills += `<div class="event-pill pill-adjacent" style="white-space:normal; line-height:1.15; padding:2px 3px;">PH: ${phH}h<br>(${escapeHtml(phRangeStr)})</div>`;
+              } else {
+                adjPills += `<div class="event-pill pill-adjacent">PH: ${phH}h</div>`;
+              }
+            }
+            html += `<td style="background:#fafafa;" onclick="openCombinedModal('${dk}', '${defShift}')"><div class="date-header"><div class="date-num" style="color:#cbd5e1;">${cur.getDate()}</div></div>${adjPills}</td>`;
           }
         }
         html += `</tr>`;
