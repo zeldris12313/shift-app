@@ -1828,31 +1828,57 @@
           ? `<input type="text" value="${c.name}" onclick="event.stopPropagation()" onchange="updateColleague(${idx}, 'name', this.value)" style="width:110px; font-weight:bold; font-size:0.82rem; padding:2px 6px; border:1px solid #cbd5e1; border-radius:5px; background:#fff;">`
           : `<span>${c.name}</span>`;
 
+        const mode = c.calcMode || (c.useKnownDate ? "known" : "today");
+        const isProxyMode = (mode === "proxy");
+        const isKnownMode = (mode === "known");
+        const effPriorAL = (isProxyMode && c.proxyName) ? c.proxyPriorAL : c.priorAL;
+        const proxyTagHtml = (isProxyMode && c.proxyName)
+          ? `<span style="font-size:0.66rem;background:#f5f3ff;color:#6d28d9;border:1px solid #c4b5fd;padding:1px 5px;border-radius:999px;font-weight:800;">🎭 代 ${c.proxyName} 抽</span>`
+          : "";
+        const rotaBadgeHtml = (isProxyMode && c.proxyName)
+          ? (c.proxyLinked ? `<span style="font-size:0.66rem;background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:1px 5px;border-radius:999px;font-weight:700;">🔄已連動更期</span>` : (c.proxyIsFloat ? `<span style="font-size:0.66rem;background:#f0f9ff;color:#0369a1;border:1px solid #7dd3fc;padding:1px 5px;border-radius:999px;font-weight:700;">📌目前浮位</span>` : ""))
+          : (c.autoRotaLinked ? `<span style="font-size:0.66rem;background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:1px 5px;border-radius:999px;font-weight:700;">🔄已連動更期</span>` : (c.autoRotaIsFloat ? `<span style="font-size:0.66rem;background:#f0f9ff;color:#0369a1;border:1px solid #7dd3fc;padding:1px 5px;border-radius:999px;font-weight:700;">📌目前浮位</span>` : ""));
+
         let toggleBtnHtml = `
-          <div onclick="toggleColleagueAccordion(${idx})" style="background:${c.isOwnGroup ? '#eff6ff' : '#eef2f7'}; border:1px solid ${c.isOwnGroup ? '#93c5fd' : '#cbd5e1'}; border-radius:${isCollapsed ? '6px' : '6px 6px 0 0'}; padding:7px 10px; margin-bottom:${isCollapsed ? '0' : '0'}; font-size:0.82rem; font-weight:bold; color:#334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <div onclick="toggleColleagueAccordion(${idx})" style="background:${c.isOwnGroup ? '#eff6ff' : '#eef2f7'}; border:1px solid ${c.isOwnGroup ? '#93c5fd' : '#cbd5e1'}; border-radius:${isCollapsed ? '6px' : '6px 6px 0 0'}; padding:7px 10px; margin-bottom:0; font-size:0.82rem; font-weight:bold; color:#334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:6px;">
             <span style="display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0;">
               <input type="checkbox" ${c.enabled ? 'checked' : ''} onclick="event.stopPropagation()" onchange="updateColleague(${idx}, 'enabled', this.checked)" style="width:16px; height:16px; accent-color:#2563eb; cursor:pointer; margin:0; flex-shrink:0;">
-              ${nameNodeHtml}${grpTagHtml}${mustTagHtml}${c.autoRotaLinked ? `<span style="font-size:0.66rem;background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:1px 5px;border-radius:999px;font-weight:700;">🔄已連動更期</span>` : (c.autoRotaIsFloat ? `<span style="font-size:0.66rem;background:#f0f9ff;color:#0369a1;border:1px solid #7dd3fc;padding:1px 5px;border-radius:999px;font-weight:700;">📌目前浮位</span>` : "")}${c.priorAL ? `<span style="font-size:0.66rem;background:#ffedd5;color:#c2410c;border:1px solid #fdba74;padding:1px 5px;border-radius:999px;font-weight:800;">⚠️之前已${c.priorAL} AL</span>` : ""}
+              ${nameNodeHtml}${grpTagHtml}${mustTagHtml}${proxyTagHtml}${rotaBadgeHtml}${effPriorAL ? `<span style="font-size:0.66rem;background:#ffedd5;color:#c2410c;border:1px solid #fdba74;padding:1px 5px;border-radius:999px;font-weight:800;">⚠️之前已${effPriorAL} AL</span>` : ""}
             </span>
             <span style="display:flex; align-items:center; flex-shrink:0;">${removeBtnHtml}<span style="color:#2563eb; font-size:0.75rem; white-space:nowrap;">${c.expanded ? '▲ 收起' : '▼ 展開'}</span></span>
           </div>
         `;
+
+        const proxySelectOptions = isProxyMode ? buildProxyColleagueOptionsHtml(c.proxyName) : "";
 
         container.innerHTML += `
           <div class="colleague-card-wrap" style="margin-bottom:8px;">
             ${toggleBtnHtml}
             <div class="colleague-card" style="${isCollapsed ? 'display:none;' : 'border-top:none; border-radius:0 0 6px 6px; margin-top:0;'}">
 
-              <div style="background:#edf2f7; padding:4px 6px; border-radius:5px; margin-bottom:6px; font-size:0.75rem;">
-                <label style="margin-right:8px; cursor:pointer;">
-                  <input type="radio" name="mode_${idx}" ${!c.useKnownDate ? 'checked' : ''} onchange="updateColleague(${idx}, 'useKnownDate', false)"> 以今日行數推算
+              <div style="background:#edf2f7; padding:5px 6px; border-radius:5px; margin-bottom:6px; font-size:0.74rem; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center;">
+                <label style="cursor:pointer;">
+                  <input type="radio" name="mode_${idx}" ${mode === 'today' ? 'checked' : ''} onchange="setColleagueMode(${idx}, 'today')"> 以今日行數推算
                 </label>
                 <label style="cursor:pointer;">
-                  <input type="radio" name="mode_${idx}" ${c.useKnownDate ? 'checked' : ''} onchange="updateColleague(${idx}, 'useKnownDate', true)"> 指定已知某日行數
+                  <input type="radio" name="mode_${idx}" ${isKnownMode ? 'checked' : ''} onchange="setColleagueMode(${idx}, 'known')"> 指定已知某日行數
+                </label>
+                <label style="cursor:pointer; color:#6d28d9; font-weight:700;">
+                  <input type="radio" name="mode_${idx}" ${isProxyMode ? 'checked' : ''} onchange="setColleagueMode(${idx}, 'proxy')"> 他是代人抽的
                 </label>
               </div>
 
-              <div class="field-row" style="${c.useKnownDate ? 'display:none;' : ''}">
+              <div style="${!isProxyMode ? 'display:none;' : ''} background:#f5f3ff; border:1px solid #c4b5fd; border-radius:6px; padding:7px 8px; margin-bottom:6px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-size:0.76rem; font-weight:800; color:#5b21b6; white-space:nowrap;">🎭 真正放假同事：</span>
+                  <select onchange="onColleagueProxyChange(${idx}, this.value)" style="flex:1; min-width:150px; padding:4px 6px; border:1px solid #a78bfa; border-radius:5px; font-size:0.78rem; font-weight:700; background:#fff; color:#1e293b;">
+                    ${proxySelectOptions}
+                  </select>
+                </div>
+                ${c.proxyStatusText ? `<div style="margin-top:5px; font-size:0.72rem; font-weight:700; color:${c.proxyLinked ? '#0f766e' : '#b45309'};">${c.proxyStatusText}</div>` : `<div style="margin-top:4px; font-size:0.71rem; color:#6b7280;">揀選同事後會自動連動最新更表，推算佢今日喺邊組邊行同可入位更期。</div>`}
+              </div>
+
+              <div class="field-row" style="${isKnownMode ? 'display:none;' : ''}">
                 <div style="display:flex; align-items:center; gap:3px;">
                   <span>組別:</span>
                   <select onchange="updateColleagueGroup(${idx}, this.value)" style="max-width:98px;">
@@ -1922,6 +1948,88 @@
         `;
       });
     }
+
+    function buildProxyColleagueOptionsHtml(selectedName) {
+      const selLow = String(selectedName || "").trim().toLowerCase();
+      let html = `<option value="">-- 請揀選真正放假嘅同事 --</option>`;
+      if (ltWorkingData && Array.isArray(ltWorkingData.sections)) {
+        for (const sec of ltWorkingData.sections) {
+          const sorted = [...(sec.members || [])]
+            .map(m => String(m?.name || "").trim())
+            .filter(Boolean)
+            .sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+          html += `<optgroup label="${sec.title}">` +
+            sorted.map(n => `<option value="${n}" ${n.toLowerCase() === selLow ? "selected" : ""}>${n}</option>`).join("") +
+            `</optgroup>`;
+        }
+      }
+      return html;
+    }
+
+    function applyProxyRotaLookup(c) {
+      const pName = String(c.proxyName || "").trim();
+      if (!pName) {
+        c.proxyStatusText = "";
+        c.proxyPriorAL = null;
+        c.proxyLinked = false;
+        c.proxyIsFloat = false;
+        return;
+      }
+      const targetAbs = getAbsIndexFromYearWeek(c.targetYear, c.targetWeek);
+      const autoRota = resolveColleagueFromWeeklyRota(pName, targetAbs);
+      const pPriorAL = getCalcColleaguePriorAL(pName, targetAbs);
+      c.proxyPriorAL = pPriorAL;
+      if (autoRota && autoRota.found && !autoRota.isFloat) {
+        c.group = autoRota.group;
+        c.baseRow = autoRota.todayRow;
+        c.knownGroup = autoRota.group;
+        c.knownRow = autoRota.knownRow;
+        c.knownDate = autoRota.knownDate;
+        c.proxyLinked = true;
+        c.proxyIsFloat = false;
+        const gLabel = ROSTERS[autoRota.group] ? ROSTERS[autoRota.group].name : autoRota.group;
+        c.proxyStatusText = `🔄 已連動【${pName}】最新更期：${gLabel} · 今日第 ${autoRota.todayRow} 行`;
+      } else if (autoRota && autoRota.isFloat) {
+        c.proxyLinked = false;
+        c.proxyIsFloat = true;
+        c.proxyStatusText = `📌 【${pName}】喺最新更表目前屬浮位，請手動揀組別及今日行數`;
+      } else {
+        c.proxyLinked = false;
+        c.proxyIsFloat = false;
+        c.proxyStatusText = `ℹ️ 最新更表暫未搵到【${pName}】，請手動揀組別及今日行數`;
+      }
+    }
+
+    window.setColleagueMode = (idx, mode) => {
+      const c = colleagues[idx];
+      if (!c) return;
+      c.calcMode = mode;
+      c.useKnownDate = (mode === "known");
+      if (mode === "proxy" && c.proxyName) {
+        applyProxyRotaLookup(c);
+      } else if (mode === "today" && !c.isManual) {
+        // 切回本人模式時如原本有自動連動，重新還原本人更期
+        const targetAbs = getAbsIndexFromYearWeek(c.targetYear, c.targetWeek);
+        const selfRota = resolveColleagueFromWeeklyRota(c.name, targetAbs);
+        if (selfRota && selfRota.found && !selfRota.isFloat) {
+          c.group = selfRota.group;
+          c.baseRow = selfRota.todayRow;
+        }
+      }
+      initColleaguesUI();
+      window.calculateAll();
+    };
+
+    window.onColleagueProxyChange = (idx, val) => {
+      const c = colleagues[idx];
+      if (!c) return;
+      c.proxyName = String(val || "").trim();
+      c.calcMode = "proxy";
+      c.useKnownDate = false;
+      applyProxyRotaLookup(c);
+      initColleaguesUI();
+      window.calculateAll();
+    };
 
     window.updateColleagueKnownDate = (idx, val) => {
       colleagues[idx].knownDate = val;
@@ -2070,10 +2178,17 @@
         const roster = ROSTERS[actualGroup];
         const entryInfo = getWeekInfoFromAbsIndex(targetAbs);
 
+        const isProxyActive = (c.calcMode === "proxy" && Boolean(c.proxyName));
+        const effName = isProxyActive ? c.proxyName : c.name;
+        const effDisplayTitle = isProxyActive ? `${c.proxyName}（由 ${c.name} 代抽）` : c.name;
+        const effPriorAL = isProxyActive ? c.proxyPriorAL : c.priorAL;
+
         return {
           colleagueObj: c,
           originalIdx,
-          name: c.name,
+          name: effName,
+          displayTitle: effDisplayTitle,
+          effectivePriorAL: effPriorAL,
           targetYear: c.targetYear,
           targetWeek: c.targetWeek,
           targetAbs,
@@ -2278,7 +2393,7 @@
           <div class="sim-cal-card ${accentClass}">
             <div class="sim-card-top">
               <div class="sim-card-title">
-                📅 模擬月曆：接替【${r.name}】${colleagues[r.originalIdx]?.priorAL ? `<div style="font-size:0.72rem; color:#c2410c; background:#ffedd5; border:1px solid #fdba74; border-radius:6px; padding:2px 6px; margin-top:4px; font-weight:800;">⚠️ 提示：${r.name} 之前已於 ${colleagues[r.originalIdx].priorAL} 放大假，實際入位行數可能有變</div>` : ""}
+                📅 模擬月曆：接替【${r.displayTitle || r.name}】${r.effectivePriorAL ? `<div style="font-size:0.72rem; color:#c2410c; background:#ffedd5; border:1px solid #fdba74; border-radius:6px; padding:2px 6px; margin-top:4px; font-weight:800;">⚠️ 提示：${r.name} 之前已於 ${r.effectivePriorAL} 放大假，實際入位行數可能有變</div>` : ""}
               </div>
               <button class="btn-apply-main" onclick="applyAnchorToUnified('${r.group}', ${r.entryRow}, ${r.targetAbs}, '${r.name}')">
                 👉 確認採用並導入主月曆
